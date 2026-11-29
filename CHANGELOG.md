@@ -1,3 +1,10 @@
+## [1.3.764] - 2026-11-30
+
+### SSE Relay Invariant Locked by Tests
+- **Policy Module**: the "one live subscription per WebSocket" decision now lives in `backend/src/sseSubscriptionGate.ts` (`resolveSseSubscriptionState`, `canStartSseSubscription`, `isCurrentSseRequest`, 30 s stall budget) instead of open-coded flag arithmetic in `superAgentBridge.ts`, so the guard cannot drift away from the policy.
+- **Regression Tests**: new `backend/tests/sseSubscriptionGate.test.ts` covers idle/connecting/connected/stalled transitions, refuses the duplicate connect that session-init retry + `core_health_probe` + `resume_session` can trigger in one tick, allows a retry only after the stream ends or stalls, drops frames from a superseded response, and asserts the bridge source calls the policy (connect gate, one `http.request`, parser guard before `ws.send`).
+- **Changelog Correction**: removed the duplicate `[1.3.761]` SSE section and the misplaced `[1.3.760]` regression bullet that concurrent release commits captured from the working tree.
+- **Verification**: backend `tsc` exit 0; backend `bun test` 142 tests with only the pre-existing environment-dependent ACP engine fallback failure; the new suite 8 passed.
 ## [1.3.763] - 2026-11-30
 
 ### Desktop Identity: Publish the Bypass Token Only After the Backend Owns Its Port
@@ -17,12 +24,6 @@
 - **Auto-Embedded Browser Tabs**: a desktop browser/Preview tab now launches the real installed browser as soon as the tab is shown, docked inside T-Line at the tab's address (or `about:blank`); the manual "Open real browser here" step is no longer required. The attempt runs once per tab, so a user Stop is respected and the existing manual buttons remain as the fallback; hosts without Win32 docking open the real browser in its own window as before.
 - **Links Stay In-App**: a capture-phase click handler (`useInAppBrowserLinks`) sends plain left clicks on external HTTP(S) links - chat messages, release/docs links, tunnel URLs - to a T-Line browser tab instead of the OS browser. Modified clicks, downloads, same-origin links, and `data-keep-external` opt-outs keep default behaviour, and the plain web build is untouched. The Studio "Open MP4" action uses the same routing, and the shared `tline-open-browser-tab` event name is now a typed constant used by terminal links and the app shell.
 - **Verification**: new `useInAppBrowserLinks` suite 5 passed (external, internal, download, modified-click, web-build) plus the browser contract suite 11 passed; frontend `tsc --noEmit` exit 0. Live in the dev desktop app: after an app restart the restored Preview tab launched the embedded browser 8 s after boot with no click (`Real browser embedded in T-Line.`, docked, CDP ready, generation `14308-...`) and the live CDP target was `Google <https://www.google.com/>` from the saved tab address.
-## [1.3.761] - 2026-11-30
-
-### SSE Relay Invariant Locked by Tests
-- **Policy Module**: extracted the "one live subscription per WebSocket" decision into `backend/src/sseSubscriptionGate.ts` (`resolveSseSubscriptionState`, `canStartSseSubscription`, `isCurrentSseRequest`, 30 s stall budget). `superAgentBridge.ts` now asks that module instead of open-coding flag arithmetic, so the guard cannot drift away from the policy.
-- **Regression Tests**: new `backend/tests/sseSubscriptionGate.test.ts` covers idle/connecting/connected/stalled transitions, refuses the duplicate connect that session-init retry + `core_health_probe` + `resume_session` can trigger in one tick, allows a retry only after the stream ends or stalls, drops frames from a superseded response, and asserts the bridge source actually calls the policy (connect gate, a single `http.request`, parser guard before `ws.send`).
-- **Verification**: backend `tsc` exit 0; `bun test` 142 tests with only the pre-existing environment-dependent ACP engine fallback failure; the new suite 8 passed.
 ## [1.3.760] - 2026-11-30
 
 ### SuperAgent Console: One Thinking Block per Thought, Not Two

@@ -14,6 +14,12 @@ import { probeSuperAgentPort } from './superAgentPortProbe';
 import { classifyCoreReconnect, isExplicitResumeRequest } from './coreReconnectSafety';
 import { SseStreamParser } from './superAgentSseParser';
 import {
+  SSE_CONNECT_STALL_MS,
+  canStartSseSubscription,
+  isCurrentSseRequest,
+  resolveSseSubscriptionState,
+} from './sseSubscriptionGate';
+import {
   SessionLifecycleManager,
   buildCoreSsePath,
   type CoreInitResponse
@@ -718,9 +724,6 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
 let sseReconnectAttempts = 0;
 const SSE_EVENT_BUFFER_LIMIT = 200;
 const SSE_EVENT_BUFFER_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
-// Abandon a connect attempt that never produced headers instead of latching the
-// single-subscription guard closed forever.
-const SSE_CONNECT_STALL_MS = 30000;
 const sseEventBuffer: Array<{ id: number; payload: string }> = [];
 let sseEventBufferBytes = 0;
 let sseEventCounter = 0;
@@ -748,16 +751,22 @@ let suppressBufferWrite = false;
 
   function connectToSuperAgentSSE() {
     if (isClosed || ws.readyState !== WebSocket.OPEN) return;
-    // Already subscribed: another request would race the live stream and
-    // duplicate every relayed frame. A connect attempt that never settles is
-    // abandoned after the stall budget instead of latching the channel closed.
-    if (sseConnected) return;
-    if (sseConnecting && Date.now() - sseConnectStartedAt < SSE_CONNECT_STALL_MS) return;
+    // Exactly one live/nascent subscription per WebSocket: overlapping streams
+    // relay every frame twice and the console renders the same thinking twice.
+    const sseState = resolveSseSubscriptionState(
+      { connected: sseConnected, connecting: sseConnecting, connectingSince: sseConnectStartedAt },
+      Date.now()
+    );
+    if (!canStartSseSubscription(sseState)) return;
     sseConnecting = true;
     sseConnectStartedAt = Date.now();
     if (sseConnectTimeout) clearTimeout(sseConnectTimeout);
     sseConnectTimeout = setTimeout(() => {
-      if (!sseConnecting) return;
+      const stalled = resolveSseSubscriptionState(
+        { connected: sseConnected, connecting: sseConnecting, connectingSince: sseConnectStartedAt },
+        Date.now()
+      );
+      if (stalled !== 'stalled') return;
       sseConnecting = false;
       scheduleSseRetry();
     }, SSE_CONNECT_STALL_MS);
@@ -839,7 +848,7 @@ let suppressBufferWrite = false;
       const parser = new SseStreamParser((msg) => {
         // A superseded response must never relay another frame: overlapping
         // streams would duplicate every thinking/text chunk in the console.
-        if (currentSseReq !== sseReq) return;
+        if (!isCurrentSseRequest(currentSseReq, sseReq)) return;
         if (msg.id) {
           lifecycleManager.recordCoreEventId(msg.id);
         }
