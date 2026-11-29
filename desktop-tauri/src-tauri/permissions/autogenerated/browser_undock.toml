@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-undock"
+description = "Enables the browser_undock command without any pre-configured scope."
+commands.allow = ["browser_undock"]
+
+[[permission]]
+identifier = "deny-browser-undock"
+description = "Denies the browser_undock command without any pre-configured scope."
+commands.deny = ["browser_undock"]

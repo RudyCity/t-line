@@ -16,19 +16,19 @@ fn main() {
             "focus_window",
             "check_tauri_update",
             "install_tauri_update",
-             "managed_browser_discover",
-             "managed_browser_status",
-             "managed_browser_launch",
-             "managed_browser_stop",
-             "managed_browser_targets",
-             "managed_browser_gateway_pairing",
-             "managed_browser_gateway_register",
-             "managed_browser_capture",
-             "managed_browser_interact",
-             "managed_browser_stream_start",
-             "managed_browser_stream_stop",
-             "managed_browser_stream_ack",
-             "managed_browser_stream_stats"
+            "browser_engines",
+            "browser_sessions",
+            "browser_launch",
+            "browser_stop",
+            "browser_targets",
+            "browser_act",
+            "browser_dock_bounds",
+            "browser_dock_visible",
+            "browser_focus",
+            "browser_undock",
+            "browser_pairing",
+            "browser_bookmarks",
+            "browser_telemetry"
           ])
       )
   )

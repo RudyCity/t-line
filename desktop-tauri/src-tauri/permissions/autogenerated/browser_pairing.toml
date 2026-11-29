@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-pairing"
+description = "Enables the browser_pairing command without any pre-configured scope."
+commands.allow = ["browser_pairing"]
+
+[[permission]]
+identifier = "deny-browser-pairing"
+description = "Denies the browser_pairing command without any pre-configured scope."
+commands.deny = ["browser_pairing"]
