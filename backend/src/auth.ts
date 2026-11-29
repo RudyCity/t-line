@@ -16,8 +16,13 @@ interface AppConfig {
 // Generate an ephemeral bypass token for the local desktop instance on each startup
 export const localBypassToken = crypto.randomBytes(32).toString('hex');
 
-const BYPASS_TOKEN_FILE = path.join(os.homedir(), '.tline-bypass-token');
+const BYPASS_TOKEN_FILE = process.env.TLINE_BYPASS_TOKEN_PATH || path.join(os.homedir(), '.tline-bypass-token');
 let bypassTokenPublished = false;
+
+/** Non-reversible fingerprint for logs; the token itself is never logged. */
+export function localBypassTokenFingerprint(): string {
+  return crypto.createHash('sha256').update(localBypassToken).digest('hex').slice(0, 12);
+}
 
 /**
  * Publish the bypass token for local desktop clients, with owner-only permissions.

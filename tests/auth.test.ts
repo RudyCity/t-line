@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 describe('JWT secret fail-closed behaviour', () => {
   let testHome = '';
@@ -157,5 +159,72 @@ describe('JWT secret fail-closed behaviour', () => {
 
     // Remote tunnel connection accepts valid JWT
     expect(auth.verifySocketToken(validJwt, true)).toBe(true);
+  });
+});
+
+describe('bypass token publication ownership', () => {
+  let testHome = '';
+  const originalUserProfile = process.env.USERPROFILE;
+  const originalHome = process.env.HOME;
+
+  beforeEach(() => {
+    testHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tline-bypass-test-'));
+    process.env.USERPROFILE = testHome;
+    process.env.HOME = testHome;
+    delete process.env.TLINE_BYPASS_TOKEN_PATH;
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    if (originalUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = originalUserProfile;
+    if (originalHome === undefined) delete process.env.HOME;
+    else process.env.HOME = originalHome;
+    delete process.env.TLINE_BYPASS_TOKEN_PATH;
+    fs.rmSync(testHome, { recursive: true, force: true });
+  });
+
+  const tokenPath = () => path.join(testHome, '.tline-bypass-token');
+
+  it('never publishes on import and publishes on demand with a log-safe fingerprint', async () => {
+    const auth = await import('../backend/src/auth');
+
+    expect(fs.existsSync(tokenPath())).toBe(false);
+    expect(auth.localBypassTokenFingerprint()).toMatch(/^[a-f0-9]{12}$/);
+    expect(auth.localBypassTokenFingerprint()).not.toContain(auth.localBypassToken);
+
+    auth.publishBypassToken();
+    expect(fs.readFileSync(tokenPath(), 'utf8')).toBe(auth.localBypassToken);
+  });
+
+  it('a backend that never owns the port cannot replace the published token', async () => {
+    const publisher = await import('../backend/src/auth');
+    publisher.publishBypassToken();
+    const published = fs.readFileSync(tokenPath(), 'utf8');
+
+    vi.resetModules();
+    const loser = await import('../backend/src/auth');
+    expect(loser.localBypassToken).not.toBe(published);
+    expect(fs.readFileSync(tokenPath(), 'utf8')).toBe(published);
+  });
+
+  it('exiting a process that never published does not delete the token file', async () => {
+    const publisher = await import('../backend/src/auth');
+    publisher.publishBypassToken();
+    const published = fs.readFileSync(tokenPath(), 'utf8');
+
+    const authEntry = fileURLToPath(new URL('../backend/src/auth.ts', import.meta.url));
+    execFileSync(process.execPath, ['-e', `await import(${JSON.stringify(authEntry)})`], {
+      env: {
+        ...process.env,
+        USERPROFILE: testHome,
+        HOME: testHome,
+        TLINE_BYPASS_TOKEN_PATH: tokenPath(),
+      },
+      stdio: 'ignore',
+      timeout: 30000,
+    });
+
+    expect(fs.readFileSync(tokenPath(), 'utf8')).toBe(published);
   });
 });

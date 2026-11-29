@@ -1,3 +1,11 @@
+## [1.3.765] - 2026-11-30
+
+### Token Publication Observability and Ownership Regression Tests
+- **Log-Safe Token Fingerprint**: backend startup now logs `Local bypass token published (fingerprint <sha256 prefix>, pid <pid>)` instead of an uninformative placeholder, so a stale or foreign publication is diagnosable from logs without ever printing the token value.
+- **Test-Only Publication Path**: `TLINE_BYPASS_TOKEN_PATH` overrides the publication target, letting the auth suite exercise ownership rules without touching the real `~/.tline-bypass-token`.
+- **Ownership Regression Tests**: three new cases in `tests/auth.test.ts` - importing the auth module publishes nothing, a backend that never owns the port cannot replace an already published token, and a process that exits without publishing does not delete the live token file.
+- **Existing Affordances Confirmed, Not Rebuilt**: `GET /api/desktop/identity` already sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and `error.html` already exposes Start Backend / Retry Connection with a 20 x 1 s readiness poll, so no code was duplicated for them.
+- **Verification**: `bun run verify:all` - frontend and backend builds exit 0, frontend 437 tests passed, root 24 passed (auth suite 8 including the new ownership cases), backend proxy suite 5 passed; the only failure is the pre-existing `parity:check` catalog being outdated against the external SuperAgent CLI source, unrelated to this diff. Live: a second backend hit `EADDRINUSE` while the published token and its HMAC proof stayed valid, and a forced `--watch` restart republished a new token (fingerprint `c349ce38618c`, pid 17872) that still verified.
 ## [1.3.764] - 2026-11-30
 
 ### SSE Relay Invariant Locked by Tests

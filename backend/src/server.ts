@@ -20,6 +20,7 @@ import {
   authMiddleware, 
   verifySocketToken,
   localBypassToken,
+  localBypassTokenFingerprint,
   publishBypassToken
 } from './auth';
 import { 
@@ -989,7 +990,9 @@ server.listen(port, resolveBackendBindHost(process.env), () => {
   publishBypassToken();
   console.log(`========================================`);
   console.log(`t-line Workspace Server running on port ${port}`);
-  console.log('Local bypass token initialized; token value intentionally omitted.');
+  console.log(
+    `Local bypass token published (fingerprint ${localBypassTokenFingerprint()}, pid ${process.pid}); value intentionally omitted.`,
+  );
   console.log(`========================================`);
   updateWorkspaceWatchers();
   // Pre-warm the SuperAgent server so it is ready before the first WS connection.
