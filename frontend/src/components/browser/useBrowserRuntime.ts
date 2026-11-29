@@ -211,6 +211,19 @@ export function useBrowserRuntime({
     [invoke, busy, session, engineId, profileId, address, refreshSessions],
   );
 
+  // A desktop browser tab hosts the real browser immediately: opening the tab is
+  // the whole interaction, no "Open real browser here" click required.
+  const autoLaunchRef = useRef(false);
+  const dockedByDefault = useMemo(
+    () => typeof navigator === 'undefined' || !/Mac|Linux/i.test(navigator.userAgent),
+    [],
+  );
+  useEffect(() => {
+    if (!invoke || !active || session || busy || autoLaunchRef.current) return;
+    autoLaunchRef.current = true;
+    void launch(dockedByDefault);
+  }, [invoke, active, session, busy, launch, dockedByDefault]);
+
   const stop = useCallback(async () => {
     if (!invoke || !session || busy) return;
     setBusy(true);

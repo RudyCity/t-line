@@ -11,6 +11,7 @@ import { wsManager } from '../services/websocket';
 import { takeTerminalWriteBatch } from '../utils/terminalWriteBatch';
 import { useTerminalTouchMapping } from '../hooks/useTerminalTouchMapping';
 import { useTerminalInitialCommand } from '../hooks/useTerminalInitialCommand';
+import { OPEN_BROWSER_TAB_EVENT } from '../hooks/useInAppBrowserLinks';
 import {
   TerminalSearchBar,
   SmartPasteConfirm,
@@ -432,7 +433,7 @@ export function TerminalInstance({
     addonListRef.current.push(unicode11Addon);
 
     const webLinksAddon = new WebLinksAddon((_, uri) => {
-      window.dispatchEvent(new CustomEvent('tline-open-browser-tab', { detail: { url: uri } }));
+      window.dispatchEvent(new CustomEvent(OPEN_BROWSER_TAB_EVENT, { detail: { url: uri } }));
     });
     term.loadAddon(webLinksAddon);
     addonListRef.current.push(webLinksAddon);

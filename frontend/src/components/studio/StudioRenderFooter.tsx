@@ -1,6 +1,7 @@
 import { Film, X, Download, ExternalLink } from 'lucide-react';
 import type { StudioJob } from '../../services/studioApi';
 import { StudioExtraExportPanel } from '../StudioExtraExportPanel';
+import { openUrlInTLineBrowser } from '../../hooks/useInAppBrowserLinks';
 
 interface Props {
   workspacePath: string;
@@ -135,7 +136,11 @@ export function StudioRenderFooter({
               </a>
               <button
                 className={action}
-                onClick={() => window.open(previewUrl, '_blank', 'noopener,noreferrer')}
+                onClick={() => {
+                  if (!openUrlInTLineBrowser(previewUrl)) {
+                    window.open(previewUrl, '_blank', 'noopener,noreferrer');
+                  }
+                }}
               >
                 <ExternalLink size={12} /> Open MP4
               </button>

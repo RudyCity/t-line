@@ -100,6 +100,7 @@ import { NewTerminalButton } from './components/NewTerminalButton';
 import { getRuntimeSearchParams } from './utils/runtimeQuery';
 import { browserHandoffWorkspace } from './components/browserHandoffRouting';
 import { useStudioHandoff } from './hooks/useStudioHandoff';
+import { OPEN_BROWSER_TAB_EVENT, useInAppBrowserLinks } from './hooks/useInAppBrowserLinks';
 import { reconcileTabs, reconcileTerminalInstances } from './utils/syncReconcile';
 import { shellForDigit, getShellMeta, isCustomShell } from './utils/shellUtils';
 
@@ -557,11 +558,14 @@ export default function App() {
         openBrowserTab(url, 'Preview', panelWorkspace?.id);
       }
     };
-    window.addEventListener('tline-open-browser-tab', handleOpenBrowserTab);
+    window.addEventListener(OPEN_BROWSER_TAB_EVENT, handleOpenBrowserTab);
     return () => {
-      window.removeEventListener('tline-open-browser-tab', handleOpenBrowserTab);
+      window.removeEventListener(OPEN_BROWSER_TAB_EVENT, handleOpenBrowserTab);
     };
   }, [openBrowserTab, panelWorkspace?.id]);
+
+  // Desktop default: external links open inside the T-Line browser tab, not the OS browser.
+  useInAppBrowserLinks();
 
   // Synchronize Assistant Studio focus actions with desktop tab navigation
   useStudioHandoff({ workspaces, panelWorkspace, openStudioTab });
