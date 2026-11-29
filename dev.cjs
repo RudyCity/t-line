@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const net = require('net');
+const http = require('http');
 
 const runner = 'bun';
 
@@ -25,6 +26,69 @@ function checkPort(port) {
   });
 }
 
+/** PIDs currently listening on a local port (Windows only; best effort). */
+function listWindowsListenerPids(port) {
+  if (process.platform !== 'win32') return [];
+  try {
+    const { execSync } = require('child_process');
+    const out = execSync(
+      `powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique"`,
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    return [...new Set(out.split(/\s+/).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+  } catch {
+    return [];
+  }
+}
+
+/** PIDs of dev desktop windows (the debug binary only, never unrelated "app" processes). */
+function listWindowsDevDesktopPids() {
+  if (process.platform !== 'win32') return [];
+  try {
+    const { execSync } = require('child_process');
+    const out = execSync(
+      'powershell -NoProfile -Command "Get-Process -Name \'app\' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like \'*\\desktop-tauri\\src-tauri\\target\\debug\\app.exe\' } | Select-Object -ExpandProperty Id"',
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    return [...new Set(out.split(/\s+/).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+  } catch {
+    return [];
+  }
+}
+
+/** Resolve with the elapsed milliseconds once the backend answers a non-5xx response. */
+function waitForHealth(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const startedAt = Date.now();
+    let settled = false;
+    const retry = () => {
+      if (settled) return;
+      if (Date.now() - startedAt >= timeoutMs) {
+        settled = true;
+        reject(new Error(`timed out after ${timeoutMs}ms waiting for ${url}`));
+        return;
+      }
+      setTimeout(probe, 250);
+    };
+    const probe = () => {
+      if (settled) return;
+      const req = http.get(url, (res) => {
+        res.resume();
+        if (settled) return;
+        if (res.statusCode && res.statusCode < 500) {
+          settled = true;
+          resolve(Date.now() - startedAt);
+        } else {
+          retry();
+        }
+      });
+      req.on('error', retry);
+      req.setTimeout(2000, () => req.destroy(new Error('health probe timeout')));
+    };
+    probe();
+  });
+}
+
 async function main() {
   const runBackend = !target || target === 'backend' || target === 'tauri';
   // `tauri dev` runs tauri.conf.json's beforeDevCommand, which already owns the
@@ -37,6 +101,14 @@ async function main() {
   const freeFrontendPort = !target || target === 'frontend' || target === 'tauri';
 
   const processes = [];
+
+  // Snapshot what the cleanup is about to replace so the log proves the stack was
+  // actually reset instead of silently reusing stale processes.
+  const stale = {
+    backend: runBackend ? listWindowsListenerPids(5779) : [],
+    frontend: freeFrontendPort ? listWindowsListenerPids(5773) : [],
+    desktop: listWindowsDevDesktopPids(),
+  };
 
   // Clean up previous processes on ports 5773, 5779 and any running desktop instances
   console.log('[t-line] Cleaning up previous processes...');
@@ -67,6 +139,16 @@ async function main() {
   } catch (e) {
     // Ignore errors
   }
+
+  const replaced = [];
+  if (stale.backend.length) replaced.push(`backend :5779 pid ${stale.backend.join(',')}`);
+  if (stale.frontend.length) replaced.push(`frontend :5773 pid ${stale.frontend.join(',')}`);
+  if (stale.desktop.length) replaced.push(`desktop pid ${stale.desktop.join(',')}`);
+  console.log(
+    replaced.length
+      ? `[t-line] Replaced previous stack: ${replaced.join(' | ')}`
+      : '[t-line] No previous dev stack was running.',
+  );
 
   if (runBackend) {
     const active = await checkPort(5779);
@@ -101,6 +183,23 @@ async function main() {
   }
 
   if (runTauri) {
+    // Tauri attaches to the local backend before loading the authenticated desktop
+    // view. Waiting for /api/health here makes startup deterministic: the window no
+    // longer races a backend that is still installing dependencies or binding the
+    // port, and a backend that never comes up fails loudly instead of silently.
+    try {
+      const elapsed = await waitForHealth('http://127.0.0.1:5779/api/health', 60000);
+      const backendPids = listWindowsListenerPids(5779);
+      console.log(
+        `[t-line] Backend ready in ${elapsed}ms${backendPids.length ? ` (pid ${backendPids.join(',')})` : ''}.`,
+      );
+      console.log('[t-line] Stack ready: backend :5779 · vite :5773 (tauri-managed) · app (tauri-managed)');
+    } catch (err) {
+      console.error(`[t-line] Backend never became ready, aborting Tauri launch: ${err.message}`);
+      handleExit(1);
+      return;
+    }
+
     console.log('[t-line] Starting Tauri dev...');
     const tauriArgs = ['run', '--cwd', 'desktop-tauri', 'tauri', 'dev'];
     const tauri = spawn(runner, tauriArgs, { stdio: 'inherit', shell: true });

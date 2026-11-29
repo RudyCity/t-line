@@ -19,7 +19,8 @@ import {
   generateToken, 
   authMiddleware, 
   verifySocketToken,
-  localBypassToken
+  localBypassToken,
+  publishBypassToken
 } from './auth';
 import { 
   getWorkspaces, 
@@ -983,6 +984,9 @@ process.on('SIGTERM', () => { closeSessionDb(); process.exit(0); });
 
 // Start Server
 server.listen(port, resolveBackendBindHost(process.env), () => {
+  // Only the process that actually owns the port may publish the bypass token, so
+  // a backend that loses the bind race cannot poison desktop identity verification.
+  publishBypassToken();
   console.log(`========================================`);
   console.log(`t-line Workspace Server running on port ${port}`);
   console.log('Local bypass token initialized; token value intentionally omitted.');

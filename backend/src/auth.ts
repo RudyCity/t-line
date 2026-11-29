@@ -13,19 +13,33 @@ interface AppConfig {
   [key: string]: any;
 }
 
-// Generate an ephemeral bypass token for the local Electron instance on each startup
+// Generate an ephemeral bypass token for the local desktop instance on each startup
 export const localBypassToken = crypto.randomBytes(32).toString('hex');
 
-// Write the bypass token to a file with owner-only read/write permissions
 const BYPASS_TOKEN_FILE = path.join(os.homedir(), '.tline-bypass-token');
-try {
-  fs.writeFileSync(BYPASS_TOKEN_FILE, localBypassToken, { encoding: 'utf8', mode: 0o600 });
-} catch (e) {
-  console.error('Failed to write bypass token file:', e);
+let bypassTokenPublished = false;
+
+/**
+ * Publish the bypass token for local desktop clients, with owner-only permissions.
+ *
+ * Call this only once the process actually owns the backend port. Publishing at
+ * module load means any process that loses the bind race (a `bun --watch` restart,
+ * a duplicate launch) overwrites or deletes the live backend's token; the desktop
+ * shell then fails proof-of-possession verification and shows an error page.
+ */
+export function publishBypassToken(): void {
+  try {
+    fs.writeFileSync(BYPASS_TOKEN_FILE, localBypassToken, { encoding: 'utf8', mode: 0o600 });
+    bypassTokenPublished = true;
+  } catch (e) {
+    console.error('Failed to write bypass token file:', e);
+  }
 }
 
 // Cleanup the bypass token file on shutdown/exit
 const cleanupBypassToken = () => {
+  if (!bypassTokenPublished) return;
+  bypassTokenPublished = false;
   try {
     if (fs.existsSync(BYPASS_TOKEN_FILE)) {
       fs.unlinkSync(BYPASS_TOKEN_FILE);
