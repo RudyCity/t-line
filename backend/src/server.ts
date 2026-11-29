@@ -3,6 +3,7 @@ import { createProcessScanCache } from './processScanCache';
 import { createSyncStateStore } from './syncStateStore';
 import { mapWithConcurrency } from './mapWithConcurrency';
 import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import cors from 'cors';
@@ -135,7 +136,30 @@ app.use(cors({
     : true,
   credentials: true,
 }));
+// Persisted tab/session state (tabs + terminal instances + saved prompts) can
+// legitimately exceed body-parser's 100 KB default, so this route gets its own
+// larger parser while every other route keeps the tight global limit. A parser
+// mounted earlier marks the body as read, so the global one below skips it.
+app.use('/api/sync/state', express.json({ limit: '2mb' }));
 app.use(express.json());
+
+// body-parser failures used to reach Express' default handler, which only wrote a
+// stack trace to the log and returned a bare 413/400 to the caller. Report them as
+// JSON so the desktop client can distinguish "too large" from "malformed".
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  if (err?.type === 'entity.too.large') {
+    console.warn(
+      `[body] rejected oversized request: ${req.method} ${req.originalUrl} content-length=${req.headers['content-length'] ?? 'unknown'}`,
+    );
+    res.status(413).json({ error: 'Request payload too large' });
+    return;
+  }
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({ error: 'Invalid JSON body' });
+    return;
+  }
+  next(err);
+});
 
 // ----------------------------------------------------
 // Open URL in System Default Browser

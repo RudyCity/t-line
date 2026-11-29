@@ -27,8 +27,14 @@ function checkPort(port) {
 
 async function main() {
   const runBackend = !target || target === 'backend' || target === 'tauri';
-  const runFrontend = !target || target === 'frontend' || target === 'tauri';
+  // `tauri dev` runs tauri.conf.json's beforeDevCommand, which already owns the
+  // Vite server on 5773. Starting one here too left a duplicate process fighting
+  // for the same port. Only the plain frontend target starts Vite now.
+  const runFrontend = !target || target === 'frontend';
   const runTauri = target === 'tauri';
+  // The port must still be freed before Tauri starts even though this script no
+  // longer owns the Vite process in `tauri` mode.
+  const freeFrontendPort = !target || target === 'frontend' || target === 'tauri';
 
   const processes = [];
 
@@ -40,16 +46,21 @@ async function main() {
       if (runBackend) {
         execSync('powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 5779 -State Listen -ErrorAction SilentlyContinue | Foreach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"');
       }
-      if (runFrontend) {
+      if (freeFrontendPort) {
         execSync('powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 5773 -State Listen -ErrorAction SilentlyContinue | Foreach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"');
       }
       // Kill any running t-line desktop app instances
       execSync('powershell -NoProfile -Command "Get-Process -Name \'t-line*\' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue"');
+      // Dev builds run as `app.exe` inside target\debug, so the name-based kill
+      // above never matched an instance left over from a previous dev:tauri run.
+      // Match the exact debug binary path to avoid touching unrelated "app" processes.
+      execSync('powershell -NoProfile -Command "Get-Process -Name \'app\' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like \'*\\desktop-tauri\\src-tauri\\target\\debug\\app.exe\' } | Stop-Process -Force -ErrorAction SilentlyContinue"');
     } else {
       if (runBackend) execSync('lsof -t -i:5779 | xargs kill -9 2>/dev/null || true');
-      if (runFrontend) execSync('lsof -t -i:5773 | xargs kill -9 2>/dev/null || true');
+      if (freeFrontendPort) execSync('lsof -t -i:5773 | xargs kill -9 2>/dev/null || true');
       // Kill any running t-line desktop app instances
       execSync('pkill -9 t-line 2>/dev/null || true');
+      execSync('pkill -9 -f "desktop-tauri/src-tauri/target/debug/app" 2>/dev/null || true');
     }
     // Brief pause to allow OS to free ports
     await new Promise(resolve => setTimeout(resolve, 800));

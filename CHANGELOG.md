@@ -1,3 +1,11 @@
+## [1.3.758] - 2026-11-29
+
+### Desktop Dev Loop: Session Sync Body Limit, Single Vite Instance, Stale Window Cleanup
+- **Large Session Sync Payloads Accepted**: `/api/sync/state` now parses JSON with a 2 MB limit while every other route keeps body-parser's 100 KB default, so persisted tab/terminal/saved-prompt state is no longer rejected with `PayloadTooLargeError` (the desktop client previously retried the oversized upload in a loop).
+- **Actionable Body Errors**: body-parser failures now return JSON (`413 {"error":"Request payload too large"}` / `400 {"error":"Invalid JSON body"}`) and log the method, path and content-length instead of only emitting a default-handler stack trace.
+- **One Vite Process in `dev:tauri`**: `dev.cjs` no longer starts its own Vite server for the `tauri` target, because `tauri.conf.json`'s `beforeDevCommand` already owns port 5773; the port is still freed before launch and the plain `frontend` target still starts Vite.
+- **Stale Dev Window Cleanup**: cleanup now also stops the dev binary matched by its exact path (`desktop-tauri/src-tauri/target/debug/app.exe`, with `pkill -f` parity on Unix), so the window from a previous `dev:tauri` run no longer survives a restart. The existing `t-line*` publisher match is unchanged.
+- **Verification**: `bun run --filter backend build` exit 0; live probes on :5779 - 150 KB `POST /api/sync/state` -> 200, 3 MB -> `413 {"error":"Request payload too large"}`, 150 KB `POST /api/browser/open` -> 413 (global limit unchanged), malformed JSON -> `400 {"error":"Invalid JSON body"}`, small valid body -> unchanged `400 {"error":"URL is required"}`; `dev:tauri` relaunch left exactly one listener on 5773 (previously two) and removed the stale `app.exe` (PID 47628 -> one new window) with zero `PayloadTooLargeError` after restart.
 ## [1.3.757] - 2026-11-29
 
 ### Local Desktop Session Recovery and Detached Window Loopback Origin
