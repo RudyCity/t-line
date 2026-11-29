@@ -36,3 +36,32 @@ The reporter does not automatically restart backend workers, resend agent prompt
 - Build checks: `bun run --filter backend build`, `cargo test --manifest-path desktop-tauri/src-tauri/Cargo.toml --lib backend_diagnostics`.
 
 Avoid posting unreviewed logs publicly: third-party libraries can emit confidential values in formats that generic redaction does not recognize.
+
+## Desktop identity lifecycle and soak check
+
+Tauri records the desktop backend lifecycle in `backend_exit.log` in the app-data directory (`%APPDATA%\com.tline.manager\` on Windows; `Library/Application Support/` on macOS; `~/.config/` on Linux). The identity-related events are:
+
+| Event | Meaning | Action |
+|---|---|---|
+| `attach` | The occupied port answered the authenticated proof-of-possession challenge, so the shell attached without owning the process | Expected on every launch against an already-running dev backend |
+| `start_refused` | Port 5779 was occupied by a process that failed the challenge, so the shell showed its error page instead of the app | Regression - compare token fingerprints below |
+
+Run the soak check after a dev session:
+
+```powershell
+bun run soak:desktop                  # last 15 minutes, platform default log path
+bun run soak:desktop -- --minutes 60  # wider window
+bun run soak:desktop -- --log <path> --verbose
+```
+
+It exits non-zero when any `start_refused` falls inside the window, so an error-page regression cannot pass unnoticed. When the log file does not exist the check reports `SKIPPED` and exits 0.
+
+The backend logs the published token fingerprint at startup:
+
+```text
+Local bypass token published (fingerprint 456112b1f761, pid 49480); value intentionally omitted.
+```
+
+Compare that value with the tray menu entry `Token fingerprint: ...` or with the identity detail shown by `error.html`. Different fingerprints mean `~/.tline-bypass-token` was written by a process that does not own port 5779.
+
+`bun run test` (part of `bun run verify:all`) runs `tests/auth.test.ts`, which covers token publication ownership: importing the auth module publishes nothing, a backend that never owns the port cannot replace a published token, and a process that exits without publishing leaves the live token file intact.

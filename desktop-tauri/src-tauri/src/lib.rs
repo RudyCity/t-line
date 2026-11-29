@@ -53,7 +53,12 @@ fn get_app_url() -> Result<String, String> {
     if verify_local_backend(5779, token.as_deref()) {
         Ok(app_url_with_token(token))
     } else {
-        Err("Port 5779 is not an authenticated T-Line backend".to_string())
+        Err(match state::local_bypass_token_fingerprint() {
+            Some(fingerprint) => format!(
+                "Port 5779 is not an authenticated T-Line backend (local token fingerprint {fingerprint}); compare it with the backend startup log line."
+            ),
+            None => "Port 5779 is not an authenticated T-Line backend (no ~/.tline-bypass-token yet).".to_string(),
+        })
     }
 }
 

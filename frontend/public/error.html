@@ -393,6 +393,10 @@
                 }
             } catch (err) {
                 console.error('Failed to get app URL', err);
+                const statusEl = document.getElementById('status-text');
+                if (statusEl) {
+                    statusEl.innerText += ' (identity check: ' + String(err) + ')';
+                }
             }
         }
 
@@ -463,8 +467,8 @@
 
             checkBackendHealth()
                 .then(loadApp)
-                .catch(() => {
-                    setStatus('Backend is still offline. Start it or try again in a moment.');
+                .catch((err) => {
+                    setStatus('Backend is still offline' + (err ? ' (' + String(err) + ')' : '') + '. Start it or try again in a moment.');
                     setButtonsDisabled(false);
                 });
         }

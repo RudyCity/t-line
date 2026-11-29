@@ -1,3 +1,10 @@
+## [1.3.766] - 2026-11-30
+
+### Desktop Identity Diagnostics and Soak Checks
+- **Token Fingerprint in Tray and Errors**: the tray menu now shows `Token fingerprint: <sha256 prefix>` (`tray_menu.rs`), and `get_app_url` failures return the local token fingerprint so `error.html` displays it instead of a generic message. Matching it against the backend startup log line identifies a stale or foreign `~/.tline-bypass-token` immediately.
+- **Soak Check Script**: new `scripts/check-desktop-soak.cjs`, exposed as `bun run soak:desktop`, reads the Tauri `backend_exit.log`, counts `attach` versus `start_refused` inside a window (`--minutes`, default 15) and exits non-zero when any refusal occurred; `--log` and `--verbose` cover alternate paths and detail. It reports `SKIPPED` when the log does not exist yet. It is deliberately not part of `verify:all`, so CI machines without a desktop session are unaffected.
+- **Documentation**: `docs/guides/backend-crash-diagnostics.md` documents the identity lifecycle events (`attach`, `start_refused`), the soak command, fingerprint comparison, and the fact that `tests/auth.test.ts` (inside `bun run test`) covers token publication ownership.
+- **Verification**: `cargo check --lib` exit 0 with no warnings; `cargo test --lib` 29 passed / 2 ignored including the new fingerprint test; `bun run soak:desktop` -> PASS (`events=4 attach=2 start_refused=0`, exit 0) while `--minutes 180` -> FAIL listing the two historical 05:04 and 05:08 refusals (exit 1); `bun run build:frontend` exit 0 and `frontend/dist/error.html` contains the identity detail; the live app attached after the Rust rebuild (`attach detail=verified_external_backend`).
 ## [1.3.765] - 2026-11-30
 
 ### Token Publication Observability and Ownership Regression Tests

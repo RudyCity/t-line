@@ -96,3 +96,36 @@ pub fn app_url_with_token(token: Option<String>) -> String {
         _ => base_url.to_string(),
     }
 }
+
+/// SHA-256 fingerprint (12 hex chars) of a bypass token. Matches the backend
+/// startup log line and never exposes the token itself.
+pub fn token_fingerprint(token: &str) -> String {
+    let digest = ring::digest::digest(&ring::digest::SHA256, token.as_bytes());
+    digest
+        .as_ref()
+        .iter()
+        .take(6)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Fingerprint of the published bypass token, when a token file is present.
+pub fn local_bypass_token_fingerprint() -> Option<String> {
+    get_bypass_token().map(|token| token_fingerprint(&token))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::token_fingerprint;
+
+    #[test]
+    fn fingerprints_the_sha256_prefix_without_echoing_the_token() {
+        let token = "a".repeat(64);
+        let fingerprint = token_fingerprint(&token);
+        assert_eq!(fingerprint.len(), 12);
+        assert!(fingerprint.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(!fingerprint.contains(&token));
+        assert_eq!(fingerprint, token_fingerprint(&token));
+        assert_ne!(fingerprint, token_fingerprint(&"b".repeat(64)));
+    }
+}

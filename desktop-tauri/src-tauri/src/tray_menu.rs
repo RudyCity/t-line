@@ -43,6 +43,18 @@ pub(crate) fn build_tray_menu<R: tauri::Runtime>(app_handle: &tauri::AppHandle<R
         .enabled(false)
         .build(app_handle)?;
     menu.append(&status_item)?;
+
+    // Published token fingerprint: matches the backend startup log line so a
+    // stale token file can be diagnosed straight from the tray.
+    if let Some(fingerprint) = crate::state::local_bypass_token_fingerprint() {
+        let token_item = MenuItemBuilder::with_id(
+            "token_fingerprint",
+            format!("Token fingerprint: {}", fingerprint),
+        )
+        .enabled(false)
+        .build(app_handle)?;
+        menu.append(&token_item)?;
+    }
     
     menu.append(&PredefinedMenuItem::separator(app_handle)?)?;
 
