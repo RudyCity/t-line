@@ -1,6 +1,4 @@
 use std::process::Child;
-#[allow(unused_imports)] // used when the detached window falls back to the bundled asset
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 use tauri::Emitter;
@@ -118,16 +116,12 @@ async fn create_detached_window(app: tauri::AppHandle, label: String, query: Str
         return Ok(());
     }
 
-    // Development uses Vite so it can hot-reload. Production loads the exact bundled
-    // asset and passes the detached context through an initialization script because
-    // WebviewUrl::App accepts a resource path, not a URL query string.
-    let webview_url = if cfg!(debug_assertions) {
-        let url = detached_window_url(&query);
-        let parsed_url = tauri::Url::parse(&url).map_err(|e| e.to_string())?;
-        tauri::WebviewUrl::External(parsed_url)
-    } else {
-        tauri::WebviewUrl::App(PathBuf::from("index.html"))
-    };
+    // Load detached windows from the authenticated local server (Vite in dev,
+    // Express :5779 in production) so `/api/*` and WebSocket requests hit the
+    // loopback backend instead of `tauri.localhost`.
+    let url = detached_window_url(&query);
+    let parsed_url = tauri::Url::parse(&url).map_err(|e| e.to_string())?;
+    let webview_url = tauri::WebviewUrl::External(parsed_url);
     let initialization_script = format!(
         "window.__TLINE_DETACHED_QUERY__ = {};",
         serde_json::to_string(query.trim_start_matches('?')).map_err(|e| e.to_string())?

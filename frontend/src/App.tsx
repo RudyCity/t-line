@@ -212,10 +212,14 @@ export default function App() {
     setupRequired,
     isAuthenticated,
     authError,
+    authCheckError,
     password,
     setPassword,
     loading,
+    setLoading,
+    isLocalDesktop,
     masterPasswordConfigured,
+    checkAuth,
     handleSetup,
     handleLogin,
     handleLogout
@@ -1649,8 +1653,29 @@ export default function App() {
     );
   }
 
-  // Setup / Password Initialization Screen
-  if (setupRequired) {
+  if (authCheckError) {
+    return renderPreAuthWithControls(
+      <div className="auth-wrapper">
+        <div className="welcome-panel">
+          <Loader2 className="animate-spin" style={{ color: 'var(--color-primary)' }} size={40} />
+          <p className="welcome-desc">{authCheckError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              void checkAuth();
+            }}
+            className="mt-4 px-4 py-2 bg-[var(--color-primary)] rounded text-sm text-white hover:bg-[var(--color-primary-hover)] transition-colors cursor-pointer"
+          >
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Setup / Password Initialization Screen (remote/tunnel access only)
+  if (setupRequired && !isLocalDesktop) {
     return renderPreAuthWithControls(
       <SetupSecurityForm
         onSubmit={handleSetup}
@@ -1661,8 +1686,8 @@ export default function App() {
     );
   }
 
-  // Login Screen
-  if (!isAuthenticated) {
+  // Login Screen (remote/tunnel access only)
+  if (!isAuthenticated && !isLocalDesktop) {
     return renderPreAuthWithControls(
       <LoginForm
         onSubmit={handleLogin}
@@ -2083,6 +2108,7 @@ export default function App() {
         terminalInstances={terminalInstances}
         setShowSettingsModal={setShowSettingsModal}
         handleLogout={triggerLogout}
+        isLocalDesktop={isLocalDesktop}
         terminalFontSize={terminalFontSize}
         defaultShell={defaultShell}
         setDefaultShell={setDefaultShell}

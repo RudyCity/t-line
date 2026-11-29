@@ -166,7 +166,7 @@ export function SuperAgentInputContainer({
         )}
 
         {/* Floating Island Input Capsule */}
-        <div className="sa-input-floating-island w-full bg-[var(--bg-card)]/90 backdrop-blur-md border border-[var(--border-color)]/70 hover:border-[var(--border-color)] focus-within:border-[var(--color-primary)]/80 focus-within:ring-1 focus-within:ring-[var(--color-primary)]/30 rounded-2xl shadow-xl transition-all duration-200 overflow-hidden">
+        <div className="sa-input-floating-island w-full bg-[var(--bg-card)]/90 backdrop-blur-md border border-[var(--border-color)]/70 hover:border-[var(--border-color)] focus-within:border-[var(--color-primary)]/80 focus-within:ring-1 focus-within:ring-[var(--color-primary)]/30 rounded-2xl shadow-xl transition-all duration-200 overflow-visible">
         {/* Attachment Previews */}
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-2 px-3 pt-2 max-h-32 overflow-y-auto scrollbar-thin border-b border-[var(--border-color)]/60">

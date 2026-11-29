@@ -46,6 +46,7 @@ interface RightSidebarProps {
   terminalInstances: Record<string, TerminalInstanceData>;
   setShowSettingsModal: (val: boolean) => void;
   handleLogout: () => void;
+  isLocalDesktop?: boolean;
   // Terminal controls (from footer center section)
   terminalFontSize: number;
   defaultShell: string;
@@ -84,6 +85,7 @@ export function RightSidebar({
   terminalInstances,
   setShowSettingsModal,
   handleLogout,
+  isLocalDesktop = false,
   terminalFontSize,
   defaultShell,
   setDefaultShell,
@@ -535,19 +537,21 @@ export function RightSidebar({
             <Settings size={14} className="text-[var(--text-muted)]" />
             <span>Settings</span>
           </button>
-          <button
-            className="flex items-center gap-3 p-3 rounded-lg border text-red-400 hover:bg-red-950/20 border-red-500/10 transition-all text-xs font-medium cursor-pointer w-full text-left"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--bg-card) 50%, transparent)',
-            }}
-            onClick={() => {
-              handleLogout();
-              onClose();
-            }}
-          >
-            <LogOut size={14} className="text-red-400" />
-            <span>Log out</span>
-          </button>
+          {!isLocalDesktop && (
+            <button
+              className="flex items-center gap-3 p-3 rounded-lg border text-red-400 hover:bg-red-950/20 border-red-500/10 transition-all text-xs font-medium cursor-pointer w-full text-left"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--bg-card) 50%, transparent)',
+              }}
+              onClick={() => {
+                handleLogout();
+                onClose();
+              }}
+            >
+              <LogOut size={14} className="text-red-400" />
+              <span>Log out</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

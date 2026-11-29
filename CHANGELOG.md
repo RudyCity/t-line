@@ -1,3 +1,11 @@
+## [1.3.757] - 2026-11-29
+
+### Local Desktop Session Recovery and Detached Window Loopback Origin
+- **No Login Trap on Local Desktop**: `useAuth` now treats loopback/Tauri sessions as authenticated: a failing setup-status check shows a retry panel instead of `LoginForm`/`SetupSecurityForm`, local sessions retry up to 15 times at 1-second intervals, a 401 recovers the bypass token in place instead of logging the user out, and `handleLogout` re-runs the check instead of clearing a local session. Remote/tunnel clients still require the master password.
+- **Visible Connection Failures**: Added `authCheckError` to the hook and a spinner plus "Retry Connection" action in `App.tsx`, so an unreachable backend is reported rather than rendering a login form.
+- **Detached Windows Reach the Loopback Backend**: `create_detached_window` now always loads the authenticated local server URL from `detached_window_url`, so `/api/*` requests and WebSockets from detached windows reach Vite in development and Express on :5779 in production instead of `tauri.localhost`; the dead bundled-asset fallback and its `PathBuf` import were removed.
+- **Desktop-Only Chrome**: "Log out" is hidden in `RightSidebar` for local desktop sessions, and the floating SuperAgent input capsule uses `overflow: visible` so its menus are no longer clipped.
+- **Verification**: `bun run build` exit 0 (frontend `tsc` + `vite build`, backend build); frontend `useAuth` suite 5 passed; `cargo check --offline` exit 0 (`app v1.3.757`).
 ## [1.3.756] - 2026-11-27
 
 ### Native Docking Proof, Core Endpoint Tests, and Desktop Module Split

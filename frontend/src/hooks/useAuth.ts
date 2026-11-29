@@ -1,19 +1,61 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { wsManager } from '../services/websocket';
 import { getRuntimeSearchParams } from '../utils/runtimeQuery';
 import { logFetchError } from '../utils/network';
 import { getAuthToken, setAuthToken, clearAuthToken } from '../utils/tokenStorage';
 
+function isLoopbackOrTauriOrigin(): boolean {
+  if (typeof window === 'undefined') return false;
+  if ((window as any).__TAURI__ || (window as any).electron) return true;
+  const host = window.location.hostname;
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.localhost') ||
+    window.location.protocol === 'tauri:'
+  );
+}
+
+async function resolveTauriAppInfo(): Promise<{ origin: string; token: string | null } | null> {
+  if (!(window as any).__TAURI__?.core?.invoke) return null;
+  try {
+    const appUrl: string = await (window as any).__TAURI__.core.invoke('get_app_url');
+    if (!appUrl) return null;
+    const urlObj =
+      appUrl.startsWith('http://') || appUrl.startsWith('https://')
+        ? new URL(appUrl)
+        : new URL(appUrl, window.location.origin);
+    return {
+      origin: urlObj.origin,
+      token: urlObj.searchParams.get('token'),
+    };
+  } catch (e) {
+    console.warn('Could not retrieve app url from Tauri:', e);
+    return null;
+  }
+}
+
 export function useAuth() {
   const [setupRequired, setSetupRequired] = useState<boolean | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string>('');
+  const [authCheckError, setAuthCheckError] = useState<string | null>(null);
   const [password, setPassword] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [isLocalDesktop, setIsLocalDesktop] = useState<boolean>(false);
   const [masterPasswordConfigured, setMasterPasswordConfigured] = useState<boolean>(false);
+  const isLocalDesktopRef = useRef<boolean>(false);
+  const retryCountRef = useRef<number>(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const checkAuth = useCallback(async () => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+
     try {
       const urlParams = getRuntimeSearchParams();
       let urlToken = urlParams.get('token');
@@ -22,33 +64,44 @@ export function useAuth() {
         wsManager.setToken(urlToken);
       }
 
-      // If running inside Tauri and no urlToken, try to acquire the local token from Tauri
-      if (!urlToken && (window as any).__TAURI__?.core?.invoke) {
-        try {
-          const appUrl: string = await (window as any).__TAURI__.core.invoke('get_app_url');
-          if (appUrl) {
-            const urlObj = appUrl.startsWith('http://') || appUrl.startsWith('https://')
-              ? new URL(appUrl)
-              : new URL(appUrl, window.location.origin);
-            const tokenParam = urlObj.searchParams.get('token');
-            if (tokenParam) {
-              urlToken = tokenParam;
-              setAuthToken(tokenParam);
-              wsManager.setToken(tokenParam);
-            }
+      // If running inside Tauri, acquire the local token (and backend origin if still on tauri.localhost)
+      let tauriOrigin: string | null = null;
+      if ((window as any).__TAURI__?.core?.invoke) {
+        const tauriInfo = await resolveTauriAppInfo();
+        if (tauriInfo) {
+          tauriOrigin = tauriInfo.origin;
+          if (!urlToken && tauriInfo.token) {
+            urlToken = tauriInfo.token;
+            setAuthToken(tauriInfo.token);
+            wsManager.setToken(tauriInfo.token);
           }
-        } catch (e) {
-          console.warn('Could not retrieve app url from Tauri:', e);
         }
       }
 
       let token = getAuthToken();
-      
+      const isTauriShellPage =
+        typeof window !== 'undefined' &&
+        (window.location.protocol === 'tauri:' || window.location.hostname === 'tauri.localhost');
+      const setupStatusUrl =
+        isTauriShellPage && tauriOrigin && tauriOrigin !== window.location.origin
+          ? `${tauriOrigin}/api/auth/setup-status`
+          : '/api/auth/setup-status';
+
       // 1. Check setup status & local desktop detection
-      const setupRes = await fetch('/api/auth/setup-status');
+      const setupRes = await fetch(setupStatusUrl);
+      if (!setupRes.ok) {
+        throw new Error(`Setup status check failed with HTTP ${setupRes.status}`);
+      }
       const setupData = await setupRes.json();
-      
+      if (!setupData || typeof setupData !== 'object') {
+        throw new Error('Invalid setup status payload');
+      }
+
+      retryCountRef.current = 0;
+      setAuthCheckError(null);
+
       const isLocal = !!setupData.isLocalDesktop;
+      isLocalDesktopRef.current = isLocal;
       setIsLocalDesktop(isLocal);
       setMasterPasswordConfigured(!!setupData.masterPasswordConfigured);
 
@@ -65,7 +118,7 @@ export function useAuth() {
       }
 
       // Outside / remote access: master password IS active and enforced.
-      setSetupRequired(setupData.setupRequired);
+      setSetupRequired(!!setupData.setupRequired);
 
       if (setupData.setupRequired) {
         setLoading(false);
@@ -89,6 +142,18 @@ export function useAuth() {
       }
     } catch (e) {
       logFetchError('Auth check failed', e);
+      const localEnv = isLoopbackOrTauriOrigin();
+      setAuthCheckError(
+        localEnv
+          ? 'Connecting to local T-Line backend...'
+          : 'Unable to reach T-Line server. Please check your connection and retry.'
+      );
+      if (localEnv && retryCountRef.current < 15) {
+        retryCountRef.current += 1;
+        retryTimerRef.current = setTimeout(() => {
+          void checkAuth();
+        }, 1000);
+      }
     } finally {
       setLoading(false);
     }
@@ -148,6 +213,11 @@ export function useAuth() {
     setTerminalInstances: React.Dispatch<React.SetStateAction<Record<string, any>>>,
     setActiveTabId: (id: string) => void
   ) => {
+    // Desktop running locally does not enforce master-password login; never trap it on LoginForm.
+    if (isLocalDesktopRef.current) {
+      void checkAuth();
+      return;
+    }
     clearAuthToken();
     localStorage.removeItem('tline-tabs-v2');
     localStorage.removeItem('tline-terminal-instances-v2');
@@ -157,16 +227,22 @@ export function useAuth() {
     setActiveTabId('');
     setIsAuthenticated(false);
     setPassword('');
-  }, []);
+  }, [checkAuth]);
 
   useEffect(() => {
     checkAuth();
+    return () => {
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
   }, [checkAuth]);
 
   // Global fetch interceptor to handle 401 (Unauthorized) errors dynamically.
   // When running in Tauri, it attempts to recover the new local bypass token
   // from the main app URL. If recovery succeeds, the failed request is retried
-  // transparently. Otherwise, the user is logged out.
+  // transparently. Otherwise, remote clients are logged out.
   useEffect(() => {
     const originalFetch = window.fetch;
     window.fetch = async (input, init) => {
@@ -197,24 +273,35 @@ export function useAuth() {
         let newToken = '';
 
         // 1. Try to recover token if running in Tauri
-        if ((window as any).__TAURI__?.core?.invoke) {
+        const tauriInfo = await resolveTauriAppInfo();
+        if (tauriInfo?.token && tauriInfo.token !== oldToken) {
+          newToken = tauriInfo.token;
+          setAuthToken(newToken);
+          wsManager.setToken(newToken);
+          wsManager.reconnect();
+          tokenUpdated = true;
+        }
+
+        // 1b. If still not updated and on local desktop/loopback, refresh from /api/auth/setup-status
+        if (!tokenUpdated && (isLocalDesktopRef.current || isLoopbackOrTauriOrigin())) {
           try {
-            const appUrl: string = await (window as any).__TAURI__.core.invoke('get_app_url');
-            if (appUrl) {
-              const urlObj = appUrl.startsWith('http://') || appUrl.startsWith('https://')
-                ? new URL(appUrl)
-                : new URL(appUrl, window.location.origin);
-              const tokenParam = urlObj.searchParams.get('token');
-              if (tokenParam && tokenParam !== oldToken) {
-                newToken = tokenParam;
-                setAuthToken(newToken);
-                wsManager.setToken(newToken);
-                wsManager.reconnect();
-                tokenUpdated = true;
+            const statusRes = await originalFetch('/api/auth/setup-status');
+            if (statusRes.ok) {
+              const statusData = await statusRes.json();
+              if (statusData?.isLocalDesktop) {
+                isLocalDesktopRef.current = true;
+                setIsLocalDesktop(true);
+                if (statusData.token && statusData.token !== oldToken) {
+                  newToken = statusData.token;
+                  setAuthToken(newToken);
+                  wsManager.setToken(newToken);
+                  wsManager.reconnect();
+                  tokenUpdated = true;
+                }
               }
             }
-          } catch (e) {
-            console.error('Failed to auto-recover bypass token from Tauri:', e);
+          } catch {
+            // Keep local desktop session intact on transient backend errors
           }
         }
 
@@ -228,8 +315,8 @@ export function useAuth() {
           };
           console.log(`Retrying request to ${urlStr} with recovered token.`);
           return originalFetch(input, retryInit);
-        } else if (oldToken) {
-          // 3. Fallback to logout ONLY if we previously had an active token that got rejected
+        } else if (oldToken && !isLocalDesktopRef.current) {
+          // 3. Fallback to logout ONLY for remote sessions whose token was rejected
           console.warn(`Unauthorized request to ${urlStr}. Logging out.`);
           clearAuthToken();
           wsManager.disconnect();
@@ -251,6 +338,7 @@ export function useAuth() {
     setIsAuthenticated,
     authError,
     setAuthError,
+    authCheckError,
     password,
     setPassword,
     loading,
