@@ -94,12 +94,24 @@ pub fn launch(
     }
 
     fs::create_dir_all(&profile).map_err(|error| error.to_string())?;
-    // A leftover marker means another process may own the profile. Never steal it.
-    if profile.join("DevToolsActivePort").exists() {
-        return Err(
-            "This profile may already be in use by another browser. Stop it or pick a fresh profile."
-                .into(),
-        );
+    // Chromium leaves `DevToolsActivePort` behind when it is killed, so a marker
+    // alone cannot mean "another process owns this profile". Only a marker whose
+    // loopback endpoint still answers (or one written moments ago, i.e. a browser
+    // still starting) keeps the profile off limits; otherwise it is reclaimed.
+    let marker = profile.join("DevToolsActivePort");
+    if marker.exists() {
+        let marker_age = fs::metadata(&marker)
+            .and_then(|metadata| metadata.modified())
+            .ok()
+            .and_then(|modified| modified.elapsed().ok());
+        let still_starting = marker_age.is_some_and(|age| age < Duration::from_secs(5));
+        if still_starting || identity::active_marker_is_live(&profile) {
+            return Err(
+                "This profile may already be in use by another browser. Stop it or pick a fresh profile."
+                    .into(),
+            );
+        }
+        identity::clear_stale_marker(&profile);
     }
 
     let child = spawn(Path::new(&resolved.executable), &profile, &request.url, request.docked)?;

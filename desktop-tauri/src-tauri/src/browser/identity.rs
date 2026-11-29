@@ -91,6 +91,29 @@ fn http_json(port: u16, route: &str, timeout: Duration) -> Result<serde_json::Va
     serde_json::from_str(&body).map_err(|_| "Invalid local browser response.".to_string())
 }
 
+/// True when the profile's marker still points at a live loopback browser
+/// endpoint. A killed browser leaves the marker behind; that must not look like
+/// a permanently occupied profile.
+pub fn active_marker_is_live(profile: &Path) -> bool {
+    let Some((port, _)) = read_active_marker(profile) else {
+        return false;
+    };
+    http_json(port, "/json/version", Duration::from_millis(600)).is_ok()
+}
+
+/// Removes Chromium's profile ownership files after the browser they belonged
+/// to stopped answering. Never call this while `active_marker_is_live` is true.
+pub fn clear_stale_marker(profile: &Path) {
+    for name in [
+        "DevToolsActivePort",
+        "SingletonLock",
+        "SingletonCookie",
+        "SingletonSocket",
+    ] {
+        let _ = fs::remove_file(profile.join(name));
+    }
+}
+
 /// Fingerprint of the browser-level CDP identity (`sha256` of its path).
 pub fn verified_fingerprint(port: u16, profile: &Path) -> Result<String, String> {
     let (owned_port, expected) = read_active_marker(profile)
@@ -281,6 +304,43 @@ mod tests {
                 "/devtools/browser/01234567-89ab-cdef-0123-456789abcdef".to_string()
             ))
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stale_marker_files_are_cleared() {
+        let dir = std::env::temp_dir().join(format!("tline-stale-marker-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        for name in [
+            "DevToolsActivePort",
+            "SingletonLock",
+            "SingletonCookie",
+            "SingletonSocket",
+        ] {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        fs::write(dir.join("Preferences"), "keep").unwrap();
+
+        // Unparsable ownership files cannot belong to a live browser.
+        assert!(!active_marker_is_live(&dir));
+        clear_stale_marker(&dir);
+        for name in [
+            "DevToolsActivePort",
+            "SingletonLock",
+            "SingletonCookie",
+            "SingletonSocket",
+        ] {
+            assert!(!dir.join(name).exists(), "{name} was not cleared");
+        }
+        assert!(dir.join("Preferences").exists());
+
+        // A well-formed marker whose port no longer answers is stale as well.
+        fs::write(
+            dir.join("DevToolsActivePort"),
+            "65000\n/devtools/browser/01234567-89ab-cdef-0123-456789abcdef\n",
+        )
+        .unwrap();
+        assert!(!active_marker_is_live(&dir));
         let _ = fs::remove_dir_all(&dir);
     }
 }

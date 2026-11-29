@@ -1,3 +1,8 @@
+## [1.3.762] - 2026-11-30
+
+### Stale Browser Profiles Are Reclaimed on the Next Launch
+- **Restart Recovery**: a killed or crashed owned browser leaves Chromium's `DevToolsActivePort` behind, so the launch guard rejected every later launch with "This profile may already be in use by another browser." and an auto-embedded tab could never recover after an app restart. The guard now reclaims the profile - the marker plus Chromium's singleton files - only when the marker's loopback endpoint no longer answers and the marker is older than five seconds; a live endpoint still blocks the launch, so an owned browser is never stolen.
+- **Verification**: `cargo test --offline --lib` 27 passed / 2 ignored, including the new `stale_marker_files_are_cleared` test. Live recovery: after the app restarted while a stale marker from loopback port 52187 was on disk, the rebuilt app auto-launched the embedded browser with no click, the marker was rewritten to the new loopback port, and the live CDP target was `Google <https://www.google.com/>`.
 ## [1.3.761] - 2026-11-30
 
 ### Browser Tabs Open Embedded by Default and External Links Stay in T-Line
