@@ -714,9 +714,13 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
   // orphaned http.ClientRequests can hold sockets + parser state past WS close.
   const activeSseReqs = new Set<http.ClientRequest>();
   let sseReconnectTimeout: NodeJS.Timeout | null = null;
+  let sseConnectTimeout: NodeJS.Timeout | null = null;
 let sseReconnectAttempts = 0;
 const SSE_EVENT_BUFFER_LIMIT = 200;
 const SSE_EVENT_BUFFER_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+// Abandon a connect attempt that never produced headers instead of latching the
+// single-subscription guard closed forever.
+const SSE_CONNECT_STALL_MS = 30000;
 const sseEventBuffer: Array<{ id: number; payload: string }> = [];
 let sseEventBufferBytes = 0;
 let sseEventCounter = 0;
@@ -726,6 +730,11 @@ let suppressBufferWrite = false;
   let connectionAttempts = 0;
   let isClosed = false;
   let sseConnected = false;
+  // A single WebSocket may own exactly one live Core SSE subscription. Two
+  // overlapping subscriptions relay every frame twice, which the console then
+  // merges into visibly duplicated thinking/text.
+  let sseConnecting = false;
+  let sseConnectStartedAt = 0;
 
   function scheduleSseRetry() {
     if (isClosed || ws.readyState !== WebSocket.OPEN) return;
@@ -739,6 +748,19 @@ let suppressBufferWrite = false;
 
   function connectToSuperAgentSSE() {
     if (isClosed || ws.readyState !== WebSocket.OPEN) return;
+    // Already subscribed: another request would race the live stream and
+    // duplicate every relayed frame. A connect attempt that never settles is
+    // abandoned after the stall budget instead of latching the channel closed.
+    if (sseConnected) return;
+    if (sseConnecting && Date.now() - sseConnectStartedAt < SSE_CONNECT_STALL_MS) return;
+    sseConnecting = true;
+    sseConnectStartedAt = Date.now();
+    if (sseConnectTimeout) clearTimeout(sseConnectTimeout);
+    sseConnectTimeout = setTimeout(() => {
+      if (!sseConnecting) return;
+      sseConnecting = false;
+      scheduleSseRetry();
+    }, SSE_CONNECT_STALL_MS);
     sseConnected = false;
     lifecycleManager.markSseConnecting();
     if (sseReconnectTimeout) {
@@ -771,6 +793,7 @@ let suppressBufferWrite = false;
       if (res.statusCode !== 200) {
         // Never label an HTTP 503 (including dead-session routing) as a
         // successful SSE connection. Preserve the explicit-resume decision.
+        sseConnecting = false;
         let errorBody = '';
         res.setEncoding('utf8');
         res.on('data', chunk => {
@@ -802,6 +825,7 @@ let suppressBufferWrite = false;
       }
       // Only a verified HTTP 200 stream resets the bounded SSE retry budget.
       sseConnected = true;
+      sseConnecting = false;
       connectionAttempts = 0;
       sseReconnectAttempts = 0;
       ws.send(JSON.stringify({ type: 'status', text: `Connected to SuperAgent server (${path.basename(workspacePath)})` }));
@@ -813,6 +837,9 @@ let suppressBufferWrite = false;
       res.setEncoding('utf8');
       // SSE frame parser conforms to WHATWG SSE specification
       const parser = new SseStreamParser((msg) => {
+        // A superseded response must never relay another frame: overlapping
+        // streams would duplicate every thinking/text chunk in the console.
+        if (currentSseReq !== sseReq) return;
         if (msg.id) {
           lifecycleManager.recordCoreEventId(msg.id);
         }
@@ -881,6 +908,7 @@ let suppressBufferWrite = false;
       res.on('end', () => {
         if (currentSseReq !== sseReq) return; // superseded stream
         sseConnected = false;
+        sseConnecting = false;
         lifecycleManager.markSseConnecting();
         console.log('[WS-Agent] SuperAgent SSE connection ended by server.');
         // Capture replay cursor before closing so next connect replays missed events.
@@ -897,6 +925,7 @@ let suppressBufferWrite = false;
     sseReq.on('error', () => {
       if (currentSseReq !== sseReq) return; // intentional stream replacement
       sseConnected = false;
+      sseConnecting = false;
       lifecycleManager.markSseConnecting();
       // A failed GET/SSE is safe to retry with a bounded budget; never
       // auto-launch a potentially foreign Core listener during reconnection.

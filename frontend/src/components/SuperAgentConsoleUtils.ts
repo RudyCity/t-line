@@ -1,6 +1,7 @@
 import { ModelPreset } from './SuperAgentPresetManager';
 import { studioControlChannel } from '../services/studioControlChannel';
 import { applyChatTurnStatus, TurnRecord, ChatTurnStatusPayload } from './chatTurnStatusReducer';
+import { mergeStreamChunk } from './superAgentStreamDedupe';
 
 export const getAuthHeader = (): Record<string, string> => {
   const token = localStorage.getItem('token');
@@ -439,8 +440,8 @@ export const handleAgentEventPayload = (
         setMessages(prev => {
           const lastMsg = prev[prev.length - 1];
           if (lastMsg && lastMsg.role === 'thought') {
-            const isCumulative = typeof chunk === 'string' && typeof lastMsg.text === 'string' && chunk.startsWith(lastMsg.text) && chunk.length > lastMsg.text.length;
-            const newText = isCumulative ? chunk : (lastMsg.text + chunk);
+            const newText = mergeStreamChunk(lastMsg.text, chunk);
+            if (newText === lastMsg.text) return prev;
             return [...prev.slice(0, -1), { ...lastMsg, text: newText }];
           }
           return [...prev, { role: 'thought', text: chunk }];
@@ -453,8 +454,8 @@ export const handleAgentEventPayload = (
         setMessages(prev => {
           const lastMsg = prev[prev.length - 1];
           if (lastMsg && lastMsg.role === 'assistant') {
-            const isCumulative = typeof chunk === 'string' && typeof lastMsg.text === 'string' && chunk.startsWith(lastMsg.text) && chunk.length > lastMsg.text.length;
-            const newText = isCumulative ? chunk : (lastMsg.text + chunk);
+            const newText = mergeStreamChunk(lastMsg.text, chunk);
+            if (newText === lastMsg.text) return prev;
             return [...prev.slice(0, -1), { ...lastMsg, text: newText }];
           }
           return [...prev, { role: 'assistant', text: chunk }];

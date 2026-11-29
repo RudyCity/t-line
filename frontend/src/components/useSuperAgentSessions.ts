@@ -329,7 +329,7 @@ function pruneOldSessionCaches(wsKey: string, activeSessionIds: string[], maxKee
   } catch (e) {}
 }
 
-export function useSuperAgentSessions(workspace: string) {
+export function useSuperAgentSessions(workspace: string, isTurnActiveRef?: { readonly current: boolean }) {
   const [sessions, setSessions] = useState<ChatSession[]>(() => loadWorkspaceSessions(workspace));
   const [activeSessionId, setActiveSessionId] = useState<string>(() => {
     const loaded = loadWorkspaceSessions(workspace);
@@ -443,6 +443,12 @@ export function useSuperAgentSessions(workspace: string) {
         activeSessionIdRef.current = targetActiveId;
         setActiveSessionId(targetActiveId);
         loadedMessagesSessionIdRef.current = targetActiveId;
+        if (isTurnActiveRef?.current) {
+          // A live turn owns the transcript. Replacing it with persisted history
+          // would re-render thinking/tool steps that are still streaming.
+          loadedSessionIdRef.current = targetActiveId;
+          return;
+        }
         const result = await apiGetSessionMessages(wsPath, targetActiveId, PAGE_SIZE, 0);
         if (result && result.messages.length > 0) {
           setMessages(result.messages);
@@ -479,6 +485,11 @@ export function useSuperAgentSessions(workspace: string) {
         // Target active ID is a local-only session (e.g., brand new chat)
         activeSessionIdRef.current = targetActiveId;
         setActiveSessionId(targetActiveId);
+        if (isTurnActiveRef?.current) {
+          loadedMessagesSessionIdRef.current = targetActiveId;
+          loadedSessionIdRef.current = targetActiveId;
+          return;
+        }
         const wsKey = wsPath || 'default';
         const saved = localStorage.getItem(`superagent_messages_${wsKey}_${targetActiveId}`);
         if (saved) {

@@ -72,6 +72,9 @@ export function SuperAgentConsole({
   const [showHistorySidebar, setShowHistorySidebar] = useState<boolean>(true);
   const [showBrainExplorer, setShowBrainExplorer] = useState(false);
   const [showOrchestrationModal, setShowOrchestrationModal] = useState(false);
+  // A live turn owns the transcript: background session syncs must not replace
+  // messages that are still streaming.
+  const isTurnActiveRef = useRef<boolean>(false);
   const {
     sessions,
     activeSessionId,
@@ -89,11 +92,14 @@ export function SuperAgentConsole({
     handleRenameSession,
     pinnedSessionIds,
     handleTogglePinSession
-  } = useSuperAgentSessions(workspace);
+  } = useSuperAgentSessions(workspace, isTurnActiveRef);
 
   const [input, setInput] = useState('');
   const [delegateHandoff, setDelegateHandoff] = useState<AssistantTaskHandoff | null>(null);
   const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    isTurnActiveRef.current = loading;
+  }, [loading]);
   const [ws, setWs] = useState<WebSocket | null>(null);
   const [browserBridgeReady, setBrowserBridgeReady] = useState(false);
   const [coreReconnectNotice, setCoreReconnectNotice] = useState<CoreReconnectNotice | null>(null);

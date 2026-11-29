@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Cpu, Sparkles } from 'lucide-react';
 import { ConsoleMessage, SuperAgentMessageItem, renderMessageContent } from './SuperAgentMessageItem';
+import { dedupeRedundantThoughts } from './superAgentStreamDedupe';
 
 interface SuperAgentGroupedMessagesProps {
   messages: ConsoleMessage[];
@@ -24,7 +25,7 @@ export function groupMessagesIntoTurns(
   messages: ConsoleMessage[],
   isSystemNoiseMsg: (msg: ConsoleMessage) => boolean
 ): MessageTurn[] {
-  const filtered = messages.filter(m => !isSystemNoiseMsg(m));
+  const filtered = dedupeRedundantThoughts(messages.filter(m => !isSystemNoiseMsg(m)));
   const turns: MessageTurn[] = [];
 
   let currentTurn: MessageTurn = {

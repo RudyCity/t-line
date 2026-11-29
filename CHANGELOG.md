@@ -1,3 +1,11 @@
+## [1.3.760] - 2026-11-30
+
+### SuperAgent Console: One Thinking Block per Thought, Not Two
+- **One SSE Subscription per WebSocket**: the bridge could start a second Core `/api/events` request while the first was still connecting (session init retry, `core_health_probe`, `resume_session`), and the frame parser relayed data from the superseded response too, so every `reasoning`/`text` frame reached the console twice. `connectToSuperAgentSSE()` now refuses a second subscription while one is connecting or live, the parser callback ignores frames from a superseded request, and the connecting flag is cleared on every 200 / non-200 / end / error path.
+- **Idempotent Stream Merge**: new `superAgentStreamDedupe.ts` replaces the append-only merge for thought and assistant chunks. Replayed identical frames, cumulative snapshots and trailing chunk replays now collapse instead of doubling the paragraph. The thresholds are calibrated so legitimate repeats (`ha` + `ha`, `1` + `1` + `1`, short words) are still appended, preserving the existing delta-stream contract.
+- **Rendered Transscript Dedupe**: `dedupeRedundantThoughts()` collapses a thinking block stored twice, keeps the fuller text of a cumulative prefix, and drops thinking that the assistant reply echoes verbatim (the ambiguous path where Core re-emits reasoning as the answer text). It runs in `groupMessagesIntoTurns`, so persisted history and live events are normalized at display time.
+- **Live Turn Owns the Transcript**: `useSuperAgentSessions` accepts an active-turn ref; background `superagent-sessions-changed` syncs still refresh the session list but no longer replace the message list with persisted history mid-turn, which previously re-rendered already-streamed thinking/tool steps.
+- **Verification**: `bun run --filter backend build` exit 0; frontend `tsc --noEmit` exit 0; frontend vitest 87 files / 432 tests passed (including the new 12-case `superAgentStreamDedupe` suite and the existing `SuperAgentStreamPrint` short-repeat contract); backend `bun test` for `coreReconnectSafety`, `superAgentSessionLifecycle`, `superAgentSseParser` and `superAgentAcpBridge` 22 passed / 0 failed.
 ## [1.3.759] - 2026-11-29
 
 ### Embedded Browser Unblocked: App ACL Declares the Real Browser Commands
