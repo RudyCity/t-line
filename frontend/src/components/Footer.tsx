@@ -155,7 +155,7 @@ export function Footer({
             href="https://github.com/RudyCity/t-line/releases"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-sans text-[10px] font-semibold tracking-wider hover:bg-amber-500/25 hover:border-amber-500/45 transition-all duration-200 cursor-pointer animate-pulse"
+            className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-sans text-[10px] font-semibold tracking-wider hover:bg-amber-500/25 hover:border-amber-500/45 transition-all duration-200 cursor-pointer"
             title={`New Update Available: v${latestVersion}! Click to download.`}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400 " />
@@ -191,7 +191,7 @@ export function Footer({
               borderWidth: '1px'
             }}
           >
-            <Cpu size={11} className="animate-pulse" style={{ color: 'var(--color-primary)' }} />
+            <Cpu size={11} style={{ color: 'var(--color-primary)' }} />
             <span className="font-sans text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>RAM</span>
             <span className="font-sans text-[10px] font-normal" style={{ color: 'var(--border-color)' }}>|</span>
             <span className="font-mono text-[10px] font-semibold" style={{ color: 'var(--color-primary)' }}>B: {formatBytes(systemStats.backend.rss)}</span>

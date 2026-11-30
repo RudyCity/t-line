@@ -40,7 +40,7 @@ export const SuperAgentHeader: React.FC<SuperAgentHeaderProps> = ({
     <div className="flex items-center justify-between border-b border-[var(--border-color)] px-4 py-2.5 bg-[var(--bg-sidebar)] select-none">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
+          <div className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)]" />
           <span className="text-sm font-bold tracking-wide text-[var(--color-primary)] flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
             SuperAgent R-Engine

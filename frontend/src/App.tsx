@@ -2429,7 +2429,7 @@ export default function App() {
                   </button>
                   {/* SuperAgent Panel button */}
                   <button
-                    className="action-btn shrink-0 animate-pulse hover:animate-none"
+                    className="action-btn shrink-0"
                     onClick={() => openAgentTab(panelWorkspace?.id)}
                     title="Ask SuperAgent"
                     style={{ marginLeft: '6px', color: 'var(--color-primary)' }}

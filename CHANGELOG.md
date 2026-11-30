@@ -1,3 +1,20 @@
+## [1.3.768] - 2026-11-30
+
+### Desktop Idle GPU Load From Ambient Pulse Animations
+- **Root Cause**: `animate-pulse` decorations on always-mounted chrome - the SuperAgent panel button in the top action bar, the footer RAM `Cpu` icon, the SuperAgent console header status dot, and the footer update badge - kept the WebView2 compositor producing frames while the app was idle. The desktop window is transparent and large panels use `backdrop-filter`, so every animated layer forced a full-window recomposite plus blur passes: the Tauri WebView2 `--type=gpu-process` held a steady 21.2-23.5 % on the `3d` GPU engine while every other engine (`videodecode`, `copy`, `compute`) stayed at 0 %, and its renderer/GPU-process CPU remained at 0.8 % / 0.1 %.
+- **Measurement**: minimizing the window dropped the `3d` engine to 0 %, which ruled out a runaway JavaScript timer and proved foreground compositing; a rendered-DOM inventory listed only two active animators at that moment, and narrowing by animation class identified the four elements above.
+- **Fix**: the decorative pulsing is removed while the controls keep their color, tooltip, hover and click behaviour. Dots that report a transient state (running agents, pending approvals, active tunnel) are deliberately untouched.
+- **Verification**: the same counter reads 0.00 % across 12 consecutive samples after the change (previously 15.3-23.5 %), and `bun --bun x tsc --noEmit` exits 0 in `frontend`.
+
+## [1.3.767] - 2026-11-30
+
+### Minimalist Token Usage and Cost Caption
+- **Single Quiet Caption Row**: `TokenUsageCard` no longer renders a framed emerald card. The rounded border, emerald tint, backdrop blur, "Token Usage & Costs" header bar, 3-column `↑ in / ↓ out / Σ total` grid and amber "Est. Session Cost" row are removed in favor of one centered small monospace caption row with tabular numerals - `↑ 12.5K  ↓ 3.9K  Σ 16.4K  $0.0421  <model>` next to a single muted 12px Coins icon - with no border, background or blur.
+- **Theme Tokens Only**: the caption uses `--text-muted` and the figures use `--text-main`, so the strip follows the active canvas theme instead of hard-coded emerald and amber utility colors.
+- **Conditional Details**: the estimated cost is omitted when it is zero, and the model name is truncated at 140px and hidden when absent. The exact wording (for example "Prompt tokens: 12,480 · Completion tokens: 3,905 · Total tokens: 16,385 · Estimated cost: $0.0421 · Model: …") stays on the row's `title` and `aria-label`, so hover and assistive technology still expose precise counts, cost and model.
+- **Focused Unit Test**: new `frontend/src/components/__tests__/TokenUsageCard.test.tsx` covers the compact prompt/completion/total counts, the cost hidden at zero, no render before any usage, and the accessible group label.
+- **Verification**: `bun --bun x vitest run src/components/__tests__/TokenUsageCard.test.tsx` -> 1 file passed, 4 tests passed (exit 0); `bun --bun x tsc --noEmit` -> exit 0; `git diff --stat -- frontend/src/components/SuperAgentInteractiveCards.tsx` -> 1 file changed, 32 insertions(+), 18 deletions(-).
+
 ## [1.3.766] - 2026-11-30
 
 ### Desktop Identity Diagnostics and Soak Checks
