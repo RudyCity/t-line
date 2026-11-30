@@ -1,6 +1,7 @@
 import http from 'http';
 import { resolveSuperAgentCorePort } from './superAgentCorePort';
 import { getSuperAgentServiceHeaders } from './superAgentAuth';
+import { resolveSuperAgentAgentMode } from './superAgentAgentMode';
 import type { CoreInitResponse } from './superAgentSessionLifecycle';
 
 /**
@@ -15,7 +16,7 @@ export async function initializeSuperAgentSession(workspacePath: string, mode: s
   return new Promise((resolve) => {
     const initPayload: any = {
       workspace: workspacePath,
-      mode: mode === 'multi' ? 'multi' : 'single',
+      mode: resolveSuperAgentAgentMode(mode),
       clientMode: 'tline'
     };
     if (sessionId) {

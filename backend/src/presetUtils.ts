@@ -8,6 +8,7 @@ import { resolveSuperAgentCorePort } from './superAgentCorePort';
  */
 
 import { getSuperAgentServiceHeaders } from './superAgentAuth';
+import { resolveSuperAgentAgentMode } from './superAgentAgentMode';
 
 const SUPERAGENT_BASE = `http://127.0.0.1:${resolveSuperAgentCorePort()}`;
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -105,7 +106,10 @@ export async function saveCustomPreset(
   mode: 'single' | 'multi',
   preset: { id: string; name: string; description?: string; models: any }
 ): Promise<MergedPresetsResult> {
-  const data = await saRequest<any>('POST', '/api/config/preset', { mode, preset });
+  const data = await saRequest<any>('POST', '/api/config/preset', {
+    mode: resolveSuperAgentAgentMode(mode),
+    preset
+  });
   return {
     presets: data.presets || { single: [], multi: [] },
     activePresetId: data.activePresetId || { single: '', multi: '' },
@@ -121,7 +125,7 @@ export async function deleteCustomPreset(
 ): Promise<MergedPresetsResult> {
   const data = await saRequest<any>(
     'DELETE',
-    `/api/config/preset/${encodeURIComponent(mode)}/${encodeURIComponent(presetId)}`
+    `/api/config/preset/${encodeURIComponent(resolveSuperAgentAgentMode(mode))}/${encodeURIComponent(presetId)}`
   );
   return {
     presets: data.presets || { single: [], multi: [] },
@@ -136,7 +140,10 @@ export async function setActivePreset(
   mode: 'single' | 'multi',
   presetId: string
 ): Promise<{ activePresetId: any; activeProviderProfileId: string }> {
-  const data = await saRequest<any>('POST', '/api/config/active-preset', { mode, presetId });
+  const data = await saRequest<any>('POST', '/api/config/active-preset', {
+    mode: resolveSuperAgentAgentMode(mode),
+    presetId
+  });
   return {
     activePresetId: data.activePresetId || {},
     activeProviderProfileId: data.activeProviderProfileId || ''

@@ -22,7 +22,10 @@ describe('T-Line SuperAgent runtime selection', () => {
       expect(chosen.runtime).toBe('local-source');
       expect(chosen.version).toBe('1.14.8');
       expect(chosen.args[0]).toBe(path.join(dir, 'dist', 'cli.js'));
-      expect(chosen.args.slice(1)).toEqual(['--server', '--client-mode', 'tline', '--multi', '--resume']);
+      // SuperAgent retired `--multi`; a legacy mode must never leak the flag
+      // into argv, where the CLI would parse it as prompt text.
+      expect(chosen.args.slice(1)).toEqual(['--server', '--client-mode', 'tline', '--resume']);
+      expect(chosen.args).not.toContain('--multi');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
   it('fails closed if the configured local package is missing or not SuperAgent', () => {

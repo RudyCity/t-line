@@ -5,6 +5,7 @@ import WebSocket from 'ws';
 import { getInputHistory, saveInputHistory } from './sessionManager';
 import { loadMergedPresets } from './presetUtils';
 import { getSuperAgentServiceHeaders } from './superAgentAuth';
+import { resolveSuperAgentAgentMode } from './superAgentAgentMode';
 import { classifyCoreReconnect, isExplicitResumeRequest } from './coreReconnectSafety';
 import { CoreSseRelay } from './superAgentSseRelay';
 import {
@@ -57,7 +58,8 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
 
   const parsedUrl = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
   const workspacePath = parsedUrl.searchParams.get('workspace') || process.cwd();
-  const agentMode = parsedUrl.searchParams.get('agentMode') || 'single';
+  // Legacy UI state may still send agentMode=multi; Core only runs single-agent.
+  const agentMode = resolveSuperAgentAgentMode(parsedUrl.searchParams.get('agentMode'));
   const customArgs = parsedUrl.searchParams.get('customArgs') || '';
   const initialSessionId = parsedUrl.searchParams.get('sessionId') || undefined;
 
@@ -240,7 +242,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
           return;
         }
         const result = await sendSuperAgentRequest('/api/init', {
-          workspace: workspacePath, mode: agentMode === 'multi' ? 'multi' : 'single',
+          workspace: workspacePath, mode: resolveSuperAgentAgentMode(agentMode),
           clientMode: 'tline', sessionId: initialSessionId, resume: initialSessionId,
         }, workspacePath);
         if (result?.success === true && result.sessionId === initialSessionId) {
@@ -340,7 +342,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
         let activeModelName: string | undefined;
         try {
           const configSnapshot = await loadMergedPresets();
-          const modeKey: 'single' | 'multi' = agentMode === 'multi' ? 'multi' : 'single';
+          const modeKey = resolveSuperAgentAgentMode(agentMode);
           const activePresetId = configSnapshot.activePresetId?.[modeKey];
           const activePresetsList = configSnapshot.presets?.[modeKey] || [];
           const activePreset = activePresetsList.find((p: any) =>
