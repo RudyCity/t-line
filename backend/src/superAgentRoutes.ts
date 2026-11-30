@@ -518,7 +518,12 @@ router.get('/instances', async (_req, res) => {
 // Checklist tasks monitor (task.md)
 router.get('/tasks', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/tasks', { tasks: [], missing: true }, workspace);
+  // Core scopes the checklist file by session when given ?sessionId=.
+  const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : '';
+  const tasksPath = sessionId
+    ? `/api/tasks?sessionId=${encodeURIComponent(sessionId)}`
+    : '/api/tasks';
+  const data = await proxyToSuperAgent(tasksPath, { tasks: [], missing: true }, workspace);
   res.json(data);
 });
 

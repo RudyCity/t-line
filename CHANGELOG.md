@@ -1,3 +1,12 @@
+## [1.3.779] - 2026-11-30
+
+### TASKS Widget Is Scoped to the Active Chat
+- **No Cross-Chat Carry-Over**: switching workspace or session clears the console's session timeline, subagent list, processes, background tasks and `task.md` checklist, and restarts the 6 s monitor poll for the new session, so a new chat starts with an empty TASKS widget instead of the previous chat's rows.
+- **Registry Snapshot Is Authoritative**: `/api/instances` responses are reconciled instead of merged. The new `superAgentMonitorState.reconcileSubagentSnapshot` keeps known logs/prompt/startedAt for matching ids, takes the registry status, drops ids the Core no longer reports (finished, replaced, stale Core process) and returns an empty list for an empty snapshot, so a ghost `RUNNING` row can no longer keep TASKS visible.
+- **Session-Scoped Checklist**: the console requests `/api/superagent/tasks?sessionId=...` (forwarded by `backend/src/superAgentRoutes.ts`) and only after Core reports the session `READY` through a sticky `sessionRegisteredRef` - lifecycle frames such as `SSE_CONNECTING` arrive immediately after `READY` and must not close the gate. Without a registered session the checklist is cleared instead of trusting Core's fallback to `<workspace>/task.md` or to another same-workspace session. TASKS subagent rows now come from the session timeline rather than the workspace-wide registry.
+- **Stale Poll Guard**: a monitor poll started in one chat is discarded when it lands after a session switch, so a slow response cannot repopulate another chat's rows.
+- **Verification**: `superAgentMonitorState` 5 cases and `ActiveTasksBar` 4 cases pass; frontend and backend `tsc --noEmit` exit 0; live in the dev stack (agent-browser, throwaway workspace): a brand-new chat sending "hai" renders zero `TASKS` elements while the amber "Thinking..." indicator shows, a real session checklist renders `TASKS (1) [QUEUED]`/`[RUNNING]` about one poll after selection, and a leftover workspace `task.md` no longer flashes into a new chat. Full frontend suite at commit time 543/544 - the only failure is `StudioAudioPanel.test.tsx`, an unrelated Studio panel that fluctuates with machine load and was not touched by this change.
+
 ## [1.3.778] - 2026-11-30
 
 ### Motion Origin Reporting and a Footer Indicator

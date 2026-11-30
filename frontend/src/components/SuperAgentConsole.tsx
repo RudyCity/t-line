@@ -7,6 +7,7 @@ import { parseParityCommand, runParityCommand } from './SuperAgentParityActions'
 import { SuperAgentSidebar, RecentChangeItem, ProcessItem } from './SuperAgentSidebar';
 import { SubAgentTerminalModal, SubAgentItem } from './SubAgentTerminalModal';
 import { ActiveTasksBar, ChecklistTaskItem } from './ActiveTasksBar';
+import { reconcileSubagentSnapshot } from './superAgentMonitorState';
 import { SuperAgentTaskMonitor } from './SuperAgentTaskMonitor';
 import { type AssistantTaskHandoff } from './AssistantTaskDraftPanel';
 import { AssistantActivityCenter } from './AssistantActivityCenter';
@@ -201,12 +202,20 @@ export function SuperAgentConsole({
   // Session-scoped activity only: the sidebar list also contains workspace-wide instances.
   const [timelineSubagents, setTimelineSubagents] = useState<SubAgentItem[]>([]);
   const [approvalJump, setApprovalJump] = useState(0);
-  useEffect(() => { setTimelineSubagents([]); }, [workspace, activeSessionId]);
   const [procList, setProcList] = useState<ProcessItem[]>([]);
   const [recentChangeList, setRecentChangeList] = useState<RecentChangeItem[]>([]);
   const [bgTaskList, setBgTaskList] = useState<any[]>([]);
   const [browserInstanceList, setBrowserInstanceList] = useState<any[]>([]);
   const [checklistTasks, setChecklistTasks] = useState<ChecklistTaskItem[]>([]);
+  // Session-scoped monitor state: never carry a previous chat's agents,
+  // processes or checklist into the new chat's TASKS widget.
+  useEffect(() => {
+    setTimelineSubagents([]);
+    setSubagentList([]);
+    setProcList([]);
+    setBgTaskList([]);
+    setChecklistTasks([]);
+  }, [workspace, activeSessionId]);
   const [selectedSubagent, setSelectedSubagent] = useState<SubAgentItem | null>(null);
   const [showSidebar, setShowSidebar] = useState<boolean>(() =>
     !(localStorage.getItem('tline-theme') || 'default').startsWith('calm-')
@@ -238,6 +247,10 @@ export function SuperAgentConsole({
 
   const fetchMonitorData = async () => {
     if (!workspace) return;
+    // A poll started for one chat must never repopulate another chat's state
+    // when its response lands after the user switched sessions.
+    const requestSessionId = activeSessionId;
+    const isStaleRequest = () => requestSessionId !== activeSessionIdRef.current;
     setIsLoadingMonitor(true);
     try {
       const workspaceId = btoa(workspace);
@@ -246,6 +259,7 @@ export function SuperAgentConsole({
       });
       if (gitRes.ok) {
         const changes = await gitRes.json();
+        if (isStaleRequest()) return;
         if (Array.isArray(changes)) {
           setRecentChangeList(changes.map((c: any) => ({
             path: typeof c === 'string' ? c : (c.path || c.file || ''),
@@ -260,32 +274,21 @@ export function SuperAgentConsole({
       });
       if (instRes.ok) {
         const instData = await instRes.json();
+        if (isStaleRequest()) return;
         const rawAgents = [
           ...(Array.isArray(instData.subagents) ? instData.subagents : []),
           ...(Array.isArray(instData.superagents) ? instData.superagents : [])
         ];
 
-        if (rawAgents.length > 0) {
-          setSubagentList(prev => {
-            const merged = [...prev];
-            rawAgents.forEach((sa: any) => {
-              const idx = merged.findIndex(m => m.id === sa.id);
-              if (idx >= 0) {
-                merged[idx] = { ...merged[idx], ...sa };
-              } else {
-                merged.push({
-                  id: sa.id || Math.random().toString(36).substring(7),
-                  typeName: sa.typeName || 'subagent',
-                  role: sa.role || sa.typeName || 'Agent',
-                  status: sa.status || 'RUNNING',
-                  result: sa.result,
-                  completedAt: sa.completedAt
-                });
-              }
-            });
-            return merged;
-          });
-        }
+        // The registry snapshot is authoritative: prune agents it no longer
+        // reports instead of merging them forever.
+        setSubagentList(prev => reconcileSubagentSnapshot(prev, rawAgents));
+        setTimelineSubagents(prev => {
+          // Keep the session-scoped membership; the registry only refreshes
+          // and prunes agents this session already observed.
+          const scopedIds = new Set(prev.map(agent => agent.id));
+          return reconcileSubagentSnapshot(prev, rawAgents.filter((agent: any) => scopedIds.has(agent?.id)));
+        });
 
         if (Array.isArray(instData.procs)) {
           setProcList(instData.procs);
@@ -298,13 +301,22 @@ export function SuperAgentConsole({
         }
       }
 
-      const tasksRes = await fetch(`/api/superagent/tasks?workspace=${encodeURIComponent(workspace)}`, {
-        headers: getAuthHeader()
-      });
-      if (tasksRes.ok) {
-        const tasksData = await tasksRes.json();
-        if (Array.isArray(tasksData.tasks)) {
-          setChecklistTasks(tasksData.tasks);
+      // Core falls back to the workspace checklist when the requested session
+      // is not registered yet (a brand-new chat) and resolves any same-workspace
+      // session when no id is given, so only ask once this session is ready.
+      if (!activeSessionId || !sessionRegisteredRef.current) {
+        setChecklistTasks([]);
+      } else {
+        const tasksUrl = `/api/superagent/tasks?workspace=${encodeURIComponent(workspace)}&sessionId=${encodeURIComponent(activeSessionId)}`;
+        const tasksRes = await fetch(tasksUrl, {
+          headers: getAuthHeader()
+        });
+        if (tasksRes.ok) {
+          const tasksData = await tasksRes.json();
+          if (isStaleRequest()) return;
+          if (Array.isArray(tasksData.tasks)) {
+            setChecklistTasks(tasksData.tasks);
+          }
         }
       }
     } catch (e) {
@@ -318,7 +330,7 @@ export function SuperAgentConsole({
     fetchMonitorData();
     const interval = setInterval(fetchMonitorData, 6000);
     return () => clearInterval(interval);
-  }, [workspace, connectTrigger]);
+  }, [workspace, activeSessionId, connectTrigger]);
 
   const fetchConfig = async () => {
     try {
@@ -645,6 +657,13 @@ export function SuperAgentConsole({
   const reconnectTimerRef = useRef<number | null>(null);
   const turnRecordsRef = useRef<Map<string, TurnRecord>>(new Map());
   const sessionReadyRef = useRef<boolean>(false);
+  // Sticky "Core has registered this session" marker for the checklist poll:
+  // lifecycle frames such as SSE_CONNECTING arrive right after READY and must
+  // not close the gate, or the session's own checklist would never load.
+  const sessionRegisteredRef = useRef<boolean>(false);
+  useEffect(() => {
+    sessionRegisteredRef.current = false;
+  }, [workspace, activeSessionId]);
   const surfacedLifecycleWarningsRef = useRef<Map<string, Set<string>>>(new Map());
   const pendingSendRef = useRef<{
     sessionId: string;
@@ -701,6 +720,7 @@ export function SuperAgentConsole({
       window.clearTimeout(connectTimeout);
       connectedAt = Date.now();
       sessionReadyRef.current = false;
+      sessionRegisteredRef.current = false;
       console.log(`[SuperAgent WS] Connection established. Workspace: ${workspace || 'Default'}`);
       setBrowserBridgeReady(true);
       // Read-only status check after WS reconnect: never resubmit chat or tools.
@@ -748,6 +768,7 @@ export function SuperAgentConsole({
           if (payload.sessionId === activeSessionIdRef.current) {
             if (payload.state === 'READY') {
               sessionReadyRef.current = true;
+              sessionRegisteredRef.current = true;
               const warnings = extractLifecycleWarnings(payload);
               if (warnings.length > 0) {
                 const sessionWarnings = surfacedLifecycleWarningsRef.current.get(payload.sessionId) ?? new Set<string>();
@@ -844,6 +865,7 @@ export function SuperAgentConsole({
       window.clearTimeout(connectTimeout);
       if (wsRef.current !== socket) return; // Prevent stale close events from reconnecting a replacement.
       sessionReadyRef.current = false;
+      sessionRegisteredRef.current = false;
       console.log('[SuperAgent WS] Connection closed.', { code: event.code, clean: event.wasClean });
       setBrowserBridgeReady(false);
       if (approvalInFlight.current) {
@@ -1781,7 +1803,7 @@ export function SuperAgentConsole({
 
           {/* Active Tasks Widget — pinned above input, outside scroll area */}
           <ActiveTasksBar
-            subagents={subagentList}
+            subagents={timelineSubagents}
             procs={procList}
             checklistTasks={checklistTasks}
             onSelectSubAgent={(sa) => setSelectedSubagent(sa)}
