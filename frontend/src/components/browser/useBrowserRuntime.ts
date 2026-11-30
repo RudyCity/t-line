@@ -19,6 +19,7 @@ import {
 import { normalizeAddress } from './browserUrl';
 import { useDockBridge } from './useDockBridge';
 import { useOverlayWatch } from './useOverlayWatch';
+import { browserPresence } from '../../services/browserPresence';
 
 type Invoke = (name: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -420,10 +421,13 @@ export function useBrowserRuntime({
     return () => window.clearInterval(timer);
   }, [pairing, active, invoke]);
 
+  // Claim status must keep tracking while the user works elsewhere: the tab
+  // strip and the assistant panel both report this tab's real attachment.
   useEffect(() => {
-    if (!pairing || !active) return;
+    if (!pairing) return;
     let cancelled = false;
     const update = async () => {
+      if (document.hidden) return;
       try {
         const response = await fetch('/api/superagent/browser/sessions', {
           credentials: 'same-origin',
@@ -432,6 +436,9 @@ export function useBrowserRuntime({
         if (!response.ok) throw new Error('unavailable');
         const payload = await response.json();
         if (!cancelled) setClaim(matchingGatewayClaim(pairing.port, pairing.targetId, payload));
+        // A background tab still needs fresh target metadata for the mirror;
+        // the active tab already refreshes it on its own faster cadence.
+        if (!cancelled && !active) void refreshTargets();
       } catch {
         if (!cancelled) setClaim(null);
       }
@@ -442,7 +449,29 @@ export function useBrowserRuntime({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [pairing, active]);
+  }, [pairing, active, refreshTargets]);
+
+  // Mirror this tab's verified state for the tab strip and assistant panel.
+  useEffect(() => {
+    if (!session) {
+      browserPresence.clear(profileId);
+      return;
+    }
+    browserPresence.publish({
+      tabId,
+      profileId,
+      generation: session.generation,
+      targetId: pairing?.targetId ?? activeTarget?.id ?? '',
+      title: activeTarget?.title ?? '',
+      url: activeTarget?.url || address,
+      claim,
+      controlMode,
+      registeredUntil,
+      docked: session.docked,
+    });
+  }, [tabId, profileId, session, pairing, activeTarget, claim, controlMode, registeredUntil, address]);
+
+  useEffect(() => () => { browserPresence.clear(profileId); }, [profileId]);
 
   useEffect(() => {
     if (!invoke || !active || !session?.debuggingAvailable) {

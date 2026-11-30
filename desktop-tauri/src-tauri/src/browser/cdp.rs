@@ -9,7 +9,12 @@ use tungstenite::protocol::WebSocketConfig;
 use tungstenite::Message;
 
 const MAX_REPLY_BYTES: usize = 256 * 1024;
+/// One JPEG frame is the only reply allowed to exceed the toolbar cap.
+const MAX_SCREENSHOT_BYTES: usize = 6 * 1024 * 1024;
+/// Quality used for the assistant's live-browser mirror.
+pub const SCREENSHOT_QUALITY: u8 = 45;
 const READ_TIMEOUT: Duration = Duration::from_secs(4);
+const BASE64_CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageAction {
@@ -51,12 +56,24 @@ pub fn page_command(
     method: &str,
     params: Value,
 ) -> Result<Value, String> {
+    page_command_with_cap(port, target_id, method, params, MAX_REPLY_BYTES)
+}
+
+/// Same contract as `page_command` with an explicit reply ceiling, so one
+/// allow-listed command (screenshots) may carry a larger payload.
+pub fn page_command_with_cap(
+    port: u16,
+    target_id: &str,
+    method: &str,
+    params: Value,
+    max_bytes: usize,
+) -> Result<Value, String> {
     let url = page_socket_url(port, target_id)?;
     let (mut socket, _) = tungstenite::connect(url.as_str())
         .map_err(|_| "Browser debugging channel unavailable.".to_string())?;
     socket.set_config(|config: &mut WebSocketConfig| {
-        config.max_message_size = Some(MAX_REPLY_BYTES);
-        config.max_frame_size = Some(MAX_REPLY_BYTES);
+        config.max_message_size = Some(max_bytes);
+        config.max_frame_size = Some(max_bytes);
     });
     if let tungstenite::stream::MaybeTlsStream::Plain(stream) = socket.get_mut() {
         let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
@@ -69,7 +86,7 @@ pub fn page_command(
     for _ in 0..12 {
         match socket.read() {
             Ok(Message::Text(reply)) => {
-                if reply.len() > MAX_REPLY_BYTES {
+                if reply.len() > max_bytes {
                     return Err("Browser response was too large.".into());
                 }
                 let value: Value = serde_json::from_str(&reply)
@@ -99,6 +116,45 @@ pub fn page_command(
         }
     }
     Err("Browser did not acknowledge this action.".into())
+}
+
+/// Page.captureScreenshot parameters, clamped to a predictable JPEG shape.
+fn screenshot_params(quality: u8) -> Value {
+    json!({
+        "format": "jpeg",
+        "quality": quality.clamp(20, 80),
+        "fromSurface": true,
+        "captureBeyondViewport": false,
+    })
+}
+
+/// Accepts only a bounded base64 payload, so a tampered reply can never reach
+/// an `<img src="data:...">` consumer as arbitrary markup.
+fn validated_frame(data: &str) -> Result<String, String> {
+    if data.len() < 128 || data.len() > MAX_SCREENSHOT_BYTES {
+        return Err("Browser returned no usable frame.".into());
+    }
+    if !data.bytes().all(|byte| BASE64_CHARS.contains(&byte)) {
+        return Err("Browser returned a malformed frame.".into());
+    }
+    Ok(data.to_string())
+}
+
+/// Captures one JPEG frame of the verified page target for the assistant's
+/// live-browser mirror. Read-only: it never mutates page state.
+pub fn capture_screenshot(port: u16, target_id: &str, quality: u8) -> Result<String, String> {
+    let result = page_command_with_cap(
+        port,
+        target_id,
+        "Page.captureScreenshot",
+        screenshot_params(quality),
+        MAX_SCREENSHOT_BYTES,
+    )?;
+    let data = result
+        .get("data")
+        .and_then(|value| value.as_str())
+        .unwrap_or_default();
+    validated_frame(data)
 }
 
 /// Applies a toolbar action to the verified page target.
@@ -150,5 +206,25 @@ mod tests {
         for invalid in ["Runtime.evaluate", "", "eval", "Page.navigate"] {
             assert!(parse_action(invalid).is_err());
         }
+    }
+
+    #[test]
+    fn screenshot_requests_are_bounded_jpeg() {
+        let payload = screenshot_params(SCREENSHOT_QUALITY);
+        assert_eq!(payload["format"], "jpeg");
+        assert_eq!(payload["quality"], SCREENSHOT_QUALITY);
+        assert_eq!(payload["fromSurface"], true);
+        assert_eq!(payload["captureBeyondViewport"], false);
+        assert_eq!(screenshot_params(0)["quality"], 20);
+        assert_eq!(screenshot_params(255)["quality"], 80);
+        assert!(MAX_SCREENSHOT_BYTES > MAX_REPLY_BYTES);
+    }
+
+    #[test]
+    fn frames_must_be_bounded_base64() {
+        assert!(validated_frame("").is_err());
+        assert!(validated_frame(&"A".repeat(200)).is_ok());
+        assert!(validated_frame(&"<script>alert(1)</script>".repeat(20)).is_err());
+        assert!(validated_frame(&"A".repeat(MAX_SCREENSHOT_BYTES + 1)).is_err());
     }
 }

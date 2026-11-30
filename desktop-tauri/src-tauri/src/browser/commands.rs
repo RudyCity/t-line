@@ -94,6 +94,21 @@ pub fn browser_act(
     cdp::apply_action(port, &target_id, parsed, url.as_deref())
 }
 
+/// One JPEG frame of the verified tab for the assistant's live-browser mirror.
+/// Read-only and allow-listed: never a generic CDP proxy.
+#[tauri::command]
+pub fn browser_screenshot(
+    webview: tauri::Webview,
+    state: tauri::State<'_, BrowserState>,
+    profile_id: String,
+    generation: String,
+    target_id: String,
+) -> Result<String, String> {
+    primary_ui(&webview)?;
+    let port = verified_target(&state, &profile_id, &generation, &target_id)?;
+    cdp::capture_screenshot(port, &target_id, cdp::SCREENSHOT_QUALITY)
+}
+
 #[tauri::command]
 pub fn browser_dock_bounds(
     webview: tauri::Webview,

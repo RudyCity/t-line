@@ -21,7 +21,8 @@ import {
   Globe,
   ExternalLink,
   Lock,
-  Clapperboard
+  Clapperboard,
+  Bot
 } from 'lucide-react';
 import { wsManager } from './services/websocket';
 
@@ -100,6 +101,9 @@ import { NewTerminalButton } from './components/NewTerminalButton';
 import { getRuntimeSearchParams } from './utils/runtimeQuery';
 import { browserHandoffWorkspace } from './components/browserHandoffRouting';
 import { useStudioHandoff } from './hooks/useStudioHandoff';
+import { useBrowserTabHandoff } from './hooks/useBrowserTabHandoff';
+import { useBrowserPresence } from './hooks/useBrowserPresence';
+import { tabProfileId } from './components/browser/browserTypes';
 import { OPEN_BROWSER_TAB_EVENT, useInAppBrowserLinks } from './hooks/useInAppBrowserLinks';
 import { reconcileTabs, reconcileTerminalInstances } from './utils/syncReconcile';
 import { shellForDigit, getShellMeta, isCustomShell } from './utils/shellUtils';
@@ -496,6 +500,10 @@ export default function App() {
     updateTabLayout
   } = useTerminals(workspaces, () => setSidebarOpen(false));
 
+  // Mirrored state of the embedded real browsers: which tab a SuperAgent is
+  // verifiably attached to, so the tab strip never guesses.
+  const browserPresenceByProfile = useBrowserPresence();
+
   // NOTE: These effects depend on activeTabId and tabs from useTerminals above,
   // so they must appear AFTER that hook call to avoid a temporal dead zone error.
   useEffect(() => {
@@ -569,6 +577,9 @@ export default function App() {
 
   // Synchronize Assistant Studio focus actions with desktop tab navigation
   useStudioHandoff({ workspaces, panelWorkspace, openStudioTab });
+
+  // Focus a browser tab requested by the assistant's live-browser card.
+  useBrowserTabHandoff({ tabs, setActiveTabId });
 
   // Listen for terminal file path click event to open as a file tab
   useEffect(() => {
@@ -2320,6 +2331,16 @@ export default function App() {
                       const showGroupHeader = panelWorktreePath === null && branch && branch !== prevBranch;
                       prevBranch = branch || null;
 
+                      // A browser tab is only marked when a SuperAgent holds a
+                      // verified CDP claim on exactly that tab's target.
+                      const agentClaim = t.type === 'browser'
+                        ? browserPresenceByProfile.get(tabProfileId(t.id))?.claim ?? null
+                        : null;
+                      const agentLabel = agentClaim
+                        ? `Agent attached · ${agentClaim.agentId} · ${agentClaim.mode}` +
+                          (agentClaim.participants > 1 ? ` · ${agentClaim.participants} participants` : '')
+                        : '';
+
                       return (
                         <Fragment key={t.id}>
                           {showGroupHeader && (
@@ -2330,7 +2351,8 @@ export default function App() {
                           )}
                           <div 
                             data-tab-id={t.id}
-                            className={`tab ${activeTabId === t.id ? 'tab-active' : ''} ${draggingTabId === t.id ? 'dragging' : ''} ${t.isDetached ? 'tab-detached' : ''} ${dragOverTabId === t.id && dragOverSide ? `drag-over-${dragOverSide}` : ''}`}
+                            data-agent-attached={agentClaim ? 'true' : undefined}
+                            className={`tab ${activeTabId === t.id ? 'tab-active' : ''} ${draggingTabId === t.id ? 'dragging' : ''} ${t.isDetached ? 'tab-detached' : ''} ${agentClaim ? 'tab-agent-attached' : ''} ${dragOverTabId === t.id && dragOverSide ? `drag-over-${dragOverSide}` : ''}`}
                             onMouseDown={(e) => handleTabMouseDown(e, t.id)}
                              onClick={() => {
                                handleTabClick(t);
@@ -2390,6 +2412,18 @@ export default function App() {
                               })()}
                               {t.isDetached && (
                                 <ExternalLink size={10} className="tab-detached-icon ml-1 inline opacity-80" style={{ color: 'var(--color-primary)' }} />
+                              )}
+                              {agentClaim && (
+                                <span
+                                  className="tab-agent-badge"
+                                  role="img"
+                                  aria-label={agentLabel}
+                                  title={agentLabel}
+                                  data-agent-id={agentClaim.agentId}
+                                >
+                                  <span className="tab-agent-dot" aria-hidden />
+                                  <Bot size={9} aria-hidden />
+                                </span>
                               )}
                             </span>
                             <span className="tab-close" onClick={(e) => closeTerminal(t.id, e)}>×</span>

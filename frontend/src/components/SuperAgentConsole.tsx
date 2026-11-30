@@ -35,6 +35,7 @@ import { getAuthToken } from '../utils/tokenStorage';
 import { bridgeReconnectDelay, shouldResetBridgeRetryBudget } from '../services/bridgeReconnectPolicy';
 import { parseCoreReconnectNotice, type CoreReconnectNotice } from '../services/coreReconnectNotice';
 import { CoreReconnectBanner } from './CoreReconnectBanner';
+import LiveBrowserCard from './browser/LiveBrowserCard';
 import { addRule, loadRules, matchesRule, patternFromPermission } from '../utils/permissionRules';
 import { AcpEngineSelector, FALLBACK_ACP_ENGINES } from './AcpEngineSelector';
 
@@ -1595,6 +1596,9 @@ export function SuperAgentConsole({
           type: 'resume_session', sessionId: activeSessionId, approved: true,
         }))}
       />
+
+      {/* Live browser: mirrors or natively hosts the embedded real browser tab */}
+      <LiveBrowserCard />
 
       <div className="flex-1 flex overflow-hidden relative w-full" ref={mainConsoleRef}>
           {showBrainExplorer && (
