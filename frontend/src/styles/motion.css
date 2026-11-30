@@ -1,0 +1,37 @@
+/*
+ * Global motion contract — every canvas theme, not only "calm".
+ *
+ * Two independent gates flatten ambient motion:
+ *   1. the operating system "reduce motion" preference, and
+ *   2. T-Line's own low-power switch, exposed as data-calm-motion="off"
+ *      (the attribute and storage key predate this file, so saved preferences
+ *      keep working outside the calm palettes).
+ *
+ * Infinite `animate-*` decorations on always-mounted chrome kept the
+ * transparent WebView2 window recompositing with backdrop-filter blurs while
+ * idle. Flattening them costs no information: state stays visible through
+ * colour, text and icons.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-calm-motion="off"] *,
+html[data-calm-motion="off"] *::before,
+html[data-calm-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}

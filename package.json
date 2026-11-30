@@ -1,6 +1,6 @@
 {
   "name": "superagent",
-  "version": "1.3.768",
+  "version": "1.3.771",
   "description": "Interactive terminal-based AI coding assistant",
   "type": "module",
   "bin": {
@@ -32,6 +32,7 @@
     "verify:brain": "bun scripts/check-brain-runtime.cjs && bun scripts/check-brain-docs.cjs",
     "verify:all": "bun run build && bun run test && bun run parity:check && bun run verify:brain",
     "soak:desktop": "bun scripts/check-desktop-soak.cjs",
+    "soak:mirror-cpu": "node scripts/measure-live-mirror-cpu.cjs",
     "postinstall": "bun --bun x patch-package",
     "tauri": "bun --cwd desktop-tauri tauri"
   },

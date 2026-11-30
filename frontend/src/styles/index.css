@@ -15,3 +15,6 @@
 @import "./TerminalGrid.css";
 @import "./calm.css";
 
+/* Global motion contract — keep last so its reduced-motion and low-power gates win. */
+@import "./motion.css";
+

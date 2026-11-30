@@ -1,3 +1,11 @@
+## [1.3.771] - 2026-11-30
+
+### Global Motion Gates and an Idle-Animation Guard
+- **Low-power motion for every theme**: the "Interface motion" control no longer hides inside the calm-only block. It moves to `components/settings/InterfaceMotionSetting`, rendered in Settings -> Appearance for all palettes, and keeps the existing `tline-calm-motion` storage key plus the `data-calm-motion` attribute so preferences saved before this change keep working.
+- **Global motion contract**: new `styles/motion.css`, imported last by `styles/index.css`, flattens animation, transitions and smooth scrolling for the OS `prefers-reduced-motion` preference and for `html[data-calm-motion="off"]` in every canvas theme. Before this the guard existed only under `.theme-calm`, so other themes and users with the OS preference set received no protection.
+- **Design guard**: `AGENTS.md` now forbids ambient `animate-*` on always-mounted chrome. `IdleMotionGuard.test.tsx` fails when the footer, the SuperAgent console header or a toolbar action button carries ambient animation, and when either motion gate or its stylesheet order disappears; a two-entry allowlist documents the transient tunnel indicators.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `bun --bun x vitest run src/components/__tests__/IdleMotionGuard.test.tsx` -> 4 passed; re-injecting `animate-pulse` into the footer made the same suite fail with the exact `file:line`, so the guard is not vacuous; a live probe in the running desktop app measured `animation-iteration-count` `infinite -> 1` and duration `2s -> 1e-05s` after setting `data-calm-motion="off"`, with both rules present in the loaded stylesheets; the idle GPU `3d` engine stayed at 0.05% average / 0.1% maximum across 12 samples.
+
 ## [1.3.768] - 2026-11-30
 
 ### Per-Route JSON Body Limits and Actionable 413 Responses

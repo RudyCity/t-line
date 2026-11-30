@@ -2,7 +2,8 @@ import React from 'react';
 import { Info, Shield, Eye, EyeOff, RefreshCw, Download, CheckCircle, XCircle, Loader2, ArrowUpCircle, Palette, ExternalLink } from 'lucide-react';
 import { FormField, Input, Button, Select } from './Form';
 import { openInSystemBrowser } from './browserUrlUtils';
-import { THEMES, UI_FONTS, MONO_FONTS, applyCalmPreferences, type CalmDensity, type CalmMotion } from '../hooks/useThemeAndFonts';
+import { THEMES, UI_FONTS, MONO_FONTS, applyCalmPreferences, type CalmDensity } from '../hooks/useThemeAndFonts';
+import { InterfaceMotionSetting } from './settings/InterfaceMotionSetting';
 
 const UI_FONT_OPTIONS = Object.keys(UI_FONTS).map(f => ({ value: f, label: f }));
 const MONO_FONT_OPTIONS = Object.keys(MONO_FONTS).map(f => ({ value: f, label: f }));
@@ -75,17 +76,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [show, initialTab]);
   const [calmDensity, setCalmDensity] = React.useState<CalmDensity>(() =>
     localStorage.getItem('tline-calm-density') === 'compact' ? 'compact' : 'comfortable');
-  const [calmMotion, setCalmMotion] = React.useState<CalmMotion>(() =>
-    localStorage.getItem('tline-calm-motion') === 'off' ? 'off' : 'minimal');
   const updateCalmDensity = (value: CalmDensity) => {
     setCalmDensity(value);
     localStorage.setItem('tline-calm-density', value);
-    applyCalmPreferences(value, calmMotion);
-  };
-  const updateCalmMotion = (value: CalmMotion) => {
-    setCalmMotion(value);
-    localStorage.setItem('tline-calm-motion', value);
-    applyCalmPreferences(calmDensity, value);
+    // Motion is owned by InterfaceMotionSetting; passing no value makes the
+    // helper read the saved preference so the two controls never overwrite it.
+    applyCalmPreferences(value);
   };
   const [currentPassword, setCurrentPassword] = React.useState('');
   const [newPassword, setNewPassword] = React.useState('');
@@ -623,7 +619,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                {/* Calm comfort controls are independent of palette choice. */}
+                {/* Reading density belongs to the calm palettes only. */}
                 {theme.startsWith('calm-') && (
                   <section aria-label="Calm display preferences" className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-3 space-y-3">
                     <div>
@@ -640,19 +636,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <option value="compact">Compact</option>
                         </select>
                       </label>
-                      <label className="flex flex-col gap-1 text-xs text-[var(--text-main)]">
-                        Interface motion
-                        <select aria-label="Interface motion" value={calmMotion}
-                          onChange={(e) => updateCalmMotion(e.target.value as CalmMotion)}
-                          className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-sidebar)] px-3 py-2 text-sm">
-                          <option value="minimal">Minimal</option>
-                          <option value="off">Off</option>
-                        </select>
-                      </label>
                     </div>
                   </section>
                 )}
 
+                {/* Ambient motion is a performance preference, not a palette one. */}
+                <InterfaceMotionSetting />
                 {/* Accent Color Selector */}
                 <div>
                   <h4 style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '8px' }}>

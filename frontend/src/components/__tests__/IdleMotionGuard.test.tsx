@@ -1,0 +1,85 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { InterfaceMotionSetting } from '../settings/InterfaceMotionSetting';
+
+/** Guards the idle-GPU fix.
+ *
+ * Infinite `animate-*` decorations on always-mounted chrome kept the
+ * transparent desktop window recompositing with backdrop-filter blurs while the
+ * app was idle (measured 21-23% of the GPU 3D engine). Ambient motion is
+ * therefore forbidden on chrome; only a genuinely transient state may animate,
+ * and `styles/motion.css` must stay loaded so both gates keep working. */
+const SRC = resolve(process.cwd(), 'src');
+const read = (relativePath: string) => readFileSync(resolve(SRC, relativePath), 'utf8');
+
+const AMBIENT_UTILITY = /animate-(?:pulse|ping|bounce|spin)\b/;
+
+/** Only literal classNames can animate unconditionally: template literals and
+ * ternaries carry their own condition and are left to the reviewer. */
+function staticAmbientClassNames(file: string): string[] {
+  return read(file)
+    .split('\n')
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => {
+      const literal = /className=(?:"([^"]*)"|'([^']*)')/.exec(line);
+      const value = literal?.[1] ?? literal?.[2] ?? '';
+      return value.length > 0 && !value.includes('${') && AMBIENT_UTILITY.test(value);
+    })
+    .map(({ line, index }) => `${file}:${index + 1} ${line.trim()}`);
+}
+
+/** Deliberate, reviewable exceptions: both only render while a tunnel is
+ * starting or already live, which is transient operator state. */
+const CHROME_ANIMATION_ALLOWLIST = [
+  'border-t-sky-400 animate-spin',
+  '<Globe size={9} className="animate-pulse"',
+];
+
+const CHROME_FILES = ['components/Footer.tsx', 'components/SuperAgentHeader.tsx'];
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  delete document.documentElement.dataset.calmMotion;
+});
+
+describe('idle motion budget', () => {
+  it('keeps always-mounted chrome free of ambient animations', () => {
+    const offenders = CHROME_FILES.flatMap(staticAmbientClassNames).filter(
+      (entry) => !CHROME_ANIMATION_ALLOWLIST.some((snippet) => entry.includes(snippet)),
+    );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps toolbar action buttons free of ambient animations', () => {
+    const offenders = read('App.tsx')
+      .split('\n')
+      .map((line, index) => ({ line, index }))
+      .filter(({ line }) => line.includes('action-btn') && AMBIENT_UTILITY.test(line))
+      .map(({ line, index }) => `App.tsx:${index + 1} ${line.trim()}`);
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('loads the global motion contract after every other stylesheet', () => {
+    const imports = read('styles/index.css').match(/@import\s+"\.\/[^"]+";/g) ?? [];
+    expect(imports[imports.length - 1]).toBe('@import "./motion.css";');
+
+    const motion = read('styles/motion.css');
+    expect(motion).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(motion).toContain('html[data-calm-motion="off"]');
+  });
+
+  it('flattens animation for every theme through the low-power switch', () => {
+    localStorage.setItem('tline-calm-motion', 'minimal');
+    render(<InterfaceMotionSetting />);
+
+    fireEvent.change(screen.getByLabelText('Interface motion'), { target: { value: 'off' } });
+
+    expect(localStorage.getItem('tline-calm-motion')).toBe('off');
+    expect(document.documentElement.dataset.calmMotion).toBe('off');
+  });
+});
