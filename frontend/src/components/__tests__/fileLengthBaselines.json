@@ -1,0 +1,10 @@
+{
+  "frontend/src/App.tsx": 2560,
+  "frontend/src/components/FileExplorer.tsx": 1016,
+  "frontend/src/components/FileViewerTab.tsx": 1108,
+  "frontend/src/components/StudioEffectLibrary.tsx": 1036,
+  "frontend/src/components/StudioTab.tsx": 1241,
+  "frontend/src/components/TerminalInstance.tsx": 1050,
+  "frontend/src/components/studio/useStudioState.ts": 1025,
+  "frontend/src/hooks/useTerminals.ts": 1076
+}

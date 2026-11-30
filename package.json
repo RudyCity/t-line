@@ -1,6 +1,6 @@
 {
   "name": "superagent",
-  "version": "1.3.788",
+  "version": "1.3.789",
   "description": "Interactive terminal-based AI coding assistant",
   "type": "module",
   "bin": {
@@ -29,6 +29,7 @@
     "test": "cd frontend && bun --bun x vitest run --config vite.config.ts && cd .. && bun --bun x vitest run --environment node tests/auth.test.ts tests/superAgentRuntime.test.ts tests/superAgentParityBridge.test.ts tests/superAgentPortProbe.test.ts tests/superAgentTaskEvents.test.ts tests/superAgentTaskCancel.test.ts tests/superAgentTaskRetry.test.ts && cd backend && bun --bun x vitest run tests/projectBrowserProxy.test.ts tests/jsonBodyLimits.test.ts",
     "parity:sync": "bun scripts/audit-superagent-parity.cjs",
     "parity:check": "bun scripts/audit-superagent-parity.cjs --check",
+    "ratchet:file-length": "bun scripts/ratchet-file-length.cjs",
     "verify:brain": "bun scripts/check-brain-runtime.cjs && bun scripts/check-brain-docs.cjs",
     "verify:all": "bun run build && bun run test && bun run parity:check && bun run verify:brain",
     "soak:desktop": "bun scripts/check-desktop-soak.cjs",

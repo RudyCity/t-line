@@ -1,3 +1,13 @@
+## [1.3.789] - 2026-12-01
+
+### Console Follow-Ups: Command Module Split, Repo-Wide Length Guard and Ratchet Tooling
+- **Command module split**: `frontend/src/components/superAgent/SuperAgentCommands.ts` (560 lines) is split into `superAgentCommandData.ts` (86) for the command definitions, `superAgentSlashCommandBuilder.ts` (345) for slash-command assembly and `superAgentSubCommandBuilder.ts` (136) for sub-command assembly, and a 15-line explicit re-export barrel keeps the identical public surface, so every module under `components/superAgent/` is now at most 400 lines and the temporary legacy freeze in the guard is removed.
+- **Repo-wide 1000-line guard**: `frontend/src/components/__tests__/FileLengthGuard.test.ts` now enforces the 1000-line cap across `frontend/src` (`.ts`/`.tsx`), `backend/src` (`.ts`) and `desktop-tauri/src-tauri/src` (`.rs`) instead of the frontend tree alone; the largest files today are 2560, 984 and 655 lines, so the eight current frontend offenders are the only frozen entries and every other file is already inside the limit. The strict 400-line cap for `components/superAgent/` remains.
+- **Two-way ratchet on frozen baselines**: the guard reads the frozen entries from `fileLengthBaselines.json` and fails in all three directions - a file growing past its baseline, a file that shrank below it (with a message to lower the entry so the win is locked), and a stale or removed entry - so recorded debt can only decrease.
+- **Ratchet tooling**: new `scripts/ratchet-file-length.cjs` (dependency-free CommonJS) prints the offender table, rewrites the baselines by default and exits 1 under `--check` when they are stale, and is wired in the root `package.json` as `bun run ratchet:file-length`.
+- **Console smoke test grew to four cases**: `SuperAgentConsole.smoke.test.tsx` adds the composer textarea (`.sa-input-floating-island`, typed text reflected in its value) and the history-sidebar toggle (`.superagent-history-panel` mounts and unmounts) to the two existing composition cases; all four remain fully offline and hermetic and leave no listeners or timers behind.
+- **Verification**: independent audit 10/10 PASS; full suite `Test Files 112 passed (112)` / `Tests 629 passed (629)` exit 0; `bun --bun x tsc --noEmit` exit 0; `bun run build:frontend` exit 0 (`✓ built in 51.12s`); the guard targeted run passed 2 files / 6 tests; `bun scripts/ratchet-file-length.cjs --check` exit 0.
+
 ## [1.3.788] - 2026-12-01
 
 ### Console Polish: Comment Parity, Composition Guard and Helper Consolidation

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SuperAgentConsole } from '../SuperAgentConsole';
 
@@ -99,5 +99,33 @@ describe('SuperAgentConsole composition', () => {
     expect(second.container.querySelector('.sa-chat-thread')).not.toBeNull();
     expect(screen.getByTitle('Toggle Chat History Sidebar')).toBeInTheDocument();
     expect(second.container.querySelector('.superagent-monitor-panel')).not.toBeNull();
+  });
+
+  it('renders the composer textarea and keeps typed input in its value', async () => {
+    const { container } = render(<SuperAgentConsole />);
+    await flushMountEffects();
+
+    const composerIsland = container.querySelector('.sa-input-floating-island');
+    expect(composerIsland).not.toBeNull();
+
+    const composer = within(composerIsland as HTMLElement).getByRole('textbox');
+    expect(composer.tagName).toBe('TEXTAREA');
+
+    fireEvent.change(composer, { target: { value: 'Review the last turn' } });
+    expect(composer).toHaveValue('Review the last turn');
+  });
+
+  it('toggles the history sidebar surface from the toolbar control', async () => {
+    const { container } = render(<SuperAgentConsole />);
+    await flushMountEffects();
+
+    const toggle = screen.getByTitle('Toggle Chat History Sidebar');
+    expect(container.querySelector('.superagent-history-panel')).not.toBeNull();
+
+    fireEvent.click(toggle);
+    expect(container.querySelector('.superagent-history-panel')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(container.querySelector('.superagent-history-panel')).not.toBeNull();
   });
 });
