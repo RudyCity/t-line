@@ -80,24 +80,43 @@ describe('SSE single-subscription policy', () => {
   });
 });
 
-describe('superAgentBridge relay uses the policy', () => {
-  const bridgeSource = fs.readFileSync(
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/superAgentBridge.ts'),
-    'utf8'
-  );
-  const connectBlock = bridgeSource.split('function connectToSuperAgentSSE() {')[1]
-    ?.split('const currentSseReq = sseReq;')[0] || '';
+describe('SSE relay modules enforce the policy', () => {
+  const testsDir = path.dirname(fileURLToPath(import.meta.url));
+  const bridgeSource = fs.readFileSync(path.resolve(testsDir, '../src/superAgentBridge.ts'), 'utf8');
+  const relaySource = fs.readFileSync(path.resolve(testsDir, '../src/superAgentSseRelay.ts'), 'utf8');
 
-  it('gates every connect attempt with the single-subscription policy', () => {
-    expect(connectBlock).toContain('resolveSseSubscriptionState(');
-    expect(connectBlock).toContain('canStartSseSubscription(');
+  it('gates every connect attempt inside the relay', () => {
+    expect(relaySource).toContain('resolveSseSubscriptionState(');
+    expect(relaySource).toContain('canStartSseSubscription(');
     // Exactly one HTTP request is created per accepted attempt.
-    expect((connectBlock.match(/sseReq = http\.request\(/g) || []).length).toBe(1);
+    expect((relaySource.match(/http\.request\(/g) || []).length).toBe(1);
   });
 
-  it('drops frames from a superseded SSE response before relaying them', () => {
-    expect(connectBlock).toContain('isCurrentSseRequest(');
-    const parserBlock = connectBlock.split('new SseStreamParser(')[1]?.split('ws.send(dataStr);')[0] || '';
+  it('drops frames from a superseded response before delivering them', () => {
+    const parserBlock = relaySource.split('new SseStreamParser(')[1]
+      ?.split('this.options.onPayload(dataStr);')[0] || '';
     expect(parserBlock).toContain('isCurrentSseRequest(');
+  });
+
+  it('bridge owns exactly one relay and no second SSE request path', () => {
+    expect((bridgeSource.match(/new CoreSseRelay\(/g) || []).length).toBe(1);
+    expect(bridgeSource).toContain('sseRelay.connect();');
+    // The parser/buffer lifecycle lives in the relay, not in the bridge.
+    expect(bridgeSource).not.toContain('SseStreamParser');
+    expect(bridgeSource).not.toContain('sseReq');
+  });
+
+  it('every session entry point goes through the gated connector', () => {
+    const healthBlock = bridgeSource.split("actionType === 'core_health_probe'")[1]
+      ?.split("actionType === 'resume_session'")[0] || '';
+    expect(healthBlock).toContain('connectToSuperAgentSSE()');
+
+    const resumeBlock = bridgeSource.split("actionType === 'resume_session'")[1]
+      ?.split("actionType === 'acp_switch_model'")[0] || '';
+    expect(resumeBlock).toContain('connectToSuperAgentSSE()');
+
+    const initBlock = bridgeSource.split('async function performSessionInitAndSubscribe()')[1]
+      ?.split('function scheduleInitRetry()')[0] || '';
+    expect(initBlock).toContain('connectToSuperAgentSSE()');
   });
 });

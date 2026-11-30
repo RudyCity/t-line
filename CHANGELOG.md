@@ -1,3 +1,12 @@
+## [1.3.772] - 2026-11-30
+
+### SSE Relay Extracted, Tested Against a Fake Core, and Split Under the Line Limit
+- **Testable relay**: new `backend/src/superAgentSseRelay.ts` (`CoreSseRelay`) owns the whole subscription lifecycle - single-subscription gate, `http.request`, `SseStreamParser`, replay buffer, 30 s stall abandonment and the superseded-frame guard - with injected host/port/path/headers/callbacks. `superAgentBridge.ts` now only supplies backoff, lifecycle bookkeeping and reconnect notices.
+- **Fake-Core integration tests**: `backend/tests/superAgentSseRelay.test.ts` runs a real local `http.createServer` as the Core SSE endpoint and asserts: three concurrent `connect()` calls produce exactly one request and one copy of every frame; an ended stream reopens and delivers the next stream once; non-200 responses relay nothing and retry only when the caller allows it; `dispose()` closes the in-flight request and blocks delivery.
+- **CI invariant widened**: `backend/tests/sseSubscriptionGate.test.ts` now also asserts the bridge delegates through the single relay, that session-init retry, `core_health_probe` and `resume_session` all go through the gated connector, and that the parser guard runs before delivery.
+- **File length limit restored**: `superAgentBridge.ts` 1339 -> 863 lines; cohesive helpers moved to `superAgentCoreHttp.ts` (Core HTTP calls), `superAgentBunRuntime.ts` (Bun executable resolution) and `superAgentLog.ts` (log writer/rotation), all under 1000 lines with identical function bodies.
+- **Evidence and backlog**: `docs/backlog.md` records the Must/Good/Nice items; `docs/evidence/2026-11-30-superagent-thinking-dedupe/` captures the live proof - one `Thought Process` accordion with 247-char reasoning rendered once, zero repeated sentence/paragraph/word-run, captured on the ACP engine through the same thought pipeline as Core, plus the earlier module-level and Core-down evidence.
+- **Verification**: backend `tsc` exit 0; backend `bun test` 156 passed / 1 failed (only the pre-existing, environment-dependent ACP engine fallback case); relay suite 5 passed; gate suite 10 passed.
 ## [1.3.771] - 2026-11-30
 
 ### Global Motion Gates and an Idle-Animation Guard

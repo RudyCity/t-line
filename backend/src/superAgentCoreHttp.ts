@@ -1,0 +1,151 @@
+import http from 'http';
+import { resolveSuperAgentCorePort } from './superAgentCorePort';
+import { getSuperAgentServiceHeaders } from './superAgentAuth';
+import type { CoreInitResponse } from './superAgentSessionLifecycle';
+
+/**
+ * HTTP helpers for the authenticated T-Line Core API: session init, the shared
+ * JSON POST used by every outbound chat/tool-ish action handled outside
+ * superAgentRoutes.ts, and the read-only session status probe for reconnect.
+ *
+ * Every call targets the selected Core port and never retries a write.
+ */
+
+export async function initializeSuperAgentSession(workspacePath: string, mode: string, sessionId?: string): Promise<CoreInitResponse> {
+  return new Promise((resolve) => {
+    const initPayload: any = {
+      workspace: workspacePath,
+      mode: mode === 'multi' ? 'multi' : 'single',
+      clientMode: 'tline'
+    };
+    if (sessionId) {
+      initPayload.sessionId = sessionId;
+    }
+    const postData = JSON.stringify(initPayload);
+
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port: resolveSuperAgentCorePort(),
+      path: '/api/init',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(postData),
+        'x-workspace-path': workspacePath,
+        'x-client-mode': 'tline',
+        ...getSuperAgentServiceHeaders()
+      }
+    }, (res) => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(data);
+          resolve({ ...parsed, statusCode: res.statusCode });
+        } catch {
+          resolve({ success: false, statusCode: res.statusCode, error: 'Malformed init response' });
+        }
+      });
+    });
+
+    req.on('error', (err) => resolve({ success: false, error: err?.message || String(err) }));
+    req.write(postData);
+    req.end();
+  });
+}
+
+export function sendSuperAgentRequest(pathName: string, payload: any, workspacePath: string, timeoutMs: number = 30000): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const postData = JSON.stringify(payload);
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port: resolveSuperAgentCorePort(),
+      path: `${pathName}?workspace=${encodeURIComponent(workspacePath)}`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(postData),
+        'x-workspace-path': workspacePath,
+        'x-client-mode': 'tline',
+        ...(typeof payload?.sessionId === 'string' ? { 'x-session-id': payload.sessionId } : {}),
+        ...getSuperAgentServiceHeaders()
+      },
+      timeout: timeoutMs
+    }, (res) => {
+      const statusCode = res.statusCode || 0;
+      let body = '';
+      res.on('data', chunk => { body += chunk; });
+      res.on('end', () => {
+        // Detect HTML error pages (e.g. proxy 404/502 returning <!doctype html>)
+        const trimmed = body.trim().toLowerCase();
+        if (trimmed.startsWith('<!doctype') || trimmed.startsWith('<html')) {
+          resolve({ error: `SuperAgent server returned an HTML error page (HTTP ${statusCode}). The server may not be running or the endpoint is unreachable.` });
+          return;
+        }
+
+        // Non-2xx status code
+        if (statusCode < 200 || statusCode >= 300) {
+          try {
+            const parsed = JSON.parse(body);
+            resolve({ error: parsed.error || parsed.message || `SuperAgent server returned HTTP ${statusCode}`,
+              statusCode, code: typeof parsed.code === 'string' ? parsed.code : undefined,
+              requiresExplicitResume: parsed.requiresExplicitResume === true,
+              automaticChatReplayAllowed: false });
+          } catch {
+            resolve({ error: `SuperAgent server returned HTTP ${statusCode}: ${body.slice(0, 200)}`, statusCode });
+          }
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(body);
+          resolve(parsed);
+        } catch {
+          resolve({ error: `Invalid response from SuperAgent server: ${body.slice(0, 200)}` });
+        }
+      });
+    });
+
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error(`Request to ${pathName} timed out after ${timeoutMs}ms`));
+    });
+
+    req.on('error', (err) => reject(err));
+    req.write(postData);
+    req.end();
+  });
+}
+
+// Read-only health query for one already-bound session. This never uses chat or
+// init and never changes Core owner/session affinity.
+export async function readCoreSessionForReconnect(sessionId: string, workspacePath: string):
+    Promise<{ statusCode: number; code?: string }> {
+  return new Promise(resolve => {
+    const pathName = '/api/status?sessionId=' + encodeURIComponent(sessionId) +
+      '&workspace=' + encodeURIComponent(workspacePath);
+    const request = http.request({
+      host: '127.0.0.1', port: resolveSuperAgentCorePort(), method: 'GET', path: pathName,
+      timeout: 2200, headers: {
+        'x-client-mode': 'tline', 'x-workspace-path': workspacePath,
+        ...getSuperAgentServiceHeaders()
+      },
+    }, response => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => {
+        body += chunk;
+        if (body.length > 4096) request.destroy();
+      });
+      response.once('end', () => {
+        let code: string | undefined;
+        try { const data = JSON.parse(body); if (typeof data?.code === 'string') code = data.code; }
+        catch {}
+        resolve({ statusCode: response.statusCode || 0, code });
+      });
+    });
+    request.once('timeout', () => request.destroy());
+    request.once('error', () => resolve({ statusCode: 0 }));
+    request.end();
+  });
+}

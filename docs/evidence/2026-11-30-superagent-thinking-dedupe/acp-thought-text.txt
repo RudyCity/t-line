@@ -1,0 +1,3 @@
+THOUGHT PROCESS
+(247 chars)
+Initial hypothesis pointed to Server-Sent Events as a bidirectional protocol, but closer examination confirms it operates unidirectionally for server-to-client streaming. Formulating a precise definition focused on this unidirectional mechanism.

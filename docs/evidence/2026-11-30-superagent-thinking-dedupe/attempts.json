@@ -1,0 +1,31 @@
+{
+  "attempts": [
+    {
+      "preset": "9router",
+      "presetLabelAfterSwitch": "preset:9router",
+      "prompt": "Berpikirlah dulu langkah demi langkah, lalu jawab satu kalimat: apa itu Server-Sent Events?",
+      "turnId": "67cf1dea-fd90-4c28-8426-b1bfe8ce2f75",
+      "result": "turn Failed",
+      "assistantText": "ASSISTANT\n[SYS] Communication error: Unable to connect. Is the computer able to access the url?. Retrying in 5s...\nRetrying in 5s... Retrying in 4s... Retrying in 3s... Retrying in 2s... Retrying in 1s...\n[SYS] Communication error: Unable to connect. Is the computer able to access the url?. Retrying in 10s...",
+      "thoughtAccordions": 0,
+      "interpretation": "Provider for the qd/qmodel_38max model is unreachable from this host, so no reasoning stream ever started."
+    },
+    {
+      "preset": "chatgpt-thinking",
+      "presetLabelAfterSwitch": "preset:chatgpt-thinking",
+      "prompt": "Berpikirlah dulu langkah demi langkah, lalu jawab satu kalimat: apa itu Server-Sent Events?",
+      "result": "console stayed in Running state for >2 minutes with no streamed assistant text",
+      "thoughtAccordions": 0,
+      "interpretation": "Mode delegate tidak menghasilkan stream teks/reasoning dalam batas waktu uji."
+    },
+    {
+      "preset": "silah (baseline, sesi sebelumnya hari ini)",
+      "presetLabelAfterSwitch": "preset:silah",
+      "result": "turn completed with a normal answer",
+      "thoughtAccordions": 0,
+      "interpretation": "deepseek/deepseek-v4.1-flash tidak mengeluarkan event reasoning, jadi accordion Thought Process memang tidak muncul."
+    }
+  ],
+  "localModelServers": { "port8000": "closed", "port8080": "closed" },
+  "conclusion": "Tidak ada preset yang dapat menghasilkan stream reasoning pada lingkungan uji ini, sehingga accordion Thought Process tidak teramati (PARTIAL)."
+}

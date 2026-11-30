@@ -1,0 +1,49 @@
+=== 2026-11-30T09:29:25.1621147+07:00 ===
+--- listeners 5773/5779/7888 ---
+
+LocalAddress LocalPort OwningProcess
+------------ --------- -------------
+::1               5773         52940
+127.0.0.1         5779         17368
+127.0.0.1         7888         33900
+
+
+
+--- process owners ---
+52940 bun started 2026-11-30T09:25:45.8605348+07:00
+17368 bun started 2026-11-30T09:28:50.9424050+07:00
+33900 bun started 2026-11-30T09:28:51.5852606+07:00
+--- backend log: auto-start / ECONNREFUSED (last 400 lines) ---
+[2026-11-30T02:28:51.484Z] [INFO] [WS-Agent] SuperAgent Client connected
+[2026-11-30T02:28:51.538Z] [INFO] [WS-Agent] Initial session init not successful: connect ECONNREFUSED 127.0.0.1:7888
+[2026-11-30T02:28:51.574Z] [INFO] [WS-Agent] SuperAgent Client connected
+[2026-11-30T02:28:51.621Z] [INFO] [WS-Agent] Initial session init not successful: connect ECONNREFUSED 127.0.0.1:7888
+[2026-11-30T02:28:51.987Z] [INFO] [WS-Agent-Eager][debug] ping 7888 → not yet (500ms)
+[2026-11-30T02:28:52.278Z] [INFO] [WS-Agent-Eager][stdout] 🚀 Starting Python UI-DETR-1 Vision Server on port 8095...
+[2026-11-30T02:28:52.309Z] [INFO] [WS-Agent-Eager][stdout] 🚀 SuperAgent Server v1.14.144 is running at http://localhost:7888
+[2026-11-30T02:28:52.312Z] [INFO] [WS-Agent-Eager][stdout] 💡 Mode: REST API & Server-Sent Events (SSE)
+[2026-11-30T02:28:52.315Z] [INFO] [WS-Agent-Eager][stdout] 🎯 Default Client Mode: tline
+[2026-11-30T02:28:52.317Z] [INFO] [WS-Agent-Eager][stdout] 📂 Current Workspace: D:\backup from pc asus\Documents Development\t-line\backend
+[2026-11-30T02:28:52.317Z] [INFO] [WS-Agent-Eager][stdout] [SERVER] Auth token saved to protected server-info (redacted).
+[2026-11-30T02:28:52.318Z] [INFO] [WS-Agent-Eager][stdout] 💡 API clients should authenticate with Authorization: Bearer or x-auth-token headers. SSE uses authenticated fetch.
+[2026-11-30T02:28:52.531Z] [INFO] [WS-Agent-Eager][stdout] [Delegate][PAIR] Kode: FZG3-FM8B | berlaku 10 menit, sekali pakai | masukkan di popup Delegate
+[2026-11-30T02:28:52.798Z] [INFO] [WS-Agent-Eager] SuperAgent server is ready on port 7888.
+[2026-11-30T02:28:52.798Z] [INFO] [SA:system] 2026-11-30T02:28:52.798Z {"message":"Eager SuperAgent server ready"}
+--- superagent log tail 8 ---
+[2026-11-30T02:28:52.312Z] [WS-Agent-Eager][stdout] 💡 Mode: REST API & Server-Sent Events (SSE)
+[2026-11-30T02:28:52.315Z] [WS-Agent-Eager][stdout] 🎯 Default Client Mode: tline
+[2026-11-30T02:28:52.317Z] [WS-Agent-Eager][stdout] 📂 Current Workspace: D:\backup from pc asus\Documents Development\t-line\backend
+[2026-11-30T02:28:52.318Z] [WS-Agent-Eager][stdout] [SERVER] Auth token saved to protected server-info (redacted).
+[2026-11-30T02:28:52.318Z] [WS-Agent-Eager][stdout] 💡 API clients should authenticate with Authorization: Bearer or x-auth-token headers. SSE uses authenticated fetch.
+[2026-11-30T02:28:52.532Z] [WS-Agent-Eager][stdout] [Delegate][PAIR] Kode: FZG3-FM8B | berlaku 10 menit, sekali pakai | masukkan di popup Delegate
+[2026-11-30T02:28:52.798Z] [WS-Agent-Eager] SuperAgent server is ready on port 7888.
+[2026-11-30T02:28:52.798Z] [SA:system] {"message":"Eager SuperAgent server ready"}
+--- eager spawn evidence (whole log, SuperAgent-Eager spawn lines) ---
+[2026-11-30T02:25:39.966Z] [WS-Agent-Eager] Spawning: C:\Users\USER\AppData\Roaming\nvm\bun.exe x superagent --server --client-mode tline (cwd: D:\backup from pc asus\Documents Development\t-line\backend)
+[2026-11-30T02:25:40.838Z] [SA:system] {"message":"Eager SuperAgent server ready"}
+[2026-11-30T02:26:34.143Z] [WS-Agent-Eager] Spawning: C:\Users\USER\AppData\Roaming\nvm\bun.exe x superagent --server --client-mode tline (cwd: D:\backup from pc asus\Documents Development\t-line\backend)
+[2026-11-30T02:26:34.892Z] [SA:system] {"message":"Eager SuperAgent server ready"}
+[2026-11-30T02:27:24.955Z] [WS-Agent-Eager] Spawning: C:\Users\USER\AppData\Roaming\nvm\bun.exe x superagent --server --client-mode tline (cwd: D:\backup from pc asus\Documents Development\t-line\backend)
+[2026-11-30T02:27:25.945Z] [SA:system] {"message":"Eager SuperAgent server ready"}
+[2026-11-30T02:28:51.454Z] [WS-Agent-Eager] Spawning: C:\Users\USER\AppData\Roaming\nvm\bun.exe x superagent --server --client-mode tline (cwd: D:\backup from pc asus\Documents Development\t-line\backend)
+[2026-11-30T02:28:52.798Z] [SA:system] {"message":"Eager SuperAgent server ready"}
