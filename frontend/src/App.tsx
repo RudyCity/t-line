@@ -2482,6 +2482,7 @@ export default function App() {
         handleStartTunnel={handleStartTunnel}
         handleStopTunnel={handleStopTunnel}
         onManagePortsClick={() => setShowManagerModal(true)}
+        onOpenMotionSettings={() => { setSettingsInitialTab('appearance'); setShowSettingsModal(true); }}
         activeTabType={tabs.find(t => t.id === activeTabId)?.type || null}
         activeTabPath={getActiveTabPath()}
         appVersion={appVersion}

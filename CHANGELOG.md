@@ -1,3 +1,11 @@
+## [1.3.780] - 2026-11-30
+
+### Footer Motion Pill Opens the Preference It Explains
+- **Clickable readout**: the footer's "Motion off" pill now opens Settings -> Appearance directly, so the reason it names (saved preference, reduced motion, running on battery) can be changed in one click. `MotionStatusPill` takes an optional `onOpenPreferences`; without it the pill stays a non-interactive `role="status"` readout, so the footer keeps working anywhere the callback is not supplied.
+- **Wiring**: `Footer` forwards a new optional `onOpenMotionSettings` prop, and `App` opens the settings modal on the Appearance tab with `setSettingsInitialTab('appearance')`.
+- **Wider guard**: `IdleMotionGuard` also scans `ActiveTasksBar.tsx`; `components/superAgentMonitorState.ts` stays out of the list until it is tracked, because a guard that reads an untracked file would fail in a clean checkout.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; 27 tests passed across `MotionStatusPill` (3), `IdleMotionGuard` (5), `MotionPreference` (12), `SettingsModalMotionControl` (1) and `HybridCalmTheme` (6); a live probe in the running app found the pill, clicked it, and reported `settingsOpened: true`, `activeTabText: "Appearance"`, `motionControlPresent: true` and `closedAfterProbe: true`, so the modal opened on the right tab and left no residue.
+
 ## [1.3.779] - 2026-11-30
 
 ### TASKS Widget Is Scoped to the Active Chat

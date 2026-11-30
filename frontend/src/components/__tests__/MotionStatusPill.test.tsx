@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MotionStatusPill } from '../MotionStatusPill';
 import { applyCalmPreferences } from '../../hooks/useThemeAndFonts';
 import { MOTION_STORAGE_KEY } from '../../utils/motionPreference';
@@ -36,5 +36,17 @@ describe('motion status pill', () => {
     const { container } = render(<MotionStatusPill />);
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('opens appearance settings when the pill is clicked', () => {
+    localStorage.setItem(MOTION_STORAGE_KEY, 'off');
+    applyCalmPreferences();
+    const onOpenPreferences = vi.fn();
+
+    render(<MotionStatusPill onOpenPreferences={onOpenPreferences} />);
+    fireEvent.click(screen.getByRole('button', { name: /Ambient animation is off/i }));
+
+    expect(onOpenPreferences).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

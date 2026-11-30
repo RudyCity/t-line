@@ -32,6 +32,8 @@ export interface FooterProps {
   latestVersion?: string;
   systemStats: SystemStats | null;
   onBranchClick?: () => void;
+  /** Opens Settings -> Appearance so the muted motion preference can be changed. */
+  onOpenMotionSettings?: () => void;
 }
 
 export function Footer({
@@ -48,7 +50,8 @@ export function Footer({
   updateAvailable,
   latestVersion,
   systemStats,
-  onBranchClick
+  onBranchClick,
+  onOpenMotionSettings
 }: FooterProps): React.JSX.Element {
   const [copied, setCopied] = React.useState(false);
 
@@ -182,7 +185,7 @@ export function Footer({
           </span>
         )}
 
-        <MotionStatusPill />
+        <MotionStatusPill onOpenPreferences={onOpenMotionSettings} />
 
         {/* System Resource Stats — visible on small screens and up */}
         {systemStats && (
