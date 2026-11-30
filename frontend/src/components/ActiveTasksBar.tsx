@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Terminal, Wrench } from 'lucide-react';
+import { Terminal } from 'lucide-react';
 import { SubAgentItem } from './SubAgentTerminalModal';
 
 export interface ChecklistTaskItem {
@@ -23,13 +23,11 @@ interface ActiveTasksBarProps {
   subagents: SubAgentItem[];
   procs: ProcessItem[];
   checklistTasks: ChecklistTaskItem[];
-  toolProgressMsg?: string;
   onSelectSubAgent: (subagent: SubAgentItem) => void;
   onSelectProc?: (proc: ProcessItem) => void;
 }
 
 type TimelineItem =
-  | { key: string; kind: 'tool'; msg: string }
   | { key: string; kind: 'subagent'; data: SubAgentItem }
   | { key: string; kind: 'task'; data: ChecklistTaskItem; isInProgress: boolean }
   | { key: string; kind: 'proc'; data: ProcessItem };
@@ -38,7 +36,6 @@ export function ActiveTasksBar({
   subagents = [],
   procs = [],
   checklistTasks = [],
-  toolProgressMsg,
   onSelectSubAgent,
   onSelectProc,
 }: ActiveTasksBarProps) {
@@ -59,13 +56,7 @@ export function ActiveTasksBar({
     return !p.hasExited && s !== 'stopped' && s !== 'idle';
   });
 
-  const hasActiveTool = Boolean(toolProgressMsg && toolProgressMsg.trim().length > 0);
-
   const items: TimelineItem[] = [];
-
-  if (hasActiveTool && toolProgressMsg) {
-    items.push({ key: 'tool-active', kind: 'tool', msg: toolProgressMsg });
-  }
 
   activeSubagents.forEach(sa => {
     items.push({ key: `sub-${sa.id}`, kind: 'subagent', data: sa });
@@ -111,14 +102,6 @@ export function ActiveTasksBar({
             <div key={item.key} className="relative flex items-center justify-between group py-0.5 pl-1">
               {/* Horizontal Branch Connector */}
               <div className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-2.5 h-[1.5px] bg-[var(--color-primary)]/50" />
-
-              {item.kind === 'tool' && (
-                <div className="flex items-center gap-1.5 text-[var(--color-primary)] min-w-0 pr-2">
-                  <Wrench className="w-3 h-3 text-[var(--color-primary)] animate-spin shrink-0" />
-                  <span className="text-[var(--color-primary)] font-bold shrink-0">[TOOL]:</span>
-                  <span className="text-[var(--text-main)] truncate">{item.msg}</span>
-                </div>
-              )}
 
               {item.kind === 'subagent' && (
                 <div

@@ -1771,7 +1771,6 @@ export function SuperAgentConsole({
             subagents={subagentList}
             procs={procList}
             checklistTasks={checklistTasks}
-            toolProgressMsg={toolProgressMsg}
             onSelectSubAgent={(sa) => setSelectedSubagent(sa)}
             onSelectProc={handleSelectProc}
           />

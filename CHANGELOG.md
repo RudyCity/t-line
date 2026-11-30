@@ -1,3 +1,10 @@
+## [1.3.769] - 2026-11-30
+
+### Console TASKS Widget Lists Real Tasks Only
+- **No More Thinking Rows Under TASKS**: the pinned `ActiveTasksBar` above the composer consumed the transient turn status (`Thinking...`, `Queued...`, `Preparing message...`, `Waiting for agent session to become ready...`) and rendered it as a `[TOOL]` row under the `TASKS` header, so the first chat of a session opened a TASKS panel whose only content was a progress line. The widget now renders only real rows - incomplete `task.md` checklist entries, running subagents and running processes (`[RUNNING]:` / `[QUEUED]:` / `[SUBAGENT]:` / `[PROC:pid]:`) - and renders nothing when there are none (`items.length === 0` returns `null`).
+- **Progress Stays Chat-Scoped**: `toolProgressMsg` remains SuperAgent Console state and still feeds the in-chat amber progress block and the "SuperAgent is thinking..." indicator; only the TASKS widget stopped consuming it (the `toolProgressMsg` prop, the `kind: 'tool'` timeline variant and the `Wrench` icon were removed from `ActiveTasksBar`).
+- **Regression Test**: `frontend/src/components/__tests__/ActiveTasksBar.test.tsx` locks the empty first-chat state (`TASKS` absent, empty render), the `[QUEUED]:` / `[RUNNING]:` rows for checklist tasks, and the filtering of completed/`x` entries.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0 in `frontend`; focused suite 4/4 passed; full frontend vitest 90 files / 445 tests passed; the `git diff` of the two touched files is +1/-19 with no unrelated edits. Residual risk (follow-up, not part of this change): the widget still reads workspace-wide monitor data, so a stale `RUNNING` subagent entry or a leftover workspace `task.md` can still populate TASKS on a new chat.
 ## [1.3.768] - 2026-11-30
 
 ### Desktop Idle GPU Load From Ambient Pulse Animations
