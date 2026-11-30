@@ -1,9 +1,14 @@
 import React from 'react';
 import { applyCalmPreferences, type CalmMotion } from '../../hooks/useThemeAndFonts';
-
-const MOTION_STORAGE_KEY = 'tline-calm-motion';
+import {
+  MOTION_STORAGE_KEY,
+  hasExplicitMotionPreference,
+  prefersReducedMotion,
+  resolveDefaultMotion,
+} from '../../utils/motionPreference';
 
 function readMotionPreference(): CalmMotion {
+  if (!hasExplicitMotionPreference()) return resolveDefaultMotion();
   return localStorage.getItem(MOTION_STORAGE_KEY) === 'off' ? 'off' : 'minimal';
 }
 
@@ -13,15 +18,25 @@ function readMotionPreference(): CalmMotion {
  * animations that never stop, so this preference flattens them for *every*
  * canvas theme (see `styles/motion.css`). It reuses the calm-theme attribute
  * and storage key, so preferences saved before this control existed keep
- * working outside the calm palettes. */
+ * working outside the calm palettes. Until the user picks a value the control
+ * follows the device default: off on battery-powered machines and whenever the
+ * OS asks for reduced motion. */
 export const InterfaceMotionSetting: React.FC = () => {
   const [motion, setMotion] = React.useState<CalmMotion>(readMotionPreference);
+  const [followsDeviceDefault, setFollowsDeviceDefault] = React.useState<boolean>(
+    () => !hasExplicitMotionPreference(),
+  );
 
   const update = (value: CalmMotion) => {
     localStorage.setItem(MOTION_STORAGE_KEY, value);
     applyCalmPreferences(undefined, value);
     setMotion(value);
+    setFollowsDeviceDefault(false);
   };
+
+  const deviceReason = prefersReducedMotion()
+    ? 'the operating system asks for reduced motion'
+    : 'this device runs on battery';
 
   return (
     <section
@@ -46,6 +61,11 @@ export const InterfaceMotionSetting: React.FC = () => {
           <option value="off">Off</option>
         </select>
       </label>
+      <p className="text-[11px] text-[var(--text-muted)]">
+        {followsDeviceDefault
+          ? `Following this device's default (${motion === 'off' ? 'Off' : 'Minimal'}) because ${motion === 'off' ? deviceReason : 'no ambient-motion restriction applies'}. Choosing a value saves an explicit preference.`
+          : 'Explicit preference saved. It overrides the device default.'}
+      </p>
     </section>
   );
 };

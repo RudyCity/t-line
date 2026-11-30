@@ -188,7 +188,6 @@ export function SuperAgentSidebar({
         <div className="flex items-center gap-2">
           <div className="relative flex items-center justify-center">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="absolute w-2.5 h-2.5 rounded-full bg-emerald-500/40 animate-ping" />
           </div>
           <span className="text-[11px] font-semibold tracking-wider uppercase text-[var(--text-main)] opacity-90">Live Monitor</span>
         </div>

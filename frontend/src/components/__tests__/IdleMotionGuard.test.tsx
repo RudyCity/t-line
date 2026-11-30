@@ -30,14 +30,22 @@ function staticAmbientClassNames(file: string): string[] {
     .map(({ line, index }) => `${file}:${index + 1} ${line.trim()}`);
 }
 
-/** Deliberate, reviewable exceptions: both only render while a tunnel is
- * starting or already live, which is transient operator state. */
+/** Deliberate, reviewable exceptions. Each entry only renders while a transient
+ * operator state is live: a tunnel is starting or already up, or an approval is
+ * waiting. Ambient decoration is never allowlisted. */
 const CHROME_ANIMATION_ALLOWLIST = [
   'border-t-sky-400 animate-spin',
   '<Globe size={9} className="animate-pulse"',
+  '<Globe size={12} className="text-sky-400 animate-pulse shrink-0"',
+  'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0',
 ];
 
-const CHROME_FILES = ['components/Footer.tsx', 'components/SuperAgentHeader.tsx'];
+const CHROME_FILES = [
+  'components/Footer.tsx',
+  'components/SuperAgentHeader.tsx',
+  'components/RightSidebar.tsx',
+  'components/SuperAgentSidebar.tsx',
+];
 
 afterEach(() => {
   cleanup();
@@ -59,6 +67,16 @@ describe('idle motion budget', () => {
       .split('\n')
       .map((line, index) => ({ line, index }))
       .filter(({ line }) => line.includes('action-btn') && AMBIENT_UTILITY.test(line))
+      .map(({ line, index }) => `App.tsx:${index + 1} ${line.trim()}`);
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps the activity bar free of ambient animations', () => {
+    const offenders = read('App.tsx')
+      .split('\n')
+      .map((line, index) => ({ line, index }))
+      .filter(({ line }) => line.includes('activity-bar') && AMBIENT_UTILITY.test(line))
       .map(({ line, index }) => `App.tsx:${index + 1} ${line.trim()}`);
 
     expect(offenders).toEqual([]);

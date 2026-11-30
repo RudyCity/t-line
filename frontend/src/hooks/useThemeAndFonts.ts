@@ -1,4 +1,11 @@
 import { useState, useEffect } from 'react';
+import {
+  MOTION_STORAGE_KEY,
+  hasExplicitMotionPreference,
+  primeDeviceMotionHint,
+  resolveDefaultMotion,
+  type MotionPreference
+} from '../utils/motionPreference';
 
 export interface ThemePreset {
   name: string;
@@ -175,11 +182,17 @@ export const THEMES: Record<string, ThemePreset> = {
 };
 
 export type CalmDensity = 'comfortable' | 'compact';
-export type CalmMotion = 'minimal' | 'off';
+export type CalmMotion = MotionPreference;
+
+/** A saved choice wins; otherwise the device decides (laptop or reduced motion). */
+function resolveSavedMotion(): CalmMotion {
+  if (!hasExplicitMotionPreference()) return resolveDefaultMotion();
+  return localStorage.getItem(MOTION_STORAGE_KEY) === 'off' ? 'off' : 'minimal';
+}
 
 export function applyCalmPreferences(density?: CalmDensity, motion?: CalmMotion): void {
   const savedDensity = density ?? (localStorage.getItem('tline-calm-density') === 'compact' ? 'compact' : 'comfortable');
-  const savedMotion = motion ?? (localStorage.getItem('tline-calm-motion') === 'off' ? 'off' : 'minimal');
+  const savedMotion = motion ?? resolveSavedMotion();
   document.documentElement.dataset.calmDensity = savedDensity;
   document.documentElement.dataset.calmMotion = savedMotion;
 }
@@ -309,6 +322,12 @@ export function useThemeAndFonts() {
       document.head.appendChild(link);
     }
   }, [fontSans, fontMono]);
+
+  // Device default for the low-power motion switch: battery-powered machines and
+  // reduced-motion preferences start with ambient animation off. The probe never
+  // overrides a preference the user already saved; it only re-applies the
+  // attribute once the device hint resolves.
+  useEffect(() => primeDeviceMotionHint(() => applyCalmPreferences()), []);
 
   useEffect(() => {
     const root = document.documentElement;
