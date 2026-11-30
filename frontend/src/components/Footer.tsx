@@ -5,6 +5,7 @@ import { WorkspaceInfo } from '../hooks/useTerminals';
 import { Toast } from './Toast';
 import { SystemStats } from '../hooks/useSystemStats';
 import { MultiTunnelStatus } from '../hooks/useTunnel';
+import { MotionStatusPill } from './MotionStatusPill';
 
 // Helper function to format bytes into readable units
 function formatBytes(bytes: number, decimals: number = 1): string {
@@ -180,6 +181,8 @@ export function Footer({
             <span>t-line v{appVersion || '1.3.73'}</span>
           </span>
         )}
+
+        <MotionStatusPill />
 
         {/* System Resource Stats — visible on small screens and up */}
         {systemStats && (

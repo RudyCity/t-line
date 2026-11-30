@@ -11,6 +11,16 @@ export type MotionPreference = 'minimal' | 'off';
 
 export const MOTION_STORAGE_KEY = 'tline-calm-motion';
 
+/** Fired by applyCalmPreferences so surfaces such as the footer can follow it. */
+export const MOTION_CHANGE_EVENT = 'tline-motion-change';
+
+export type MotionOrigin = 'preference' | 'reduced-motion' | 'battery' | 'desktop';
+
+export interface MotionStatus {
+  motion: MotionPreference;
+  origin: MotionOrigin;
+}
+
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 type BatteryLike = { charging?: boolean };
@@ -88,4 +98,20 @@ export function primeDeviceMotionHint(onResolved: () => void): () => void {
 /** Test seam: clears the cached device hint. */
 export function resetMotionHintsForTest(): void {
   batteryPoweredDevice = null;
+}
+
+/** Current preference plus the reason it was chosen, for read-only surfaces. */
+export function describeMotionOrigin(): MotionStatus {
+  if (hasExplicitMotionPreference()) {
+    let stored: MotionPreference = 'minimal';
+    try {
+      stored = localStorage.getItem(MOTION_STORAGE_KEY) === 'off' ? 'off' : 'minimal';
+    } catch {
+      stored = 'minimal';
+    }
+    return { motion: stored, origin: 'preference' };
+  }
+  if (prefersReducedMotion()) return { motion: 'off', origin: 'reduced-motion' };
+  if (batteryPoweredDevice === true) return { motion: 'off', origin: 'battery' };
+  return { motion: 'minimal', origin: 'desktop' };
 }

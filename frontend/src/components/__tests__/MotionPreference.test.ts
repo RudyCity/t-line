@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyCalmPreferences } from '../../hooks/useThemeAndFonts';
 import {
   MOTION_STORAGE_KEY,
+  describeMotionOrigin,
   primeDeviceMotionHint,
   resolveDefaultMotion,
   resetMotionHintsForTest,
@@ -169,5 +170,39 @@ describe('device default for interface motion', () => {
 
     expect(onResolved).not.toHaveBeenCalled();
     expect(document.documentElement.dataset.calmMotion).toBe('minimal');
+  });
+});
+
+describe('motion origin reporting', () => {
+  it('reports the operating-system reason', () => {
+    stubReducedMotion(true);
+    stubBattery(false);
+
+    expect(describeMotionOrigin()).toEqual({ motion: 'off', origin: 'reduced-motion' });
+  });
+
+  it('reports the battery reason once the probe resolves', async () => {
+    stubReducedMotion(false);
+    stubBattery(true);
+
+    primeDeviceMotionHint(() => undefined);
+    await flushProbe();
+
+    expect(describeMotionOrigin()).toEqual({ motion: 'off', origin: 'battery' });
+  });
+
+  it('reports a saved preference as its own origin', () => {
+    stubReducedMotion(true);
+    stubBattery(true);
+    localStorage.setItem(MOTION_STORAGE_KEY, 'minimal');
+
+    expect(describeMotionOrigin()).toEqual({ motion: 'minimal', origin: 'preference' });
+  });
+
+  it('falls back to the desktop default when nothing restricts motion', () => {
+    stubReducedMotion(false);
+    stubBattery(false);
+
+    expect(describeMotionOrigin()).toEqual({ motion: 'minimal', origin: 'desktop' });
   });
 });

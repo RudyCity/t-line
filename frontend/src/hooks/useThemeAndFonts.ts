@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
+  MOTION_CHANGE_EVENT,
   MOTION_STORAGE_KEY,
   hasExplicitMotionPreference,
   primeDeviceMotionHint,
@@ -195,6 +196,9 @@ export function applyCalmPreferences(density?: CalmDensity, motion?: CalmMotion)
   const savedMotion = motion ?? resolveSavedMotion();
   document.documentElement.dataset.calmDensity = savedDensity;
   document.documentElement.dataset.calmMotion = savedMotion;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MOTION_CHANGE_EVENT, { detail: { motion: savedMotion } }));
+  }
 }
 
 export const UI_FONTS = {

@@ -1,3 +1,12 @@
+## [1.3.778] - 2026-11-30
+
+### Motion Origin Reporting and a Footer Indicator
+- **Footer indicator**: `MotionStatusPill` shows "Motion off" in the footer only while ambient motion is muted, with a `title` and `aria-label` naming the reason (saved preference, reduced motion, or running on battery). It renders nothing when motion is on.
+- **Origin reporting**: `describeMotionOrigin()` in `utils/motionPreference.ts` returns the active preference together with its origin, and the new `useMotionStatus` hook keeps that fresh on the OS reduced-motion query and on preference changes; `applyCalmPreferences` now emits `tline-motion-change` so read-only surfaces follow it.
+- **Wider guard**: `IdleMotionGuard` also scans `SuperAgentTaskMonitor.tsx` and `SuperAgentBrainTaskPanel.tsx`, both of which carry no ambient animation.
+- **Non-calm coverage**: `SettingsModalMotionControl` renders `SettingsModal` with `theme="default"`, asserts the motion control is present while the calm-only density control stays hidden, and saves the choice through a control-agnostic helper so a select refactor cannot break it.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; 20 tests passed across `MotionPreference` (12), `IdleMotionGuard` (5), `SettingsModalMotionControl` (1) and `MotionStatusPill` (2); a live probe in the running app reported `pillFound: true`, text `Motion off`, title "Ambient animation is off (running on battery) to keep the desktop window idle and the GPU cool.", `documentAttribute: "off"`, `storedPreference: null` and `runningAnimations: 0`.
+
 ## [1.3.777] - 2026-11-30
 
 ### Core Event-Id Dedupe and the Process Spawn Block Split Out of the Bridge
