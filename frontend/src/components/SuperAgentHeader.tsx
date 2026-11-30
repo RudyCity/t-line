@@ -1,16 +1,16 @@
 import React from 'react';
 import { RefreshCw, Shield, Folder, Sparkles, Settings, History } from 'lucide-react';
 import { WorkspaceInfo } from '../hooks/useTerminals';
+import type { AgentChatMode } from './agentModeSession';
 
 interface SuperAgentHeaderProps {
-  agentMode: 'single' | 'multi';
-  setAgentMode: (mode: 'single' | 'multi') => void;
+  agentMode: AgentChatMode;
   status: 'connected' | 'connecting' | 'disconnected';
   activeWorkspace?: WorkspaceInfo;
   activeProviderId: string;
   providers: Array<{ id: string; name: string }>;
-  activePresetId: { single: string; multi: string };
-  presets: { single: any[]; multi: any[] };
+  activePresetId: { single: string };
+  presets: { single: any[] };
   getMainModelLabel: (preset: any) => string;
   onOpenSettings: (tab?: 'login' | 'presets' | 'execution' | 'monitor') => void;
   onOpenHistory: () => void;
@@ -19,7 +19,6 @@ interface SuperAgentHeaderProps {
 
 export const SuperAgentHeader: React.FC<SuperAgentHeaderProps> = ({
   agentMode,
-  setAgentMode,
   status,
   activeWorkspace,
   activeProviderId,
@@ -47,28 +46,14 @@ export const SuperAgentHeader: React.FC<SuperAgentHeaderProps> = ({
           </span>
         </div>
 
-        {/* Mode Selector */}
+        {/* Execution mode: SuperAgent retired `--multi`, single-agent is the only mode */}
         <div className="flex items-center bg-black/40 rounded-lg p-0.5 border border-white/5">
-          <button
-            onClick={() => setAgentMode('single')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
-              agentMode === 'single'
-                ? 'bg-[var(--color-primary-glow)] text-[var(--color-primary)] border border-[var(--color-primary)]/30 font-semibold'
-                : 'text-gray-400 hover:text-gray-200'
-            }`}
+          <span
+            className="px-2.5 py-1 text-xs font-medium rounded-md bg-[var(--color-primary-glow)] text-[var(--color-primary)] border border-[var(--color-primary)]/30 font-semibold"
+            title="SuperAgent runs single-agent only; the multi-agent orchestrator was retired."
           >
             Single-Agent
-          </button>
-          <button
-            onClick={() => setAgentMode('multi')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
-              agentMode === 'multi'
-                ? 'bg-[var(--color-primary-glow)] text-[var(--color-primary)] border border-[var(--color-primary)]/30 font-semibold'
-                : 'text-gray-400 hover:text-gray-200'
-            }`}
-          >
-            Multi-Agent
-          </button>
+          </span>
         </div>
 
         {/* Connection Status Badge */}

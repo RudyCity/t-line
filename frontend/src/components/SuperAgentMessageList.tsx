@@ -29,7 +29,7 @@ export const SuperAgentMessageList: React.FC<SuperAgentMessageListProps> = ({
           <div className="text-center">
             <h3 className="text-sm font-semibold text-gray-300">SuperAgent R-Engine Terminal</h3>
             <p className="text-xs text-gray-500 mt-1 max-w-sm">
-              Mendukung eksekusi autonomous multi-agent, penanganan izin interaktif, MCP, dan RMemory context.
+              Mendukung eksekusi agent otonom dengan subagent, penanganan izin interaktif, MCP, dan RMemory context.
             </p>
           </div>
         </div>

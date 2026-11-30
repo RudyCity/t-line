@@ -1,3 +1,4 @@
+import type { AgentChatMode } from '../agentModeSession';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { getAuthHeader, readFileAsText } from '../SuperAgentConsoleUtils';
 import { parseParityCommand, runParityCommand } from './SuperAgentParityActions';
@@ -30,9 +31,9 @@ export interface SendHandlerDeps {
   ws: WebSocket | null;
   acpEngine: string;
   acpModel: string;
-  agentMode: 'single' | 'multi';
-  activePresetId: { single: string; multi: string };
-  presets: { single: ModelPreset[]; multi: ModelPreset[] };
+  agentMode: AgentChatMode;
+  activePresetId: { single: string };
+  presets: { single: ModelPreset[] };
   sessions: ChatSession[];
   activeSessionId: string;
   handleNewChat: () => string;

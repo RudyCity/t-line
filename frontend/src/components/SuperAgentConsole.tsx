@@ -21,7 +21,7 @@ import { ActiveTasksBar, ChecklistTaskItem } from './ActiveTasksBar';
 import { type ProcessItem, type RecentChangeItem } from './SuperAgentSidebar';
 import { type SlashCommand } from './superAgent/SuperAgentCommands';
 import { reconcileSubagentSnapshot } from './superAgentMonitorState';
-import { resolveAgentChatModeSwitch } from './agentModeSession';
+import { resolveAgentChatModeSwitch, type AgentChatMode, type LegacyAgentChatMode } from './agentModeSession';
 import { buildSlashCommands } from './superAgent/slashCommands';
 import { createSendHandler, type PendingSend } from './superAgent/createSendHandler';
 import { createComposerHandlers } from './superAgent/createComposerHandlers';
@@ -103,7 +103,7 @@ export function SuperAgentConsole({
   const handledBrowserHandoffRef = useRef<string>('');
   const handledPdfHandoffRef = useRef<string>('');
 
-  const [agentMode, setAgentMode] = useState<'single' | 'multi'>('single');
+  const [agentMode, setAgentMode] = useState<AgentChatMode>('single');
   // ACP execution engine plus server-owned presets/providers configuration.
   const {
     acpEngine,
@@ -131,9 +131,9 @@ export function SuperAgentConsole({
     handleAcpModelChange,
     handleAcpEngineSelect,
   } = useSuperAgentConfig({ agentMode, setMessages, ws });
-  // Server sessions are mode-bound. Preserve the previous session and open a
-  // fresh one when switching modes, instead of replacing its active agent.
-  const selectAgentMode: React.Dispatch<React.SetStateAction<'single' | 'multi'>> = update => {
+  // The retired multi-agent mode is normalized away, so a legacy request keeps
+  // the current session instead of opening a new one.
+  const selectAgentMode: React.Dispatch<React.SetStateAction<LegacyAgentChatMode>> = update => {
     const nextMode = typeof update === 'function' ? update(agentMode) : update;
     const selection = resolveAgentChatModeSwitch(agentMode, nextMode);
     if (!selection.createSession) return;
@@ -708,8 +708,6 @@ export function SuperAgentConsole({
         pendingPermission={pendingPermission}
         workspaces={workspaces}
         setWorkspace={setWorkspace}
-        agentMode={agentMode}
-        selectAgentMode={selectAgentMode}
         customArgs={customArgs}
         setCustomArgs={setCustomArgs}
         setConnectTrigger={setConnectTrigger}
@@ -903,8 +901,6 @@ export function SuperAgentConsole({
         workspaces={workspaces}
         workspace={workspace}
         setWorkspace={setWorkspace}
-        agentMode={agentMode}
-        selectAgentMode={selectAgentMode}
         customArgs={customArgs}
         setCustomArgs={setCustomArgs}
         setConnectTrigger={setConnectTrigger}

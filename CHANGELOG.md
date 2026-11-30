@@ -1,3 +1,12 @@
+## [1.3.790] - 2026-12-01
+
+### Multi-Agent Mode Retirement Follow-Through
+- **Launch flags**: `selectSuperAgentLaunch` no longer appends `--multi`. SuperAgent retired that flag, so passing it made the CLI parse `--multi` as prompt text; single-agent is the only runnable mode. `backend/src/superAgentRuntime.ts` carries the removed branch and `tests/superAgentRuntime.test.ts` pins the regression (`--server --client-mode tline --resume`, never `--multi`).
+- **One mode, resolved once**: `backend/src/superAgentAgentMode.ts` exposes `resolveSuperAgentAgentMode()` (always `single`, including for the legacy `multi` still present in older UI state) and `isLegacyMultiAgentMode()`. `superAgentCoreHttp`, `superAgentBridge` (init, reconnect, preset validation) and `presetUtils` (save/delete/activate preset) send the resolved mode, so Core never receives `mode: "multi"` for endpoints that only have a `single` preset bucket.
+- **Frontend mode affordances removed**: `AgentChatMode` is `'single'` only and `resolveAgentChatMode()` normalizes a legacy value at the edge. Header, settings menu, settings modal and console header show a static "Single Agent" label instead of a mode selector; the preset manager and preset modal drop the multi tab and the `MODEL_MULTI_MASTER` / `master` model paths; `/mode` accepts `single`, `/multi` explains the retirement instead of switching, and `/model master|superagent` suggestions became `/model single`.
+- **Copy and assets**: the ACP engine description no longer advertises "3-tier subagents", the console description reads "agent otonom dengan subagent", the brain panel says "Agent tasks", and `docs/app.js` shows `bunx superagent --server --client-mode tline` instead of `--server --multi`.
+- **Stale tracked files removed**: `src/cliMain.tsx` and `src/server.ts` were accidental copies of the SuperAgent CLI, referenced by nothing in T-Line and still carrying `--multi`.
+- **Verified**: frontend and backend `tsc --noEmit` exit 0; frontend suite passes including the file-length guard; backend suite keeps the same environment skips and the pre-existing `acpEngineRegistry` fallback failure that `main` already has.
 ## [1.3.789] - 2026-12-01
 
 ### Console Follow-Ups: Command Module Split, Repo-Wide Length Guard and Ratchet Tooling

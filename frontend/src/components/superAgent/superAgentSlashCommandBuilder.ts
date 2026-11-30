@@ -1,3 +1,4 @@
+import type { AgentChatMode, LegacyAgentChatMode } from '../agentModeSession';
 import {
   BUILTIN_COMMAND_DESCRIPTIONS,
   CLI_COMMAND_PARITY,
@@ -8,10 +9,10 @@ import {
 interface CommandContext {
   ws: WebSocket | null;
   workspace: string;
-  agentMode: 'single' | 'multi';
+  agentMode: AgentChatMode;
   customArgs: string;
   setMessages: React.Dispatch<React.SetStateAction<any[]>>;
-  setAgentMode: (mode: 'single' | 'multi') => void;
+  setAgentMode: (mode: LegacyAgentChatMode) => void;
   setCustomArgs: (args: string) => void;
   setWorkspace: (path: string) => void;
   setConnectTrigger: React.Dispatch<React.SetStateAction<number>>;
@@ -28,7 +29,6 @@ interface CommandContext {
 export function getSlashCommands({
   ws,
   workspace,
-  agentMode,
   customArgs,
   setMessages,
   setAgentMode,
@@ -136,15 +136,17 @@ export function getSlashCommands({
     {
       command: '/mode',
       description: BUILTIN_COMMAND_DESCRIPTIONS['/mode'],
-      argsHelp: '[single|multi]',
+      argsHelp: '[single]',
       action: (args?: string) => {
         const cleanMode = args?.trim().toLowerCase();
         if (cleanMode === 'single' || cleanMode === 'multi') {
-          setAgentMode(cleanMode as 'single' | 'multi');
-          setMessages(prev => [...prev, { role: 'system', text: `Mode switched to: ${cleanMode}. Restarting bridge...` }]);
+          setAgentMode('single');
+          setMessages(prev => [...prev, { role: 'system', text: cleanMode === 'multi'
+            ? 'Multi-agent mode was retired; running the single agent. Restarting bridge...'
+            : 'Mode: single agent. Restarting bridge...' }]);
           setConnectTrigger(prev => prev + 1);
         } else {
-          setMessages(prev => [...prev, { role: 'system', text: 'Usage: /mode [single|multi]' }]);
+          setMessages(prev => [...prev, { role: 'system', text: 'Usage: /mode [single]' }]);
         }
       }
     },
@@ -161,9 +163,8 @@ export function getSlashCommands({
       command: '/multi',
       description: BUILTIN_COMMAND_DESCRIPTIONS['/multi'],
       action: () => {
-        setAgentMode('multi');
-        setMessages(prev => [...prev, { role: 'system', text: 'Multi-agent mode selected in a separate chat session; other tasks remain active.' }]);
-        setConnectTrigger(prev => prev + 1);
+        setAgentMode('single');
+        setMessages(prev => [...prev, { role: 'system', text: 'Multi-agent mode was retired in SuperAgent; T-Line stays on the single agent.' }]);
       }
     },
     {
@@ -263,7 +264,7 @@ export function getSlashCommands({
       action: () => {
         const statusText = `WebSocket Connection: ${ws?.readyState === 1 ? 'Connected (OPEN)' : 'Disconnected'}\n` +
           `Active Workspace: ${workspace || 'None'}\n` +
-          `CLI Mode: ${agentMode === 'multi' ? 'Multi-Agent Master (--multi)' : 'Single Agent Mode'}\n` +
+          `CLI Mode: Single Agent Mode\n` +
           `Custom CLI Flags: ${customArgs || 'None'}`;
         setMessages(prev => [...prev, { role: 'system', text: statusText }]);
       }

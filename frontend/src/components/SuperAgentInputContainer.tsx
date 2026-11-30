@@ -1,3 +1,4 @@
+import type { AgentChatMode } from './agentModeSession';
 import React, { useState, useRef, useEffect } from 'react';
 import { Paperclip, Square, Send, ChevronDown, X, Cpu, Terminal, Search, ListTodo } from 'lucide-react';
 import { SlashCommand } from './superAgent/SuperAgentCommands';
@@ -25,7 +26,7 @@ interface SuperAgentInputContainerProps {
   consoleContainerRef: React.RefObject<HTMLDivElement>;
   presets: Record<string, any[]>;
   activePresetId: Record<string, string>;
-  agentMode: 'single' | 'multi';
+  agentMode: AgentChatMode;
   handlePresetChange: (presetId: string) => void;
   getMainModelLabel: (preset: any) => string;
   acpEngine?: string;

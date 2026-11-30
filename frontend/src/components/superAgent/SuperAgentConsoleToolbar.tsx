@@ -25,8 +25,6 @@ export interface SuperAgentConsoleToolbarProps {
   pendingPermission: PendingPermission | null;
   workspaces?: WorkspaceInfo[];
   setWorkspace: (workspace: string) => void;
-  agentMode: 'single' | 'multi';
-  selectAgentMode: React.Dispatch<React.SetStateAction<'single' | 'multi'>>;
   customArgs: string;
   setCustomArgs: (args: string) => void;
   setConnectTrigger: React.Dispatch<React.SetStateAction<number>>;
@@ -52,8 +50,6 @@ export function SuperAgentConsoleToolbar({
   pendingPermission,
   workspaces = [],
   setWorkspace,
-  agentMode,
-  selectAgentMode,
   customArgs,
   setCustomArgs,
   setConnectTrigger,
@@ -160,8 +156,6 @@ export function SuperAgentConsoleToolbar({
             workspaces={workspaces}
             workspace={workspace}
             setWorkspace={setWorkspace}
-            agentMode={agentMode}
-            setAgentMode={selectAgentMode}
             customArgs={customArgs}
             setCustomArgs={setCustomArgs}
             setConnectTrigger={setConnectTrigger}

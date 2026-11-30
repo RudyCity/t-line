@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { resolveAgentChatModeSwitch } from '../agentModeSession';
+import { resolveAgentChatModeSwitch, resolveAgentChatMode } from '../agentModeSession';
 
 describe('desktop agent mode isolation', () => {
-  it('opens another session when switching mode without modifying the old one', () => {
+  it('normalizes the retired multi mode away instead of opening a second session', () => {
+    // SuperAgent retired `--multi`; only single-agent is runnable, so a legacy
+    // request resolves to single and never asks for a new session.
     expect(resolveAgentChatModeSwitch('single', 'multi')).toEqual({
-      mode: 'multi', createSession: true,
+      mode: 'single', createSession: false,
     });
-    expect(resolveAgentChatModeSwitch('multi', 'single').createSession).toBe(true);
     expect(resolveAgentChatModeSwitch('single', 'single').createSession).toBe(false);
+    expect(resolveAgentChatMode('multi')).toBe('single');
+    expect(resolveAgentChatMode('single')).toBe('single');
+    expect(resolveAgentChatMode(undefined)).toBe('single');
   });
 
   it('does not terminate the shared runtime when a client switches mode', () => {

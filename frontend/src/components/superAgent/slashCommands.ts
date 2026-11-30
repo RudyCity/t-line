@@ -2,14 +2,15 @@ import type { Dispatch, SetStateAction } from 'react';
 import { getSlashCommands, getCliOnlySuggestions, SlashCommand } from './SuperAgentCommands';
 import type { SuperAgentMessage } from '../useSuperAgentSessions';
 import type { SendHandler } from './types';
+import type { AgentChatMode, LegacyAgentChatMode } from '../agentModeSession';
 
 export interface SlashCommandBuilderDeps {
   ws: WebSocket | null;
   workspace: string;
-  agentMode: 'single' | 'multi';
+  agentMode: AgentChatMode;
   customArgs: string;
   setMessages: Dispatch<SetStateAction<SuperAgentMessage[]>>;
-  selectAgentMode: Dispatch<SetStateAction<'single' | 'multi'>>;
+  selectAgentMode: Dispatch<SetStateAction<LegacyAgentChatMode>>;
   setCustomArgs: (args: string) => void;
   setWorkspace: (path: string) => void;
   setConnectTrigger: Dispatch<SetStateAction<number>>;

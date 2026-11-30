@@ -19,8 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const simulatedOutputs = {
     superagent: `
-<div class="term-line"><span class="term-prompt">PS D:\\Projects\\t-line&gt;</span> bunx superagent --server --multi</div>
-<div class="term-line"><span class="term-info">[SuperAgent]</span> Multi-Agent HTTP & SSE engine active on port 7888</div>
+<div class="term-line"><span class="term-prompt">PS D:\\Projects\\t-line&gt;</span> bunx superagent --server --client-mode tline</div>
+<div class="term-line"><span class="term-info">[SuperAgent]</span> SuperAgent HTTP & SSE engine active on port 7888</div>
 <div class="term-line"><span class="term-info">[SuperAgent Bridge]</span> WebSocket client connected (Workspace: "D:/Projects/t-line")</div>
 <div class="term-line"><span class="term-info">[SuperAgent Proxy]</span> POST /api/init -&gt; 200 OK (Session: sess_178522455)</div>
 <div class="term-line"><span class="term-success">[SuperAgent Session] Session active. 45 REST proxy endpoints available</span></div>

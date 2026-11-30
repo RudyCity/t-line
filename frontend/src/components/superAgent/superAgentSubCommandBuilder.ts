@@ -1,8 +1,9 @@
+import type { AgentChatMode } from '../agentModeSession';
 import { BRAIN_CLI_SUBCOMMANDS, type SlashCommand } from './superAgentCommandData';
 
 export function getSubCommands(
   parentCmd: string,
-  context: { workspace: string; agentMode: 'single' | 'multi' }
+  context: { workspace: string; agentMode: AgentChatMode }
 ): SlashCommand[] {
   const cleanCmd = parentCmd.toLowerCase().trim();
 
@@ -46,8 +47,7 @@ export function getSubCommands(
 
   if (cleanCmd === '/mode') {
     return [
-      { command: '/mode single', description: 'Single Agent execution mode' },
-      { command: '/mode multi', description: 'Multi-Agent Master mode (--multi)' }
+      { command: '/mode single', description: 'Single Agent execution mode (the only mode)' }
     ];
   }
 

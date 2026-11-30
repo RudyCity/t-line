@@ -1,3 +1,4 @@
+import type { AgentChatMode } from './agentModeSession';
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Plus, Trash2, Check, RefreshCw, Layers, ShieldCheck, Edit3, Cpu } from 'lucide-react';
 import { ProviderProfile } from './SuperAgentLoginManager';
@@ -7,9 +8,9 @@ interface SuperAgentPresetModalProps {
   isOpen: boolean;
   onClose: () => void;
   editingPreset: ModelPreset | null;
-  selectedMode: 'single' | 'multi';
+  selectedMode: AgentChatMode;
   providers: ProviderProfile[];
-  onSavePreset: (mode: 'single' | 'multi', preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
+  onSavePreset: (mode: AgentChatMode, preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
   providerModelsCache: Record<string, string[]>;
   providerFetchStatus: Record<string, { isRealFetched: boolean; error?: string; count?: number }>;
   loadingModelsMap: Record<string, boolean>;
@@ -56,14 +57,14 @@ export const SuperAgentPresetModal: React.FC<SuperAgentPresetModalProps> = ({
       setPresetDesc(editingPreset.description || '');
 
       const m = editingPreset.models || {};
-      const mainConfig = selectedMode === 'multi' ? (m.master || m.superagent) : m.superagent;
+      const mainConfig = m.superagent;
       const subDefaultConfig = m.subagentDefault;
       const details = m.subagentDetails || {};
 
       let mProvider = typeof mainConfig === 'object' ? (mainConfig?.providerProfileId || '') : '';
       let mModelStr = typeof mainConfig === 'object' ? (mainConfig?.model || '') : (typeof mainConfig === 'string' ? mainConfig : '');
       if (!mModelStr) {
-        const flat = selectedMode === 'multi' ? (m.MODEL_MULTI_MASTER || m.MODEL_MULTI_SUPERAGENT || m.MODEL) : (m.MODEL_SINGLE_SUPERAGENT || m.MODEL_SINGLE || m.MODEL);
+        const flat = (m.MODEL_SINGLE_SUPERAGENT || m.MODEL_SINGLE || m.MODEL);
         if (typeof flat === 'string' && flat) {
           if (flat.includes('@')) {
             const at = flat.indexOf('@');
@@ -81,7 +82,7 @@ export const SuperAgentPresetModal: React.FC<SuperAgentPresetModalProps> = ({
       let sProvider = typeof subDefaultConfig === 'object' ? (subDefaultConfig?.providerProfileId || '') : '';
       let sModelStr = typeof subDefaultConfig === 'object' ? (subDefaultConfig?.model || '') : (typeof subDefaultConfig === 'string' ? subDefaultConfig : '');
       if (!sModelStr) {
-        const flat = selectedMode === 'multi' ? m.MODEL_MULTI_SUBAGENT : (m.MODEL_SINGLE_SUBAGENT || m.MODEL_MULTI_SUBAGENT);
+        const flat = (m.MODEL_SINGLE_SUBAGENT || m.MODEL_MULTI_SUBAGENT);
         if (typeof flat === 'string' && flat) {
           if (flat.includes('@')) {
             const at = flat.indexOf('@');
@@ -198,21 +199,12 @@ export const SuperAgentPresetModal: React.FC<SuperAgentPresetModalProps> = ({
         subagentDetails: {}
       };
 
-      if (selectedMode === 'single') {
-        if (mainModel.trim()) {
-          structuredModels.MODEL_SINGLE_SUPERAGENT = mProvider ? `${mProvider}@${mainModel.trim()}` : mainModel.trim();
-        }
-        if (sDefaultModelStr) {
-          structuredModels.MODEL_SINGLE_SUBAGENT = sDefaultProvider ? `${sDefaultProvider}@${sDefaultModelStr}` : sDefaultModelStr;
-        }
-      } else {
-        structuredModels.master = { providerProfileId: mProvider, model: mainModel.trim() };
-        if (mainModel.trim()) {
-          structuredModels.MODEL_MULTI_MASTER = mProvider ? `${mProvider}@${mainModel.trim()}` : mainModel.trim();
-        }
-        if (sDefaultModelStr) {
-          structuredModels.MODEL_MULTI_SUBAGENT = sDefaultProvider ? `${sDefaultProvider}@${sDefaultModelStr}` : sDefaultModelStr;
-        }
+      // Single-agent is the only mode, so presets carry the single-tier keys.
+      if (mainModel.trim()) {
+        structuredModels.MODEL_SINGLE_SUPERAGENT = mProvider ? `${mProvider}@${mainModel.trim()}` : mainModel.trim();
+      }
+      if (sDefaultModelStr) {
+        structuredModels.MODEL_SINGLE_SUBAGENT = sDefaultProvider ? `${sDefaultProvider}@${sDefaultModelStr}` : sDefaultModelStr;
       }
 
       subagentOverrides.forEach(ov => {

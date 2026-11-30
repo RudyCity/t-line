@@ -1,3 +1,4 @@
+import type { AgentChatMode } from './agentModeSession';
 import React from 'react';
 import { RefreshCw, Folder, Sparkles, Key, Sliders, Network } from 'lucide-react';
 import { WorkspaceInfo } from '../hooks/useTerminals';
@@ -7,13 +8,12 @@ interface SuperAgentConsoleHeaderProps {
   workspaces: WorkspaceInfo[];
   workspace: string;
   setWorkspace: (w: string) => void;
-  agentMode: 'single' | 'multi';
-  setAgentMode: (m: 'single' | 'multi') => void;
+  agentMode: AgentChatMode;
   customArgs: string;
   setCustomArgs: (a: string) => void;
   setConnectTrigger: React.Dispatch<React.SetStateAction<number>>;
-  presets?: { single: ModelPreset[]; multi: ModelPreset[] };
-  activePresetId?: { single: string; multi: string };
+  presets?: { single: ModelPreset[] };
+  activePresetId?: { single: string };
   onPresetChange?: (presetId: string) => void;
   activeProviderName?: string;
   onOpenSettingsModal?: (tab?: 'login' | 'presets' | 'execution' | 'monitor') => void;
@@ -25,12 +25,11 @@ export function SuperAgentConsoleHeader({
   workspace,
   setWorkspace,
   agentMode,
-  setAgentMode,
   customArgs,
   setCustomArgs,
   setConnectTrigger,
-  presets = { single: [], multi: [] },
-  activePresetId = { single: '', multi: '' },
+  presets = { single: [] },
+  activePresetId = { single: '' },
   onPresetChange,
   activeProviderName = '',
   onOpenSettingsModal,
@@ -102,14 +101,12 @@ export function SuperAgentConsoleHeader({
         {/* CLI Mode */}
         <div className="flex flex-col gap-0.5">
           <label className="text-[var(--text-muted)] font-medium text-[10px] tracking-wide">CLI Mode</label>
-          <select
-            value={agentMode}
-            onChange={(e) => setAgentMode(e.target.value as 'single' | 'multi')}
-            className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-md px-2.5 py-1 text-[var(--text-main)] outline-none focus:border-[var(--color-primary)] text-xs transition-colors"
+          <div
+            className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-md px-2.5 py-1 text-[var(--text-main)] text-xs"
+            title="SuperAgent retired the multi-agent orchestrator; single-agent is the only mode."
           >
-            <option value="single">Single Agent</option>
-            <option value="multi">Multi-Agent Master</option>
-          </select>
+            Single Agent
+          </div>
         </div>
 
         {/* Custom CLI Flags */}
