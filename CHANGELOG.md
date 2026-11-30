@@ -1,3 +1,13 @@
+## [1.3.787] - 2026-11-30
+
+### Console Module Split Below the File-Length Limit
+- **Structure-only split**: `frontend/src/components/SuperAgentConsole.tsx` went from 2039 lines to 930 by extracting 13 cohesive modules into `frontend/src/components/superAgent/`, so the console and each of its parts now sit well inside the 1000-line repository limit.
+- **Rendered surfaces**: `SuperAgentConsoleToolbar.tsx` (176) holds the header and toolbar, `SuperAgentConsoleChatThread.tsx` (251) the transcript and its scroll behaviour, `SuperAgentConsoleRightSidebar.tsx` (181) the activity/monitor sidebar, and `SuperAgentConsoleOverlays.tsx` (140) the terminal, settings and orchestration modals.
+- **Send, composer and socket branches**: `createSendHandler.ts` (228) turns the send pipeline into a typed factory, `createComposerHandlers.ts` (157) owns the attachment, textarea and shortcut handlers, `handleSocketPayload.ts` (173) keeps the pre-handler socket frame branches, `slashCommands.ts` (141) exposes `buildSlashCommands()`, and `types.ts` (30) carries the shared types.
+- **Extracted hooks**: `useApprovalActions.ts` (178) holds the permission, question and plan state plus the Core approval reconcile, `useSuperAgentConfig.ts` (289) the ACP engine/model, presets, providers and settings, `useHandoffDispatch.ts` (108) the one-shot browser/PDF handoff, and `useComposerEffects.ts` (76) the composer effects.
+- **Pure lift-and-shift**: the exported `SuperAgentConsole` component and `SuperAgentConsoleProps` are byte-identical, the single documented `useEffect` split keeps the same dependency array, UI parity was confirmed as 72/72 identical className/aria/role/style strings, side-effect token counts are unchanged, and no cycles or duplicated logic were introduced. No behavior fix or new feature is included.
+- **Verification**: full frontend suite `Test Files 110 passed (110)` / `Tests 623 passed (623)` exit 0; `bun --bun x tsc --noEmit` exit 0; `bun run build:frontend` exit 0 (`✓ built in 35.93s`); every new module is at most 289 lines.
+
 ## [1.3.786] - 2026-11-30
 
 ### Add Workspace Folder Creation: Sticky Row, Typed-Path Shortcut and Nested Folders
