@@ -1,3 +1,9 @@
+## [1.3.781] - 2026-11-30
+
+### Ambient Guard Covers the Monitor State Module
+- `components/superAgentMonitorState.ts` is tracked now, so `IdleMotionGuard` scans it alongside the other chrome and panel sources. This closes the caveat recorded in 1.3.780, which deferred the entry until the module was committed.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `IdleMotionGuard` 5 tests passed, including the source scan over all nine guarded files.
+
 ## [1.3.780] - 2026-11-30
 
 ### Footer Motion Pill Opens the Preference It Explains

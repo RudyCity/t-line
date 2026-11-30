@@ -49,6 +49,7 @@ const CHROME_FILES = [
   'components/SuperAgentTaskMonitor.tsx',
   'components/SuperAgentBrainTaskPanel.tsx',
   'components/ActiveTasksBar.tsx',
+  'components/superAgentMonitorState.ts',
   'components/browser/LiveBrowserCard.tsx',
 ];
 
