@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
+  CHAT_META_DEFAULTS,
   CHAT_META_PREF_EVENT,
   MODEL_KEY,
   TIMESTAMP_KEY,
@@ -8,6 +9,7 @@ import {
   isTokenStripEnabled,
   readChatMetaPreference,
   readChatMetaPreferences,
+  resetChatMetaPreferences,
   setChatMetaPreference,
   setTokenStripEnabled,
   useChatMetaPreferences,
@@ -100,6 +102,39 @@ describe('useChatMetaPreferences', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     const event = listener.mock.calls[0][0] as CustomEvent<{ key: string; enabled: boolean }>;
     expect(event.detail).toEqual({ key: 'model', enabled: false });
+
+    window.removeEventListener(CHAT_META_PREF_EVENT, listener);
+  });
+
+  it('restores every default through resetChatMetaPreferences', () => {
+    const listener = vi.fn();
+    window.addEventListener(CHAT_META_PREF_EVENT, listener);
+    const { result } = renderHook(() => useChatMetaPreferences());
+
+    act(() => {
+      setChatMetaPreference('tokenStrip', false);
+      setChatMetaPreference('model', false);
+      setChatMetaPreference('timestamp', false);
+    });
+    expect(result.current).toEqual({ tokenStrip: false, model: false, timestamp: false });
+
+    act(() => resetChatMetaPreferences());
+
+    expect(CHAT_META_DEFAULTS).toEqual({ tokenStrip: true, model: true, timestamp: true });
+    expect(result.current).toEqual(CHAT_META_DEFAULTS);
+    expect(localStorage.getItem(TOKEN_STRIP_KEY)).toBe('on');
+    expect(localStorage.getItem(MODEL_KEY)).toBe('on');
+    expect(localStorage.getItem(TIMESTAMP_KEY)).toBe('on');
+    expect(readChatMetaPreferences()).toEqual(CHAT_META_DEFAULTS);
+
+    const details = listener.mock.calls.map(
+      (call) => (call[0] as CustomEvent<{ key: string; enabled: boolean }>).detail
+    );
+    expect(details.slice(-3)).toEqual([
+      { key: 'tokenStrip', enabled: true },
+      { key: 'model', enabled: true },
+      { key: 'timestamp', enabled: true },
+    ]);
 
     window.removeEventListener(CHAT_META_PREF_EVENT, listener);
   });

@@ -1880,7 +1880,10 @@ export function SuperAgentConsole({
                     <Activity size={13} />
                     <span>Activity</span>
                     {pendingPermission && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" title="Approval Waiting" />
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                        <span className="sr-only">Approval waiting</span>
+                      </>
                     )}
                   </button>
                   <button

@@ -111,15 +111,16 @@ export function PermissionCard({ pendingPermission, handlePermissionDecision, su
         >
           <span>Allow for Session</span>
         </button>
-        <button
-          disabled={submitting}
-          onClick={() => handlePermissionDecision('always')}
-          title="Auto-approve this tool every time in this workspace"
-          className="bg-amber-800 hover:bg-amber-700 active:scale-[0.98] text-white font-medium text-xs px-3.5 py-1.5 rounded-lg transition-all duration-150 flex items-center gap-1.5 cursor-pointer"
-        >
-          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>Allow Always</span>
-        </button>
+        <AccessibleTooltip content="Auto-approve this tool every time in this workspace">
+          <button
+            disabled={submitting}
+            onClick={() => handlePermissionDecision('always')}
+            className="bg-amber-800 hover:bg-amber-700 active:scale-[0.98] text-white font-medium text-xs px-3.5 py-1.5 rounded-lg transition-all duration-150 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Allow Always</span>
+          </button>
+        </AccessibleTooltip>
         <button
           disabled={submitting}
           onClick={() => handlePermissionDecision(false)}

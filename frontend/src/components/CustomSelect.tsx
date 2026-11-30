@@ -198,6 +198,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         aria-label={accessible ? ariaLabel : undefined}
         aria-controls={accessible ? listboxId : undefined}
         aria-describedby={accessible ? valueDescriptionId : undefined}
+        aria-activedescendant={
+          accessible && isOpen && activeIndex >= 0 ? `${baseId}-option-${activeIndex}` : undefined
+        }
         className={variant === 'minimal'
           ? `flex items-center justify-between w-full text-[10px] font-semibold font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors duration-150 text-left outline-none cursor-pointer select-none py-0.5 pr-3 pl-0`
           : `flex items-center justify-between w-full border border-[var(--border-color)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] transition-all duration-200 text-left outline-none cursor-pointer

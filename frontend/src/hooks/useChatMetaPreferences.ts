@@ -57,6 +57,16 @@ export function setChatMetaPreference(key: ChatMetaPreference, enabled: boolean)
   );
 }
 
+export const CHAT_META_DEFAULTS: ChatMetaPreferences = {
+  tokenStrip: true,
+  model: true,
+  timestamp: true,
+};
+
+export function resetChatMetaPreferences(): void {
+  PREFERENCE_KEYS.forEach((key) => setChatMetaPreference(key, CHAT_META_DEFAULTS[key]));
+}
+
 export function isTokenStripEnabled(): boolean {
   return readChatMetaPreference('tokenStrip');
 }

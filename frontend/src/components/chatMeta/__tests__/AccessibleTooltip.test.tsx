@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { AccessibleTooltip } from '../chatMeta/AccessibleTooltip';
+import { AccessibleTooltip } from '../AccessibleTooltip';
 
 afterEach(() => {
   cleanup();

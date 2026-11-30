@@ -53,6 +53,28 @@ describe('SessionIdBadge caption strip', () => {
     expect(idItem.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it('opens the copy hint in an accessible tooltip on focus', () => {
+    const { container } = render(<SessionIdBadge sessionId={SESSION_ID} />);
+    const button = screen.getByRole('button', { name: 'Copy session ID' });
+
+    expect(button.getAttribute('title')).toBeNull();
+    expect(container.querySelector('button[title]')).toBeNull();
+    expect(container.querySelector('[title]')).toBeNull();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    act(() => {
+      button.focus();
+    });
+
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip.textContent).toBe('Copy session ID');
+    expect(button.getAttribute('aria-describedby')).toBe(tooltip.id);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('copies the session id and swaps the copy icon for a checkmark', async () => {
     render(<SessionIdBadge sessionId={SESSION_ID} />);
     const button = screen.getByRole('button', { name: 'Copy session ID' });
