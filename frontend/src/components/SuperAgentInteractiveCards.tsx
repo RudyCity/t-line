@@ -451,30 +451,44 @@ export interface TokenUsageData {
   lastUpdated?: number;
 }
 
+const compactTokenCount = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const exactTokenCount = new Intl.NumberFormat('en-US');
+
 export function TokenUsageCard({ tokenUsage, modelName }: { tokenUsage: TokenUsageData; modelName?: string }) {
   const totalTokens = tokenUsage.promptTokens + tokenUsage.completionTokens;
   if (!tokenUsage.lastUpdated && totalTokens === 0) return null;
 
+  const hasCost = tokenUsage.totalCostUsd > 0;
+  const captionParts = [
+    `Prompt tokens: ${exactTokenCount.format(tokenUsage.promptTokens)}`,
+    `Completion tokens: ${exactTokenCount.format(tokenUsage.completionTokens)}`,
+    `Total tokens: ${exactTokenCount.format(totalTokens)}`,
+  ];
+  if (hasCost) captionParts.push(`Estimated cost: $${tokenUsage.totalCostUsd.toFixed(4)}`);
+  if (modelName) captionParts.push(`Model: ${modelName}`);
+  const caption = captionParts.join(' · ');
+
   return (
-    <div className="my-2 rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 text-xs backdrop-blur-sm">
-      <div className="flex items-center justify-between gap-2 text-emerald-400 font-mono text-[11px] border-b border-emerald-500/20 pb-1 mb-1.5">
-        <div className="flex items-center gap-1.5 font-semibold">
-          <Coins className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Token Usage & Costs</span>
-        </div>
-        {modelName && <span className="text-[10px] text-emerald-300/70">{modelName}</span>}
-      </div>
-      <div className="grid grid-cols-3 gap-2 text-emerald-200/90 font-mono text-[11px]">
-        <div>↑ <span className="font-semibold text-emerald-300">{tokenUsage.promptTokens.toLocaleString()}</span> in</div>
-        <div>↓ <span className="font-semibold text-emerald-300">{tokenUsage.completionTokens.toLocaleString()}</span> out</div>
-        <div>Σ <span className="font-semibold text-emerald-300">{totalTokens.toLocaleString()}</span> total</div>
-      </div>
-      {tokenUsage.totalCostUsd > 0 && (
-        <div className="mt-1 text-[10px] font-mono text-amber-300 flex items-center justify-between">
-          <span>Est. Session Cost:</span>
-          <span className="font-semibold">${tokenUsage.totalCostUsd.toFixed(4)} USD</span>
-        </div>
+    <div
+      role="group"
+      aria-label={caption}
+      title={caption}
+      className="my-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]"
+    >
+      <Coins aria-hidden="true" className="w-3 h-3 shrink-0" />
+      <span className="whitespace-nowrap">
+        ↑ <span className="text-[var(--text-main)]">{compactTokenCount.format(tokenUsage.promptTokens)}</span>
+      </span>
+      <span className="whitespace-nowrap">
+        ↓ <span className="text-[var(--text-main)]">{compactTokenCount.format(tokenUsage.completionTokens)}</span>
+      </span>
+      <span className="whitespace-nowrap">
+        Σ <span className="text-[var(--text-main)]">{compactTokenCount.format(totalTokens)}</span>
+      </span>
+      {hasCost && (
+        <span className="whitespace-nowrap text-[var(--text-main)]">${tokenUsage.totalCostUsd.toFixed(4)}</span>
       )}
+      {modelName && <span className="truncate max-w-[140px]">{modelName}</span>}
     </div>
   );
 }
