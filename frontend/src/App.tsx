@@ -298,6 +298,8 @@ export default function App() {
     handleAddWorkspace,
     createWorkspaceFolder,
     folderCreating,
+    folderPreparing,
+    prepareWorkspaceFolderCreation,
     handleRemoveWorkspace: rawHandleRemoveWorkspace,
     showWorktreeModal,
     setShowWorktreeModal,
@@ -2348,6 +2350,8 @@ export default function App() {
           fetchDirectoryList={fetchDirectoryList}
           createWorkspaceFolder={createWorkspaceFolder}
           folderCreating={folderCreating}
+          prepareWorkspaceFolderCreation={prepareWorkspaceFolderCreation}
+          folderPreparing={folderPreparing}
         />
 
         {/* Git Worktree Add Dialog Modal */}

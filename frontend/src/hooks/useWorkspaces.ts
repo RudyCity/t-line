@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { areWorkspacesEqual } from '../utils/workspaceEquality';
-import { joinFolderPath, validateFolderName } from '../utils/workspaceFolderPath';
+import {
+  joinFolderPath,
+  lastFolderSegment,
+  parentFolderPath,
+  validateFolderRelativePath
+} from '../utils/workspaceFolderPath';
 import { logFetchError } from '../utils/network';
 import { getAuthToken } from '../utils/tokenStorage';
 
@@ -23,6 +28,33 @@ export interface WorkspaceInfo {
   defaultShell?: string;
 }
 
+export interface WorkspaceFolderPreparationResult {
+  ok: boolean;
+  suggestedName?: string;
+  error?: string;
+}
+
+/** Trim trailing separators off a typed path while preserving root paths (`/`, `D:`, `D:\`)
+ *  so a drive itself stays explorable instead of collapsing to an empty string. */
+function stripTypedTrailingSeparators(value: string): string {
+  if (value === '/' || value === '\\' || /^[A-Za-z]:[\\/]$/.test(value)) return value;
+  return value.replace(/[\\/]+$/, '');
+}
+
+/** Probe a directory through the fs API without raising an alert: true only when the backend
+ *  confirms the path can be listed. Network failures count as "not openable". */
+async function probeDirectory(token: string, targetPath: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/fs/list?path=${encodeURIComponent(targetPath)}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    return res.ok;
+  } catch (error) {
+    logFetchError('Failed to probe directory', error);
+    return false;
+  }
+}
+
 export function useWorkspaces(
   isAuthenticated: boolean,
   tokenProp: string | null,
@@ -38,8 +70,11 @@ export function useWorkspaces(
   const [explorerDirs, setExplorerDirs] = useState<{name: string, path: string}[]>([]);
   const [explorerParent, setExplorerParent] = useState<string | null>(null);
   const [folderCreating, setFolderCreating] = useState<boolean>(false);
+  const [folderPreparing, setFolderPreparing] = useState<boolean>(false);
   // Guards overlapping create calls deterministically; state alone lags a render.
   const folderCreatingRef = useRef<boolean>(false);
+  // Same guard for the prep call that opens the explorer from a typed path.
+  const folderPreparingRef = useRef<boolean>(false);
 
   const [showWorktreeModal, setShowWorktreeModal] = useState<boolean>(false);
   const [selectedRepoPath, setSelectedRepoPath] = useState<string>('');
@@ -189,8 +224,10 @@ export function useWorkspaces(
     }
   };
 
-  /** Create a folder inside the currently browsed directory and adopt it as the
-   *  workspace path. Never throws: every failure returns a typed `{ ok: false }`. */
+  /** Create a folder inside the currently browsed directory and adopt it as the workspace
+   *  path. A nested relative path (`clients/my-app`) is created one segment at a time because
+   *  the create route requires every parent to exist already. Never throws: every failure
+   *  returns a typed `{ ok: false }` with the backend error unchanged. */
   const createWorkspaceFolder = useCallback(async (
     folderName: string
   ): Promise<{ ok: boolean; path?: string; error?: string }> => {
@@ -203,35 +240,38 @@ export function useWorkspaces(
         error: 'Open a folder first, then create the new workspace folder inside it.'
       };
     }
-    const name = folderName.trim();
-    const validation = validateFolderName(name);
+    const validation = validateFolderRelativePath(folderName);
     if (!validation.valid) {
       return { ok: false, error: validation.error };
     }
 
-    const fullPath = joinFolderPath(explorerPath, name);
     folderCreatingRef.current = true;
     setFolderCreating(true);
+    let createdPath = explorerPath;
     try {
-      const res = await fetch('/api/fs/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ path: fullPath, isDirectory: true })
-      });
-      if (!res.ok) {
-        const body: { error?: string } = await res.json().catch(() => ({}));
-        return { ok: false, error: body.error || `Failed to create folder (HTTP ${res.status}).` };
+      for (const segment of validation.segments) {
+        const targetPath = joinFolderPath(createdPath, segment);
+        const res = await fetch('/api/fs/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ path: targetPath, isDirectory: true })
+        });
+        if (!res.ok) {
+          const body: { error?: string } = await res.json().catch(() => ({}));
+          return { ok: false, error: body.error || `Failed to create folder (HTTP ${res.status}).` };
+        }
+        createdPath = targetPath;
       }
 
-      setNewWorkspacePath(fullPath);
-      await fetchDirectoryList(fullPath);
+      setNewWorkspacePath(createdPath);
+      await fetchDirectoryList(createdPath);
       window.dispatchEvent(new CustomEvent('tline-toast', {
-        detail: { message: `Created folder: ${name}` }
+        detail: { message: `Created folder: ${validation.segments.join('/')}` }
       }));
-      return { ok: true, path: fullPath };
+      return { ok: true, path: createdPath };
     } catch (error) {
       logFetchError('Failed to create workspace folder', error);
       return { ok: false, error: 'Could not create the folder. Check that the location is writable.' };
@@ -240,6 +280,45 @@ export function useWorkspaces(
       setFolderCreating(false);
     }
   }, [explorerPath, fetchDirectoryList, setNewWorkspacePath, token]);
+
+  /** Open the folder explorer at the typed workspace path so the inline create row can run
+   *  without a Browse step first. If the typed path does not exist yet, its parent is opened
+   *  and the final segment is suggested as the new folder name. Never throws. */
+  const prepareWorkspaceFolderCreation = useCallback(async (): Promise<WorkspaceFolderPreparationResult> => {
+    if (folderPreparingRef.current) {
+      return { ok: false, error: 'Folder preparation is already in progress.' };
+    }
+    folderPreparingRef.current = true;
+    setFolderPreparing(true);
+    try {
+      const typedPath = stripTypedTrailingSeparators(newWorkspacePath.trim());
+      if (!typedPath) {
+        return { ok: false, error: 'Type a folder path first, or open Browse to pick a location.' };
+      }
+
+      if (await probeDirectory(token, typedPath)) {
+        setShowFolderExplorer(true);
+        await fetchDirectoryList(typedPath);
+        return { ok: true };
+      }
+
+      const parentPath = parentFolderPath(typedPath);
+      if (!parentPath) {
+        return { ok: false, error: 'That path has no parent folder to create in.' };
+      }
+
+      if (await probeDirectory(token, parentPath)) {
+        setShowFolderExplorer(true);
+        await fetchDirectoryList(parentPath);
+        return { ok: true, suggestedName: lastFolderSegment(typedPath) };
+      }
+
+      return { ok: false, error: 'That location cannot be opened. Pick a different folder.' };
+    } finally {
+      folderPreparingRef.current = false;
+      setFolderPreparing(false);
+    }
+  }, [newWorkspacePath, fetchDirectoryList, token]);
 
   const handleRemoveWorkspace = async (workspacePath: string): Promise<boolean> => {
     setDeletingWorkspacePaths(prev => [...prev, workspacePath]);
@@ -394,10 +473,12 @@ export function useWorkspaces(
     explorerDirs,
     explorerParent,
     folderCreating,
+    folderPreparing,
     fetchDirectoryList,
     handleFolderBrowse,
     handleAddWorkspace,
     createWorkspaceFolder,
+    prepareWorkspaceFolderCreation,
     handleRemoveWorkspace,
     showWorktreeModal,
     setShowWorktreeModal,

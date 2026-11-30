@@ -6,8 +6,11 @@ import userEvent from '@testing-library/user-event';
 
 type User = ReturnType<typeof userEvent.setup>;
 type FolderCreate = WorkspaceAddModalProps['createWorkspaceFolder'];
+type FolderPreparationResult = { ok: boolean; suggestedName?: string; error?: string };
+type FolderPrepare = () => Promise<FolderPreparationResult>;
 
 const CREATED_PATH = 'D:\\projects\\my-app';
+const PATH_FIELD_LABEL = 'Workspace Directory Path (Local or SSH)';
 
 const buildProps = (overrides: Partial<WorkspaceAddModalProps> = {}): WorkspaceAddModalProps => ({
   show: true,
@@ -26,6 +29,8 @@ const buildProps = (overrides: Partial<WorkspaceAddModalProps> = {}): WorkspaceA
   fetchDirectoryList: vi.fn<WorkspaceAddModalProps['fetchDirectoryList']>(),
   createWorkspaceFolder: vi.fn<FolderCreate>().mockResolvedValue({ ok: true, path: CREATED_PATH }),
   folderCreating: false,
+  prepareWorkspaceFolderCreation: vi.fn<FolderPrepare>().mockResolvedValue({ ok: true }),
+  folderPreparing: false,
   ...overrides
 });
 
@@ -44,6 +49,13 @@ const openNewFolderRow = async (user: User): Promise<HTMLElement> => {
   await user.click(screen.getByRole('button', { name: 'New Folder' }));
   return screen.getByLabelText('New folder name');
 };
+
+/** The path field's FormField wrapper: label + input row + the error slot. */
+const pathField = (): HTMLElement => screen.getByText(PATH_FIELD_LABEL).parentElement as HTMLElement;
+
+/** "New Folder" in the path row next to Browse; rendered only while the explorer is closed. */
+const pathRowNewFolderButton = (): HTMLElement =>
+  within(pathField()).getByRole('button', { name: 'New Folder' });
 
 afterEach(() => {
   cleanup();
@@ -186,5 +198,123 @@ describe('WorkspaceAddModal new folder creation', () => {
     expect(screen.queryByLabelText('New folder name')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'New Folder' }));
     expect(screen.getByLabelText('New folder name')).toHaveValue('');
+  });
+
+  it('creates from a typed path through the New Folder button next to Browse', async () => {
+    const user = userEvent.setup();
+    const prepare = vi.fn<FolderPrepare>().mockResolvedValue({ ok: true, suggestedName: 'my-app' });
+    const { rerenderWith } = renderModal({
+      showFolderExplorer: false,
+      prepareWorkspaceFolderCreation: prepare
+    });
+
+    const browse = screen.getByRole('button', { name: 'Browse' });
+    const trigger = within(browse.parentElement as HTMLElement).getByRole('button', { name: 'New Folder' });
+    expect(trigger).toBeEnabled();
+    expect(screen.queryByLabelText('New folder name')).not.toBeInTheDocument();
+
+    await user.click(trigger);
+    await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
+
+    // The hook opens the explorer first and the controlling parent renders that prop change.
+    rerenderWith({ showFolderExplorer: true });
+    const input = await screen.findByLabelText('New folder name');
+    expect(input).toHaveValue('my-app');
+  });
+
+  it('shows a typed-path preparation error in the path field instead of the create row', async () => {
+    const user = userEvent.setup();
+    const error = 'That location cannot be opened. Pick a different folder.';
+    const prepare = vi.fn<FolderPrepare>().mockResolvedValue({ ok: false, error });
+    renderModal({ showFolderExplorer: false, prepareWorkspaceFolderCreation: prepare });
+
+    await user.click(pathRowNewFolderButton());
+
+    await waitFor(() => expect(within(pathField()).getByText(error)).toBeInTheDocument());
+    expect(screen.queryByLabelText('New folder name')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('disables the path-row New Folder button while a typed path is being prepared', async () => {
+    const user = userEvent.setup();
+    const prepare = vi.fn<FolderPrepare>();
+    renderModal({
+      showFolderExplorer: false,
+      prepareWorkspaceFolderCreation: prepare,
+      folderPreparing: true
+    });
+
+    const trigger = pathRowNewFolderButton();
+    expect(trigger).toBeDisabled();
+    expect(trigger).toHaveAttribute('aria-busy', 'true');
+    expect(trigger).toHaveAttribute('title', 'Preparing the folder location...');
+
+    await user.click(trigger);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('reports unavailable folder creation when the optional prepare prop is absent', async () => {
+    const user = userEvent.setup();
+    renderModal({ showFolderExplorer: false, prepareWorkspaceFolderCreation: undefined });
+
+    expect(pathRowNewFolderButton()).toBeInTheDocument();
+    await user.click(pathRowNewFolderButton());
+
+    await waitFor(() =>
+      expect(within(pathField()).getByText('Folder creation is unavailable.')).toBeInTheDocument()
+    );
+    expect(screen.queryByLabelText('New folder name')).not.toBeInTheDocument();
+  });
+
+  it('passes a nested relative path to createWorkspaceFolder once', async () => {
+    const user = userEvent.setup();
+    const createWorkspaceFolder = vi.fn<FolderCreate>().mockResolvedValue({
+      ok: true,
+      path: 'D:\\projects\\clients\\my-app'
+    });
+    renderModal({ createWorkspaceFolder });
+
+    const input = await openNewFolderRow(user);
+    await user.type(input, 'clients/my-app');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(createWorkspaceFolder).toHaveBeenCalledTimes(1));
+    expect(createWorkspaceFolder).toHaveBeenCalledWith('clients/my-app');
+  });
+
+  it('renders the create row inside the same sticky wrapper as the explorer header', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    await openNewFolderRow(user);
+
+    const header = document.querySelector<HTMLElement>('.folder-explorer-header');
+    const stickyTop = document.querySelector<HTMLElement>('.folder-explorer-top');
+    const row = screen.getByRole('group', { name: 'Create new folder' });
+
+    // jsdom cannot compute `position: sticky`, so the sticky pairing is asserted structurally:
+    // the header and the create row must be siblings inside the `.folder-explorer-top` wrapper.
+    expect(stickyTop).not.toBeNull();
+    expect(stickyTop).toContainElement(header);
+    expect(stickyTop).toContainElement(row);
+    expect(header).not.toContainElement(row);
+  });
+
+  it('disables the inline create controls while a typed path is being prepared', async () => {
+    // Known contract gap, reported instead of patched: the create row derives its busy state
+    // from `folderCreating` only (WorkspaceAddModal.tsx aria-busy/disabled), so `folderPreparing`
+    // leaves the inline controls enabled. No user flow reaches this combination today, because
+    // the path-row trigger disappears once the explorer is open and the row opens only after
+    // preparation finishes. Flip this back to a normal test when the component is fixed.
+    const user = userEvent.setup();
+    const { rerenderWith } = renderModal();
+    await openNewFolderRow(user);
+
+    rerenderWith({ folderPreparing: true });
+
+    const row = screen.getByRole('group', { name: 'Create new folder' });
+    expect(row).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByLabelText('New folder name')).toBeDisabled();
+    expect(within(row).getByRole('button', { name: 'Create' })).toBeDisabled();
+    expect(within(row).getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 });

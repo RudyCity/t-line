@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { joinFolderPath, validateFolderName } from '../workspaceFolderPath';
+import {
+  joinFolderPath,
+  lastFolderSegment,
+  parentFolderPath,
+  validateFolderName,
+  validateFolderRelativePath
+} from '../workspaceFolderPath';
 
 const WINDOWS_RESERVED_CHARS = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
@@ -81,6 +87,58 @@ describe('validateFolderName', () => {
   });
 });
 
+describe('validateFolderRelativePath', () => {
+  it('accepts a nested path written with either separator', () => {
+    expect(validateFolderRelativePath('clients/my-app')).toEqual({
+      valid: true,
+      segments: ['clients', 'my-app']
+    });
+    expect(validateFolderRelativePath('clients\\my-app')).toEqual({
+      valid: true,
+      segments: ['clients', 'my-app']
+    });
+  });
+
+  it('trims the whole path and every segment', () => {
+    expect(validateFolderRelativePath('  clients / my-app  ')).toEqual({
+      valid: true,
+      segments: ['clients', 'my-app']
+    });
+  });
+
+  it('rejects an empty or whitespace-only path', () => {
+    for (const raw of ['', '   ', '\t\n']) {
+      expect(validateFolderRelativePath(raw), `expected ${JSON.stringify(raw)} to be rejected`).toEqual({
+        valid: false,
+        error: 'Enter a folder name.',
+        segments: []
+      });
+    }
+  });
+
+  it('rejects empty path segments', () => {
+    for (const raw of ['a//b', '/a', 'a/', '\\a', 'a\\']) {
+      expect(validateFolderRelativePath(raw), `expected ${JSON.stringify(raw)} to be rejected`).toEqual({
+        valid: false,
+        error: 'Folder path cannot contain an empty segment.',
+        segments: []
+      });
+    }
+  });
+
+  it('returns the exact single-segment error of the first failing segment', () => {
+    const invalidCharacter = validateFolderRelativePath('clients/bad:name');
+    expect(invalidCharacter.valid).toBe(false);
+    expect(invalidCharacter.error).toBe(validateFolderName('bad:name').error);
+    expect(invalidCharacter.segments).toEqual([]);
+
+    const reservedName = validateFolderRelativePath('CON/clients');
+    expect(reservedName.valid).toBe(false);
+    expect(reservedName.error).toBe(validateFolderName('CON').error);
+    expect(reservedName.segments).toEqual([]);
+  });
+});
+
 describe('joinFolderPath', () => {
   it('joins a Windows parent with a backslash', () => {
     expect(joinFolderPath('D:\\projects', 'x')).toBe('D:\\projects\\x');
@@ -116,5 +174,54 @@ describe('joinFolderPath', () => {
 
   it('follows the separator style of the parent path', () => {
     expect(joinFolderPath('D:/projects', 'x')).toBe('D:/projects/x');
+  });
+
+  it('normalizes a nested name to the Windows parent separator', () => {
+    expect(joinFolderPath('D:\\projects', 'a/b')).toBe('D:\\projects\\a\\b');
+    expect(joinFolderPath('D:\\projects', 'a\\b')).toBe('D:\\projects\\a\\b');
+    expect(joinFolderPath('D:\\projects\\', 'a/b')).toBe('D:\\projects\\a\\b');
+    expect(joinFolderPath('D:', 'a/b')).toBe('D:\\a\\b');
+  });
+
+  it('normalizes a nested name to the POSIX parent separator', () => {
+    expect(joinFolderPath('/home/u', 'a\\b')).toBe('/home/u/a/b');
+    expect(joinFolderPath('/home/u', 'a/b')).toBe('/home/u/a/b');
+    expect(joinFolderPath('/home/u/', 'a\\b')).toBe('/home/u/a/b');
+  });
+});
+
+describe('parentFolderPath and lastFolderSegment', () => {
+  it('splits a Windows path into parent and last segment', () => {
+    expect(parentFolderPath('D:\\projects\\my-app')).toBe('D:\\projects');
+    expect(lastFolderSegment('D:\\projects\\my-app')).toBe('my-app');
+  });
+
+  it('treats a Windows drive root as its own parent with no segment', () => {
+    expect(parentFolderPath('C:\\')).toBe('C:\\');
+    expect(lastFolderSegment('C:\\')).toBe('');
+    expect(parentFolderPath('D:')).toBe('D:\\');
+    expect(lastFolderSegment('D:')).toBe('');
+  });
+
+  it('splits a POSIX path into parent and last segment', () => {
+    expect(parentFolderPath('/home/u/app')).toBe('/home/u');
+    expect(lastFolderSegment('/home/u/app')).toBe('app');
+  });
+
+  it('splits an ssh URL path into parent and last segment', () => {
+    expect(parentFolderPath('ssh://user@host:2222/srv/app')).toBe('ssh://user@host:2222/srv');
+    expect(lastFolderSegment('ssh://user@host:2222/srv/app')).toBe('app');
+  });
+
+  it('has no parent and keeps the whole name for a bare folder name', () => {
+    expect(parentFolderPath('my-app')).toBe('');
+    expect(lastFolderSegment('my-app')).toBe('my-app');
+  });
+
+  it('ignores trailing separators and keeps a POSIX root as its own parent', () => {
+    expect(parentFolderPath('D:\\projects\\my-app\\')).toBe('D:\\projects');
+    expect(lastFolderSegment('D:\\projects\\my-app\\')).toBe('my-app');
+    expect(parentFolderPath('/')).toBe('/');
+    expect(lastFolderSegment('/')).toBe('');
   });
 });

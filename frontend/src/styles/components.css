@@ -1167,6 +1167,15 @@
   backdrop-filter: blur(var(--blur-amount));
 }
 
+/* Sticky block holding the explorer header and the inline create row: both stay visible
+   while the directory list scrolls underneath, and the wrapper paints the backing. */
+.folder-explorer-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ws-dropdown-bg, rgba(15, 23, 42, 0.9));
+}
+
 .folder-explorer-header {
   display: flex;
   align-items: center;
@@ -1176,9 +1185,6 @@
   font-size: 0.75rem;
   color: var(--text-muted);
   background: var(--panel-header-bg, rgba(0, 0, 0, 0.3));
-  position: sticky;
-  top: 0;
-  z-index: 1;
 }
 
 .folder-explorer-item {
@@ -1215,6 +1221,8 @@
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border-color);
+  /* The sticky wrapper above paints the backing surface. */
+  background: transparent;
 }
 
 .folder-create-controls {

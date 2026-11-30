@@ -19,6 +19,10 @@ export interface WorkspaceAddModalProps {
   fetchDirectoryList: (path: string) => void;
   createWorkspaceFolder: (folderName: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
   folderCreating: boolean;
+  /** Opens the explorer at the typed path (or its parent) and suggests the segment to create.
+   *  Optional so a caller that predates typed-path creation can still render the modal. */
+  prepareWorkspaceFolderCreation?: () => Promise<{ ok: boolean; suggestedName?: string; error?: string }>;
+  folderPreparing?: boolean;
 }
 
 export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
@@ -37,28 +41,49 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
   explorerDirs,
   fetchDirectoryList,
   createWorkspaceFolder,
-  folderCreating
+  folderCreating,
+  prepareWorkspaceFolderCreation,
+  folderPreparing = false
 }) => {
   const [showSshHelp, setShowSshHelp] = React.useState(false);
   const [showNewFolderRow, setShowNewFolderRow] = React.useState(false);
   const [newFolderName, setNewFolderName] = React.useState('');
   const [newFolderError, setNewFolderError] = React.useState<string | null>(null);
+  const [pathActionError, setPathActionError] = React.useState<string | null>(null);
+  const [createFocusRequest, setCreateFocusRequest] = React.useState(0);
+  const createInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     if (show) return;
     setShowNewFolderRow(false);
     setNewFolderName('');
     setNewFolderError(null);
+    setPathActionError(null);
   }, [show]);
+
+  // Focus the create input whenever the row opens or a typed path prefills it.
+  React.useEffect(() => {
+    if (!showNewFolderRow) return;
+    createInputRef.current?.focus();
+  }, [showNewFolderRow, createFocusRequest]);
 
   if (!show) return null;
 
-  const folderCreationBlocked = explorerPath === '' || folderCreating;
+  // A create must never race an in-flight location probe: both disable the row inputs.
+  const folderBusy = folderCreating || folderPreparing;
+  const folderCreationBlocked = explorerPath === '' || folderBusy;
   const newFolderButtonTitle = explorerPath === ''
     ? 'Open a folder first'
     : folderCreating
       ? 'Creating a folder...'
-      : 'Create a new folder in this directory';
+      : folderPreparing
+        ? 'Preparing the folder location...'
+        : 'Create a new folder in this directory';
+  const pathNewFolderTitle = folderPreparing
+    ? 'Preparing the folder location...'
+    : folderCreating
+      ? 'Creating a folder...'
+      : 'Create a new folder at the typed path';
 
   const openNewFolderRow = () => {
     if (folderCreationBlocked) return;
@@ -79,7 +104,7 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
       setNewFolderError('Enter a folder name.');
       return;
     }
-    if (folderCreating) return;
+    if (folderBusy) return;
     setNewFolderError(null);
     try {
       const result = await createWorkspaceFolder(folderName);
@@ -102,6 +127,27 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
     cancelNewFolder();
   };
 
+  const handlePrepareNewFolder = async () => {
+    if (!prepareWorkspaceFolderCreation) {
+      setPathActionError('Folder creation is unavailable.');
+      return;
+    }
+    setPathActionError(null);
+    try {
+      const result = await prepareWorkspaceFolderCreation();
+      if (!result.ok) {
+        setPathActionError(result.error || 'Could not open that folder.');
+        return;
+      }
+      setNewFolderError(null);
+      setNewFolderName(result.suggestedName ?? '');
+      setShowNewFolderRow(true);
+      setCreateFocusRequest((value) => value + 1);
+    } catch (error) {
+      setPathActionError(error instanceof Error ? error.message : 'Could not open that folder.');
+    }
+  };
+
   return (
     <div className="modal-overlay" data-tline-overlay="">
       <form onSubmit={onSubmit} className="modal-content glass-panel" style={{ maxWidth: '520px' }}>
@@ -116,13 +162,16 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
           </button>
         </div>
         
-        <FormField label="Workspace Directory Path (Local or SSH)">
+        <FormField label="Workspace Directory Path (Local or SSH)" error={pathActionError}>
           <div style={{ display: 'flex', gap: '8px' }}>
             <Input 
               type="text" 
               placeholder="e.g. D:\projects\my-repo or ssh://user@host:port/path" 
               value={newWorkspacePath}
-              onChange={(e) => setNewWorkspacePath(e.target.value)}
+              onChange={(e) => {
+                setNewWorkspacePath(e.target.value);
+                setPathActionError(null);
+              }}
               required
               autoFocus
             />
@@ -135,6 +184,24 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
             >
               Browse
             </Button>
+            {/* Typed-path entry point: hidden while the explorer is open, because the header
+                then owns the same action for the directory being browsed. */}
+            {!showFolderExplorer && (
+              <Button
+                type="button"
+                variant="secondary"
+                style={{ padding: '8px 12px', fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}
+                onClick={() => void handlePrepareNewFolder()}
+                disabled={folderPreparing || folderCreating}
+                title={pathNewFolderTitle}
+                aria-busy={folderPreparing}
+                aria-expanded={showNewFolderRow}
+                aria-controls={showNewFolderRow ? 'folder-create-row' : undefined}
+              >
+                <FolderPlus size={14} />
+                New Folder
+              </Button>
+            )}
           </div>
         </FormField>
 
@@ -198,69 +265,70 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
         {showFolderExplorer && (
           <div className="form-group">
             <div className="folder-explorer">
-              <div className="folder-explorer-header">
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '300px' }}>
-                  Path: {explorerPath || 'Drives'}
-                </span>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <button
-                    type="button"
-                    className="action-btn folder-create-trigger"
-                    onClick={openNewFolderRow}
-                    disabled={folderCreationBlocked}
-                    title={newFolderButtonTitle}
-                    aria-expanded={showNewFolderRow}
-                    aria-controls={showNewFolderRow ? 'folder-create-row' : undefined}
-                    style={{ fontSize: '0.7rem', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                  >
-                    <FolderPlus size={12} />
-                    New Folder
-                  </button>
-                  {explorerParent !== null && (
+              <div className="folder-explorer-top">
+                <div className="folder-explorer-header">
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '300px' }}>
+                    Path: {explorerPath || 'Drives'}
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      type="button"
+                      className="action-btn folder-create-trigger"
+                      onClick={openNewFolderRow}
+                      disabled={folderCreationBlocked}
+                      title={newFolderButtonTitle}
+                      aria-expanded={showNewFolderRow}
+                      aria-controls={showNewFolderRow ? 'folder-create-row' : undefined}
+                      style={{ fontSize: '0.7rem', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <FolderPlus size={12} />
+                      New Folder
+                    </button>
+                    {explorerParent !== null && (
+                      <button 
+                        type="button" 
+                        className="action-btn" 
+                        onClick={() => fetchDirectoryList(explorerParent)}
+                        style={{ fontSize: '0.75rem', padding: '3px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        title={explorerParent === '' ? 'Go back to drives list' : 'Go back to parent folder'}
+                      >
+                        <ArrowLeft size={12} />
+                        {explorerParent === '' ? 'Drives' : 'Back'}
+                      </button>
+                    )}
                     <button 
                       type="button" 
                       className="action-btn" 
-                      onClick={() => fetchDirectoryList(explorerParent)}
-                      style={{ fontSize: '0.75rem', padding: '3px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                      title={explorerParent === '' ? 'Go back to drives list' : 'Go back to parent folder'}
+                      onClick={() => {
+                        setNewWorkspacePath(explorerPath);
+                        setShowFolderExplorer(false);
+                      }}
+                      style={{ color: 'var(--color-success)', fontSize: '0.7rem', padding: '2px 4px' }}
                     >
-                      <ArrowLeft size={12} />
-                      {explorerParent === '' ? 'Drives' : 'Back'}
+                      Select
                     </button>
-                  )}
-                  <button 
-                    type="button" 
-                    className="action-btn" 
-                    onClick={() => {
-                      setNewWorkspacePath(explorerPath);
-                      setShowFolderExplorer(false);
-                    }}
-                    style={{ color: 'var(--color-success)', fontSize: '0.7rem', padding: '2px 4px' }}
-                  >
-                    Select
-                  </button>
-                  <button 
-                    type="button" 
-                    className="action-btn action-btn-danger" 
-                    onClick={() => setShowFolderExplorer(false)}
-                    style={{ fontSize: '0.7rem', padding: '2px 4px' }}
-                  >
-                    Close
-                  </button>
+                    <button 
+                      type="button" 
+                      className="action-btn action-btn-danger" 
+                      onClick={() => setShowFolderExplorer(false)}
+                      style={{ fontSize: '0.7rem', padding: '2px 4px' }}
+                    >
+                      Close
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {showNewFolderRow && (
                   <div
                     id="folder-create-row"
                     className="folder-create-row"
                     role="group"
                     aria-label="Create new folder"
-                    aria-busy={folderCreating}
+                    aria-busy={folderBusy}
                     onKeyDown={handleNewFolderKeyDown}
                   >
                     <div className="folder-create-controls">
                       <input
+                        ref={createInputRef}
                         type="text"
                         className="folder-create-input"
                         value={newFolderName}
@@ -271,16 +339,15 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
                           e.stopPropagation();
                           void submitNewFolder();
                         }}
-                        placeholder="New folder name"
+                        placeholder="e.g. my-app or clients/my-app"
                         aria-label="New folder name"
-                        autoFocus
-                        disabled={folderCreating}
+                        disabled={folderBusy}
                       />
                       <Button
                         type="button"
                         size="sm"
                         onClick={() => void submitNewFolder()}
-                        disabled={folderCreating || !newFolderName.trim()}
+                        disabled={folderBusy || !newFolderName.trim()}
                         aria-busy={folderCreating}
                       >
                         {folderCreating ? 'Creating...' : 'Create'}
@@ -290,7 +357,7 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
                         size="sm"
                         variant="secondary"
                         onClick={cancelNewFolder}
-                        disabled={folderCreating}
+                        disabled={folderBusy}
                       >
                         Cancel
                       </Button>
@@ -300,6 +367,8 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
                     )}
                   </div>
                 )}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {explorerDirs.map(d => (
                   <button
                     key={d.path}
