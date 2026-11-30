@@ -25,6 +25,7 @@ import { SuperAgentHistorySidebar } from './SuperAgentHistorySidebar';
 import { useSuperAgentSessions, isSystemNoiseMsg } from './useSuperAgentSessions';
 import { useSidebarResize } from './useSidebarResize';
 import { getAuthHeader, readFileAsText, getMainModelLabel as getModelLabelUtil, handleAgentEventPayload, fetchCliPromptHistory } from './SuperAgentConsoleUtils';
+import { CoreEventIdDedupe, readCoreEventId } from './coreEventIdDedupe';
 import { extractLifecycleWarnings } from '../services/sessionLifecycleContract';
 import { prepareMultimodalPrompt } from './superAgentMultimodalClient';
 import { TurnRecord } from './chatTurnStatusReducer';
@@ -683,6 +684,9 @@ export function SuperAgentConsole({
     const socket = token
       ? new WebSocket(wsUrl, ['tline-bearer', token])
       : new WebSocket(wsUrl);
+    // One memory per socket: a replacement connection must render every id the
+    // previous one never delivered, and Core replays from an exclusive cursor.
+    const coreEventDedupe = new CoreEventIdDedupe();
     let connectedAt = 0;
     // A stalled handshake should not leave the UI permanently CONNECTING.
     const connectTimeout = window.setTimeout(() => {
@@ -707,6 +711,10 @@ export function SuperAgentConsole({
       if (wsRef.current !== socket) return; // Old socket events must not affect its replacement.
       try {
         const payload = JSON.parse(event.data);
+        // A repeated Core event id is a replay. Drop it before any side effect
+        // (message append, permission prompt, turn status) can run twice.
+        if (!coreEventDedupe.accept(payload)) return;
+        const authoritativeFrame = readCoreEventId(payload) !== undefined;
         if (payload?.type === 'permission_decision_ack') {
           if (payload.sessionId !== activeSessionIdRef.current ||
               payload.permissionId !== approvalInFlight.current) return;
@@ -823,7 +831,8 @@ export function SuperAgentConsole({
           setPendingPermission, setPendingQuestion, setSelectedQuestionAnswers,
           setCustomQuestionInput, setPendingPlanApproval, isAbortedRef, activeSessionIdRef.current,
           setTokenUsage,
-          turnRecordsRef
+          turnRecordsRef,
+          { authoritativeFrame }
         );
       } catch (e) {
         setMessages(prev => [...prev, { role: 'assistant', text: event.data }]);

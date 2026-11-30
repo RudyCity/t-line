@@ -13,9 +13,11 @@ describe('desktop agent mode isolation', () => {
   });
 
   it('does not terminate the shared runtime when a client switches mode', () => {
+    // The spawn/ensure block moved to the process lifecycle module; the
+    // invariant moved with it instead of being dropped.
     const source = readFileSync(
-      path.resolve(process.cwd(), '../backend/src/superAgentBridge.ts'), 'utf8');
-    const start = source.indexOf('function ensureSuperAgentServer(');
+      path.resolve(process.cwd(), '../backend/src/superAgentProcessLifecycle.ts'), 'utf8');
+    const start = source.indexOf('export function ensureSuperAgentServer(');
     const end = source.indexOf('export function startSuperAgentEager(', start);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);

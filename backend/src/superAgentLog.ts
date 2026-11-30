@@ -25,6 +25,14 @@ export function logToSuperAgentFile(message: string) {
   }
 }
 
+/** One-line console + file trace for a SuperAgent event (payload clipped). */
+export function logSuperAgentEvent(type: string, data: any) {
+  const ts = new Date().toISOString();
+  const msg = `[SA:${type}] ${JSON.stringify(data).slice(0, 500)}`;
+  console.log(`[SA:${type}] ${ts}`, JSON.stringify(data).slice(0, 500));
+  logToSuperAgentFile(msg);
+}
+
 // Log once on load
 console.log(`[system] SuperAgent process logger initialized. Writing to: ${SUPERAGENT_LOG_FILE}`);
 logToSuperAgentFile(`Logger initialized. Log file path: ${SUPERAGENT_LOG_FILE}`);

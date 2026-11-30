@@ -94,8 +94,18 @@ describe('SSE relay modules enforce the policy', () => {
 
   it('drops frames from a superseded response before delivering them', () => {
     const parserBlock = relaySource.split('new SseStreamParser(')[1]
-      ?.split('this.options.onPayload(dataStr);')[0] || '';
+      ?.split('this.options.onPayload(')[0] || '';
     expect(parserBlock).toContain('isCurrentSseRequest(');
+  });
+
+  it('forwards the authoritative Core frame id instead of dropping it at the bridge', () => {
+    // The relay pairs every payload with the SSE id, and the bridge keeps that
+    // id as an additive JSON field so client-side dedupe needs no text guessing.
+    expect(relaySource).toContain('this.options.onPayload(dataStr, msg.id);');
+    expect(relaySource).toContain('this.remember(dataStr, msg.id);');
+    expect(relaySource).toContain('this.options.onPayload(buffered.payload, buffered.coreEventId);');
+    expect(bridgeSource).toContain('onPayload: (payload, coreEventId) =>');
+    expect(bridgeSource).toContain('withCoreEventId(payload, coreEventId)');
   });
 
   it('bridge owns exactly one relay and no second SSE request path', () => {

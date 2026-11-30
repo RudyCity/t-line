@@ -153,6 +153,15 @@ export const isMatchingSessionId = (a?: string, b?: string): boolean => {
   return cleanA === cleanB;
 };
 
+/**
+ * Transport facts about the frame being handled. The console sets
+ * `authoritativeFrame` when the frame carried a Core event id (duplicate ids were
+ * already dropped), which lets the merge skip text-level replay guessing.
+ */
+export interface AgentEventFrameMeta {
+  authoritativeFrame?: boolean;
+}
+
 export const handleAgentEventPayload = (
   payload: any,
   setLoading: (l: boolean) => void,
@@ -167,7 +176,8 @@ export const handleAgentEventPayload = (
   isAbortedRef: React.MutableRefObject<boolean>,
   currentActiveSessionId?: string,
   setTokenUsage?: React.Dispatch<React.SetStateAction<any>>,
-  turnRecordsRef?: React.MutableRefObject<Map<string, TurnRecord>>
+  turnRecordsRef?: React.MutableRefObject<Map<string, TurnRecord>>,
+  frameMeta?: AgentEventFrameMeta
 ) => {
   // Filter out stray background events belonging to a different session using normalized matching
   if (payload.sessionId && currentActiveSessionId && !isMatchingSessionId(payload.sessionId, currentActiveSessionId)) {
@@ -440,7 +450,7 @@ export const handleAgentEventPayload = (
         setMessages(prev => {
           const lastMsg = prev[prev.length - 1];
           if (lastMsg && lastMsg.role === 'thought') {
-            const newText = mergeStreamChunk(lastMsg.text, chunk);
+            const newText = mergeStreamChunk(lastMsg.text, chunk, frameMeta);
             if (newText === lastMsg.text) return prev;
             return [...prev.slice(0, -1), { ...lastMsg, text: newText }];
           }
@@ -454,7 +464,7 @@ export const handleAgentEventPayload = (
         setMessages(prev => {
           const lastMsg = prev[prev.length - 1];
           if (lastMsg && lastMsg.role === 'assistant') {
-            const newText = mergeStreamChunk(lastMsg.text, chunk);
+            const newText = mergeStreamChunk(lastMsg.text, chunk, frameMeta);
             if (newText === lastMsg.text) return prev;
             return [...prev.slice(0, -1), { ...lastMsg, text: newText }];
           }

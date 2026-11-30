@@ -6,6 +6,14 @@ on:
       - "backend/src/superAgentCorePort.ts"
       - "backend/src/superAgentPortProbe.ts"
       - "backend/src/superAgentAuth.ts"
+      - "backend/src/superAgentBridge.ts"
+      - "backend/src/superAgentSseRelay.ts"
+      - "backend/src/superAgentCoreEventFrame.ts"
+      - "backend/src/superAgentProcessLifecycle.ts"
+      - "backend/src/sseSubscriptionGate.ts"
+      - "backend/src/superAgentSseParser.ts"
+      - "backend/src/superAgentSessionLifecycle.ts"
+      - "backend/src/superAgentCoreHttp.ts"
       - "backend/tests/superAgentRuntimeTarget.test.ts"
       - "backend/src/superAgentRuntimeTarget.ts"
       - "backend/src/superAgentRoutes.ts"
@@ -15,6 +23,11 @@ on:
       - "backend/tests/superAgentCorePort.test.ts"
       - "backend/tests/coreReconnectSafety.test.ts"
       - "backend/tests/superAgentAuthConfig.test.ts"
+      - "backend/tests/superAgentSseRelay.test.ts"
+      - "backend/tests/superAgentCoreEventFrame.test.ts"
+      - "backend/tests/sseSubscriptionGate.test.ts"
+      - "backend/tests/superAgentSessionLifecycle.test.ts"
+      - "backend/tests/superAgentSseParser.test.ts"
       - ".github/workflows/core-owner-routing.yml"
   pull_request:
     paths:
@@ -22,12 +35,28 @@ on:
       - "backend/src/superAgentCorePort.ts"
       - "backend/src/superAgentPortProbe.ts"
       - "backend/src/superAgentAuth.ts"
+      - "backend/src/superAgentBridge.ts"
+      - "backend/src/superAgentSseRelay.ts"
+      - "backend/src/superAgentCoreEventFrame.ts"
+      - "backend/src/superAgentProcessLifecycle.ts"
+      - "backend/src/sseSubscriptionGate.ts"
+      - "backend/src/superAgentSseParser.ts"
+      - "backend/src/superAgentSessionLifecycle.ts"
+      - "backend/src/superAgentCoreHttp.ts"
       - "backend/tests/superAgentRuntimeTarget.test.ts"
       - "backend/src/superAgentRuntimeTarget.ts"
       - "backend/src/superAgentRoutes.ts"
       - "backend/tests/superAgentCoreOwnershipR4.test.ts"
       - "backend/tests/superAgentAuthenticatedOwnerR4.test.ts"
       - "backend/tests/superAgentExternalPortUnavailableR4.test.ts"
+      - "backend/tests/superAgentCorePort.test.ts"
+      - "backend/tests/coreReconnectSafety.test.ts"
+      - "backend/tests/superAgentAuthConfig.test.ts"
+      - "backend/tests/superAgentSseRelay.test.ts"
+      - "backend/tests/superAgentCoreEventFrame.test.ts"
+      - "backend/tests/sseSubscriptionGate.test.ts"
+      - "backend/tests/superAgentSessionLifecycle.test.ts"
+      - "backend/tests/superAgentSseParser.test.ts"
       - ".github/workflows/core-owner-routing.yml"
   workflow_dispatch:
 jobs:
@@ -47,3 +76,5 @@ jobs:
         run: bun --bun x tsc --noEmit --project backend/tsconfig.json
       - name: Core routing, owner identity and no-replay tests
         run: bun --bun x vitest run backend/tests/superAgentRuntimeTarget.test.ts backend/tests/superAgentCoreOwnershipR4.test.ts backend/tests/superAgentAuthenticatedOwnerR4.test.ts backend/tests/superAgentExternalPortUnavailableR4.test.ts backend/tests/superAgentCorePort.test.ts backend/tests/coreReconnectSafety.test.ts backend/tests/superAgentAuthConfig.test.ts
+      - name: SSE relay, single-subscription and parser tests
+        run: bun test backend/tests/superAgentSseRelay.test.ts backend/tests/superAgentCoreEventFrame.test.ts backend/tests/sseSubscriptionGate.test.ts backend/tests/superAgentSessionLifecycle.test.ts backend/tests/superAgentSseParser.test.ts

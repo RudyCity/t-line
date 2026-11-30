@@ -181,6 +181,55 @@ describe('CoreSseRelay against a fake Core SSE endpoint', () => {
     expect(core.requestCount()).toBe(1);
   });
 
+  it('pairs every relayed payload with its Core event id', async () => {
+    // The id is what lets the console recognise a repeated frame without
+    // inspecting the text; it must survive the SSE parser boundary.
+    const delivered: Array<{ payload: string; coreEventId?: string }> = [];
+    const recordedIds: string[] = [];
+    const core = trackCore(await startFakeCore((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      writeFrame(res, 11, '{"n":11}');
+      writeFrame(res, 12, '{"n":12}');
+    }));
+    const relay = trackRelay(new CoreSseRelay({
+      port: core.port,
+      buildPath: () => '/api/events',
+      headers: () => ({ Accept: 'text/event-stream' }),
+      onPayload: (payload, coreEventId) => delivered.push({ payload, coreEventId }),
+      onEventId: (id) => recordedIds.push(id),
+    }));
+
+    relay.connect();
+    await waitFor(() => delivered.length === 2);
+    await settle();
+
+    expect(delivered).toEqual([
+      { payload: '{"n":11}', coreEventId: '11' },
+      { payload: '{"n":12}', coreEventId: '12' },
+    ]);
+    expect(recordedIds).toEqual(['11', '12']);
+  });
+
+  it('delivers payloads without an SSE id with an undefined id', async () => {
+    const delivered: Array<{ payload: string; coreEventId?: string }> = [];
+    const core = trackCore(await startFakeCore((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write('data: {"n":1}\n\n');
+    }));
+    const relay = trackRelay(new CoreSseRelay({
+      port: core.port,
+      buildPath: () => '/api/events',
+      headers: () => ({ Accept: 'text/event-stream' }),
+      onPayload: (payload, coreEventId) => delivered.push({ payload, coreEventId }),
+    }));
+
+    relay.connect();
+    await waitFor(() => delivered.length === 1);
+    await settle();
+
+    expect(delivered).toEqual([{ payload: '{"n":1}', coreEventId: undefined }]);
+  });
+
   it('dispose closes the in-flight request and blocks further delivery', async () => {
     const payloads: string[] = [];
     let serverSawClose = false;

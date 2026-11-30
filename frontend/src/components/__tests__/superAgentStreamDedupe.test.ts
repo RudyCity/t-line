@@ -38,6 +38,31 @@ describe('mergeStreamChunk', () => {
     expect(mergeStreamChunk('', 'Thinking')).toBe('Thinking');
     expect(mergeStreamChunk('Thinking', '')).toBe('Thinking');
   });
+
+  describe('frames with an authoritative Core id', () => {
+    it('appends a chunk that repeats the tail instead of guessing a replay', () => {
+      const accumulated = 'Inspecting the renderer';
+
+      // Fallback (no id): the suffix is assumed to be a replayed frame.
+      expect(mergeStreamChunk(accumulated, 'renderer')).toBe(accumulated);
+      // Known identity: duplicate ids were already dropped, so this is new text.
+      expect(mergeStreamChunk(accumulated, 'renderer', { authoritativeFrame: true }))
+        .toBe('Inspecting the rendererrenderer');
+    });
+
+    it('still replaces a cumulative snapshot and ignores an identical resend', () => {
+      expect(mergeStreamChunk('Inspecting the', 'Inspecting the renderer', { authoritativeFrame: true }))
+        .toBe('Inspecting the renderer');
+      expect(mergeStreamChunk('Inspecting the renderer.', 'Inspecting the renderer.', { authoritativeFrame: true }))
+        .toBe('Inspecting the renderer.');
+    });
+
+    it('appends ordinary deltas unchanged', () => {
+      expect(mergeStreamChunk('Analyzing the ', 'timeline store.', { authoritativeFrame: true }))
+        .toBe('Analyzing the timeline store.');
+      expect(mergeStreamChunk('ha', 'ha', { authoritativeFrame: true })).toBe('haha');
+    });
+  });
 });
 
 describe('dedupeRedundantThoughts', () => {

@@ -9,7 +9,9 @@
  *   twice and the console renders duplicated thinking/text;
  * - frames from a superseded response are dropped before they reach the client;
  * - a connect attempt that never settles is abandoned after the stall budget;
- * - frames buffered while a stream is down are replayed once per reconnect.
+ * - frames buffered while a stream is down are replayed once per reconnect,
+ *   keeping the authoritative Core event id so the client can discard a frame
+ *   it already rendered instead of guessing from the text.
  *
  * Retry backoff, lifecycle bookkeeping and reconnect notices stay in the
  * caller (`superAgentBridge`), which injects them as callbacks.
@@ -37,7 +39,7 @@ export interface CoreSseRelayOptions {
   buildPath: () => string;
   headers: () => http.OutgoingHttpHeaders;
   /** Delivers one SSE data payload to the client (live frames and replay). */
-  onPayload: (payload: string) => void;
+  onPayload: (payload: string, coreEventId?: string) => void;
   /** Authoritative Core event id carried by a frame. */
   onEventId?: (id: string) => void;
   /** A verified HTTP 200 stream is subscribed. */
@@ -80,7 +82,7 @@ export class CoreSseRelay {
   private connectingSince = 0;
   private disposed = false;
 
-  private buffer: Array<{ id: number; payload: string }> = [];
+  private buffer: Array<{ id: number; payload: string; coreEventId?: string }> = [];
   private bufferBytes = 0;
   private counter = 0;
   private lastEventId = 0;
@@ -206,8 +208,8 @@ export class CoreSseRelay {
       const dataStr = msg.data.trim();
       if (!dataStr || dataStr === '[DONE]') return;
 
-      this.options.onPayload(dataStr);
-      if (!this.suppressBufferWrite) this.remember(dataStr);
+      this.options.onPayload(dataStr, msg.id);
+      if (!this.suppressBufferWrite) this.remember(dataStr, msg.id);
       if (this.options.logResponse) this.logStreamEvent(dataStr);
     });
 
@@ -230,10 +232,10 @@ export class CoreSseRelay {
     this.clearStallTimer();
   }
 
-  private remember(payload: string): void {
+  private remember(payload: string, coreEventId?: string): void {
     this.counter += 1;
     this.lastEventId = this.counter;
-    this.buffer.push({ id: this.counter, payload });
+    this.buffer.push({ id: this.counter, payload, ...(coreEventId ? { coreEventId } : {}) });
     this.bufferBytes += Buffer.byteLength(payload, 'utf8');
     if (this.buffer.length <= this.bufferLimit && this.bufferBytes <= this.bufferMaxBytes) return;
     const dropCount = Math.max(1, Math.floor(this.buffer.length * 0.1));
@@ -246,7 +248,9 @@ export class CoreSseRelay {
     this.suppressBufferWrite = false;
     if (replayEventId > 0 && replayEventId < this.lastEventId) {
       for (const buffered of this.buffer.filter((entry) => entry.id > replayEventId)) {
-        try { this.options.onPayload(buffered.payload); } catch { /* client closed mid-replay */ }
+        try {
+          this.options.onPayload(buffered.payload, buffered.coreEventId);
+        } catch { /* client closed mid-replay */ }
       }
     }
     this.replayCursor = this.lastEventId;

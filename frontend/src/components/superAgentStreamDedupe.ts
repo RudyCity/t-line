@@ -4,15 +4,26 @@
  *
  * Reasoning and answer text reach the console through several relay paths
  * (live SSE frames, bounded replay after a reconnect, persisted history
- * reloads). A frame that is delivered twice used to be appended verbatim, so
- * the same sentence appeared twice inside one Thought Process block or one
- * assistant reply.
+ * reloads). Duplicate *frames* are now dropped by identity — the Core event id
+ * carried in `coreEventId` (`coreEventIdDedupe`) — so the merge below only has
+ * to distinguish a cumulative snapshot from an incremental delta. The text
+ * heuristics stay for frames that arrive without an id (ACP engine output,
+ * lifecycle notices, older bridges), where identity is unavailable.
  */
 
 /** Minimal structural shape shared by console messages and timeline entries. */
 export interface StreamLikeMessage {
   role: string;
   text?: string;
+}
+
+export interface MergeStreamOptions {
+  /**
+   * The frame carries an authoritative Core event id and duplicate ids were
+   * already dropped. Text-level replay guessing must then stay inert: a chunk
+   * repeating the tail of the accumulated text is new content, not a replay.
+   */
+  authoritativeFrame?: boolean;
 }
 
 const normalizeText = (text: string): string => text.replace(/\s+/g, ' ').trim();
@@ -37,15 +48,25 @@ const MIN_IDENTICAL_REPLAY_LENGTH = 24;
  * Handles the deliveries a relay can produce for the same content: a replayed
  * identical frame, a cumulative snapshot (whole text so far), and a trailing
  * replay of the last chunk. Genuinely new text is still appended in order.
+ *
+ * With `authoritativeFrame` the trailing-replay guess is disabled: an id-carrying
+ * frame is a distinct event, so repeating a run of words is real text. The
+ * identical/snapshot rules stay, because a cumulative `message` frame may
+ * rewrite the same text without adding anything.
  */
-export function mergeStreamChunk(accumulated: string, chunk: string): string {
+export function mergeStreamChunk(
+  accumulated: string,
+  chunk: string,
+  options?: MergeStreamOptions
+): string {
   const previous = accumulated ?? '';
   const incoming = chunk ?? '';
   if (!incoming) return previous;
   if (!previous) return incoming;
   if (incoming === previous && incoming.length >= MIN_IDENTICAL_REPLAY_LENGTH) return previous;
   if (incoming.startsWith(previous) && incoming.length > previous.length) return incoming;
-  if (incoming.length >= MIN_TAIL_REPLAY_LENGTH && previous.endsWith(incoming)) return previous;
+  if (!options?.authoritativeFrame &&
+      incoming.length >= MIN_TAIL_REPLAY_LENGTH && previous.endsWith(incoming)) return previous;
   return previous + incoming;
 }
 

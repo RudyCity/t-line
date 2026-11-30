@@ -25,6 +25,13 @@ Satu WebSocket bisa memiliki dua langganan `/api/events` Core yang overlap (retr
 
 Semua item di atas ditutup dengan artefak/commit yang bisa diperiksa (rilis 1.3.772).
 
+### Item lanjutan (selesai, dirilis 1.3.777)
+
+| Item | Cakupan | Status |
+|---|---|---|
+| F (N3) | Dedupe berbasis event id Core: relay meneruskan `coreEventId` sebagai field aditif, console membuang id yang berulang sebelum efek samping apa pun, heuristik teks hanya fallback untuk frame tanpa id | Selesai — `backend/src/superAgentCoreEventFrame.ts`, `frontend/src/components/coreEventIdDedupe.ts`, 11 test pipeline console + 4 test helper backend |
+| G (N1) | Pecah blok spawn proses dari bridge: spawn, readiness dengan probe terautentikasi, startup lock, dan exit cleanup | Selesai — `backend/src/superAgentProcessLifecycle.ts`; `superAgentBridge.ts` 863 -> 518 baris |
+
 ---
 
 ## 1. Must-Have
@@ -127,6 +134,8 @@ Semua item di atas ditutup dengan artefak/commit yang bisa diperiksa (rilis 1.3.
 3. CHANGELOG menautkan direktori tersebut.
 
 ### N3. Dedupe berbasis event id Core, bukan heuristik teks
+
+**Status 2026-11-30:** selesai di 1.3.777 (lihat "Item lanjutan" di atas). Frame WebSocket kini membawa `coreEventId` aditif; console membuang id yang sudah pernah diterima pada koneksi tersebut, dan heuristik teks tinggal fallback untuk frame tanpa id.
 
 **Kenapa penting.** Dedupe yang ada berbasis teks dengan ambang panjang (8 dan 24 karakter, `superAgentStreamDedupe.ts` baris 25 dan 32). Pendekatan ini sudah dikalibrasi agar `ha`+`ha` tetap tampil, tetapi tetap bisa salah untuk paragraf panjang yang sah terulang. Core sebenarnya mengirim id event yang otoritatif: parser menyimpannya (`superAgentSseParser.ts` baris 11, 96, 130) dan bridge memakainya untuk cursor reconnect (`superAgentSessionLifecycle.ts` baris 77 dan 200). Id itu **tidak** sampai ke frontend karena relay hanya mengirim payload mentah (`superAgentBridge.ts` baris 858), sehingga dedupe di klien terpaksa menebak dari teks.
 
