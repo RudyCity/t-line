@@ -9,13 +9,21 @@ import {
 
 type MediaListener = () => void;
 
-function stubReducedMotion(matches: boolean): Set<MediaListener> {
+interface ReducedMotionStub {
+  setMatches: (matches: boolean) => void;
+  emit: () => void;
+}
+
+function stubReducedMotion(initial: boolean): ReducedMotionStub {
   const listeners = new Set<MediaListener>();
+  let matches = initial;
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: (query: string) =>
       ({
-        matches: query.includes('prefers-reduced-motion') ? matches : false,
+        get matches() {
+          return query.includes('prefers-reduced-motion') ? matches : false;
+        },
         media: query,
         onchange: null,
         addEventListener: (_event: string, listener: MediaListener) => {
@@ -29,7 +37,14 @@ function stubReducedMotion(matches: boolean): Set<MediaListener> {
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList,
   });
-  return listeners;
+  return {
+    setMatches: (next: boolean) => {
+      matches = next;
+    },
+    emit: () => {
+      for (const listener of listeners) listener();
+    },
+  };
 }
 
 function stubBattery(present: boolean | 'unavailable'): void {
@@ -117,6 +132,39 @@ describe('device default for interface motion', () => {
 
     primeDeviceMotionHint(onResolved);
     await flushProbe();
+    applyCalmPreferences();
+
+    expect(onResolved).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.calmMotion).toBe('minimal');
+  });
+
+  it('re-applies the default when the OS preference changes at runtime', async () => {
+    const media = stubReducedMotion(false);
+    stubBattery('unavailable');
+    const onResolved = vi.fn();
+
+    primeDeviceMotionHint(onResolved);
+    await flushProbe();
+    expect(resolveDefaultMotion()).toBe('minimal');
+
+    media.setMatches(true);
+    media.emit();
+
+    expect(onResolved).toHaveBeenCalledTimes(1);
+    expect(resolveDefaultMotion()).toBe('off');
+  });
+
+  it('ignores runtime preference changes once the user has chosen', async () => {
+    const media = stubReducedMotion(false);
+    stubBattery(true);
+    localStorage.setItem(MOTION_STORAGE_KEY, 'minimal');
+    const onResolved = vi.fn();
+
+    primeDeviceMotionHint(onResolved);
+    await flushProbe();
+
+    media.setMatches(true);
+    media.emit();
     applyCalmPreferences();
 
     expect(onResolved).not.toHaveBeenCalled();

@@ -1,3 +1,10 @@
+## [1.3.776] - 2026-11-30
+
+### Motion Default Coverage and a Wider Ambient Guard
+- **Runtime preference changes**: `MotionPreference.test.ts` now covers the OS reduced-motion query flipping at runtime — the device default is re-resolved and re-applied once, and a saved user choice keeps ignoring the change.
+- **Guard covers the tab dropdown and the live browser card**: `IdleMotionGuard` scans `TabsDropdown.tsx` and `browser/LiveBrowserCard.tsx` in addition to the existing chrome files; neither carries ambient animation today, so this is a pure regression lock.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `MotionPreference` 8 passed and `IdleMotionGuard` 5 passed; injecting `animate-pulse` into `TabsDropdown.tsx:144` failed the guard with the exact file:line, so the widened list is effective.
+
 ## [1.3.775] - 2026-11-30
 
 ### Power-Aware Motion Default and a Wider Chrome Guard

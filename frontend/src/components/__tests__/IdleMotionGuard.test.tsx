@@ -45,6 +45,8 @@ const CHROME_FILES = [
   'components/SuperAgentHeader.tsx',
   'components/RightSidebar.tsx',
   'components/SuperAgentSidebar.tsx',
+  'components/TabsDropdown.tsx',
+  'components/browser/LiveBrowserCard.tsx',
 ];
 
 afterEach(() => {
