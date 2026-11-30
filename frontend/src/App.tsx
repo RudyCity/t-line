@@ -1,28 +1,15 @@
-import { STUDIO_DISPLAY_NAME } from "./services/studioBranding";
-import { useState, useEffect, useMemo, useCallback, Fragment, useRef, Suspense, lazy, type ComponentProps } from 'react';
-import { 
-  Folder, 
-  Plus, 
-  Terminal as TerminalIcon, 
-  LogOut, 
-  Loader2, 
+import { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy, type ComponentProps } from 'react';
+import {
+  Folder,
+  Loader2,
   Menu as MenuIcon,
   GitCompare,
   FolderTree,
   Settings,
-  FileCode,
-  Keyboard,
-  MoreVertical,
-  HelpCircle,
-  ChevronDown,
   Camera,
-  LayoutGrid,
   Zap,
   Globe,
-  ExternalLink,
-  Lock,
-  Clapperboard,
-  Bot
+  Lock
 } from 'lucide-react';
 import { wsManager } from './services/websocket';
 
@@ -83,8 +70,9 @@ import { useTerminals, WorkspaceInfo, TabData, getTerminalIds } from './hooks/us
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 
 import { Footer } from './components/Footer';
-import { TabsDropdown } from './components/TabsDropdown';
-import { GitBranchIcon } from './components/GitBranchIcon';
+import { AppHeader } from './components/AppHeader';
+import { TabStrip } from './components/TabStrip';
+import { DetachedTabWindow } from './components/DetachedTabWindow';
 import { EmptyDashboard } from './components/EmptyDashboard';
 import { MobileKeyboard } from './components/MobileKeyboard';
 import { useLayoutHelpers } from './hooks/useLayoutHelpers';
@@ -97,16 +85,14 @@ import { useConfirmDialog } from './hooks/useConfirmDialog';
 import { useWorkspaceHandlers, getTabWorktreePath } from './hooks/useWorkspaceHandlers';
 import { TPlusLogo } from './components/TPlusLogo';
 import { TabTooltip, TabContextMenu } from './components/TabUiComponents';
-import { NewTerminalButton } from './components/NewTerminalButton';
 import { getRuntimeSearchParams } from './utils/runtimeQuery';
 import { browserHandoffWorkspace } from './components/browserHandoffRouting';
 import { useStudioHandoff } from './hooks/useStudioHandoff';
 import { useBrowserTabHandoff } from './hooks/useBrowserTabHandoff';
 import { useBrowserPresence } from './hooks/useBrowserPresence';
-import { tabProfileId } from './components/browser/browserTypes';
 import { OPEN_BROWSER_TAB_EVENT, useInAppBrowserLinks } from './hooks/useInAppBrowserLinks';
 import { reconcileTabs, reconcileTerminalInstances } from './utils/syncReconcile';
-import { shellForDigit, getShellMeta, isCustomShell } from './utils/shellUtils';
+import { shellForDigit } from './utils/shellUtils';
 
 function normalizeLayout(node: any): any {
   if (!node) return null;
@@ -1715,205 +1701,42 @@ export default function App() {
 
   // --- Detached Tab Rendering for Dual Screen ---
   if (detachedTabId) {
-    const detachedTab = tabs.find(t => t.id === detachedTabId);
-
-    if (!detachedTab) {
-      return (
-        <div className="flex h-screen w-screen flex-col items-center justify-center bg-slate-900 text-slate-300">
-          <p className="text-lg font-semibold">Tab not found or closed.</p>
-          <button 
-            className="mt-4 px-4 py-2 bg-[var(--color-primary)] rounded text-sm text-white hover:bg-[var(--color-primary-hover)] transition-colors"
-            onClick={() => {
-              if ((window as any).__TAURI__) {
-                const getCurrentWindow = (window as any).__TAURI__?.window?.getCurrentWindow;
-                if (getCurrentWindow) {
-                  getCurrentWindow().close();
-                } else {
-                  import('@tauri-apps/api/window').then(({ getCurrentWindow: getWin }) => {
-                    getWin().close();
-                  });
-                }
-              }
-            }}
-          >
-            Close Window
-          </button>
-        </div>
-      );
-    }
-
     return (
-      <div className={`app-container theme-${theme} h-screen w-screen flex flex-col overflow-hidden`}>
-        {/* Custom Header for Detached Window */}
-        <div 
-          className={`top-bar flex items-center justify-between shrink-0 select-none ${((window as any).electron || (window as any).__TAURI__) ? 'has-window-controls' : ''}`}
-          data-tauri-drag-region 
-          style={{ 
-            height: '36px', 
-            minHeight: '36px', 
-            borderBottom: '1px solid var(--border-color)', 
-            padding: ((window as any).electron || (window as any).__TAURI__) ? '0 138px 0 12px' : '0 12px', 
-            background: 'var(--bg-sidebar)',
-            position: 'relative'
-          }}
-        >
-          <div className="flex items-center gap-2">
-            {detachedTab.type === 'file' ? (
-              <FileCode size={14} style={{ color: 'var(--color-primary)' }} />
-            ) : detachedTab.type === 'diff' ? (
-              <GitCompare size={14} className="text-indigo-400" />
-            ) : detachedTab.type === 'grid' ? (
-              <LayoutGrid size={14} className="text-emerald-400" />
-            ) : detachedTab.type === 'browser' ? (
-              <Globe size={14} className="text-blue-400" />
-            ) : (
-              <TerminalIcon size={14} style={{ color: 'var(--color-primary)' }} />
-            )}
-            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
-              {detachedTab.type === 'terminal' && detachedTab.focusedTerminalId ? (terminalInstances[detachedTab.focusedTerminalId]?.name || detachedTab.name) : detachedTab.name}
-            </span>
-            <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-primary-glow)] text-[var(--color-primary)]">Detached</span>
-          </div>
-          
-          <div className="flex items-center gap-1.5" style={{ WebkitAppRegion: 'no-drag' } as any}>
-            <button 
-              type="button" 
-              className="action-btn text-slate-400 hover:text-[var(--color-primary)]"
-              title="Re-attach tab to main window"
-              onClick={() => {
-                const updated = tabs.map(t => t.id === detachedTabId ? { ...t, isDetached: false } : t);
-                setTabs(updated);
-                localStorage.setItem('tline-tabs-v2', JSON.stringify(updated));
-                if ((window as any).__TAURI__) {
-                  const getCurrentWindow = (window as any).__TAURI__?.window?.getCurrentWindow;
-                  if (getCurrentWindow) {
-                    getCurrentWindow().close();
-                  } else {
-                    import('@tauri-apps/api/window').then(({ getCurrentWindow: getWin }) => {
-                      getWin().close();
-                    });
-                  }
-                }
-              }}
-              style={{ padding: '4px', display: 'inline-flex', alignItems: 'center', cursor: 'pointer', background: 'transparent', border: 'none' }}
-            >
-              <Zap size={13} className="mr-1" />
-              <span className="text-[11px] font-medium mr-1">Re-attach</span>
-            </button>
-
-            {((window as any).electron || (window as any).__TAURI__) && (
-              <div className="window-controls flex items-center gap-0.5" style={{ marginLeft: '8px' }}>
-                <button type="button" className="window-control-btn" onClick={handleMinimize} title="Minimize">
-                  <span style={{ fontSize: '10px' }}>—</span>
-                </button>
-                <button type="button" className="window-control-btn" onClick={handleToggleMaximize} title={isMaximized ? "Restore" : "Maximize"}>
-                  <span style={{ fontSize: '10px' }}>{isMaximized ? "❐" : "▢"}</span>
-                </button>
-                <button type="button" className="window-control-btn window-control-btn-close" onClick={handleClose} title="Close">
-                  <span style={{ fontSize: '10px' }}>✕</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Tab Content */}
-        <div className="flex-1 overflow-hidden relative" style={{ background: 'var(--bg-main)' }}>
-          {detachedTab.type === 'browser' && (
-            <BrowserTab
-              tab={detachedTab}
-              isActive={true}
-              onUpdateTabName={(newName) => {
-                setTabs(prev => prev.map(t => t.id === detachedTab.id ? { ...t, name: newName } : t));
-              }}
-              onUpdateTabUrl={(newUrl) => {
-                setTabs(prev => prev.map(t => t.id === detachedTab.id ? { ...t, url: newUrl } : t));
-              }}
-            />
-          )}
-          {detachedTab.type === 'file' && (
-            <FileViewerTab
-              filePath={detachedTab.filePath || ''}
-              token={getAuthToken() || localStorage.getItem('token') || ''}
-              onSave={() => {
-                fetchGitStatus(false);
-                fetchWorkspaces();
-                setFsChangeTrigger(prev => prev + 1);
-              }}
-              theme={theme}
-              themeBackground={THEMES[theme]?.bgMain}
-              onRequestPdfEdit={(instruction) => submitPdfEditHandoff(detachedTab.filePath, instruction, detachedTab.workspaceId)}
-            />
-          )}
-          {detachedTab.type === 'diff' && (
-            <DiffViewerTab
-              commitHash={detachedTab.commitHash || ''}
-              filePath={detachedTab.filePath || ''}
-              token={localStorage.getItem('token') || ''}
-              workspaceId={detachedTab.workspaceId || ''}
-              worktreePath={detachedTab.worktreePath}
-              compareWithWorktree={detachedTab.compareWithWorktree}
-            />
-          )}
-          {detachedTab.type === 'grid' && (
-            <TerminalGridTab
-              tab={detachedTab}
-              tabs={tabs}
-              setTabs={setTabs}
-              workspaces={workspaces}
-              terminalInstances={terminalInstances}
-              wsConnected={wsConnected}
-              terminalFontSize={terminalFontSize}
-              handleTitleChange={handleTitleChange}
-              handleActiveProcessesChange={handleActiveProcessesChange}
-              focusTerminal={focusTerminal}
-              closePane={closePane}
-              setActiveTabId={setActiveTabId}
-              themeBackground={THEMES[theme]?.bgMain}
-              themeForeground={THEMES[theme]?.textMain}
-              accentColor={accentColor}
-              fontFamily={MONO_FONTS[fontMono as keyof typeof MONO_FONTS]}
-              fontWeight={fontMonoWeight}
-              refreshTriggers={refreshTriggers}
-              clearInitialCommand={clearInitialCommand}
-              defaultShell={defaultShell}
-              setDefaultShell={setDefaultShell}
-              handleZoomIn={handleZoomIn}
-              handleZoomOut={handleZoomOut}
-              onRefreshTerminal={refreshTerminal}
-            />
-          )}
-          {detachedTab.type === 'terminal' && detachedTab.layout && (
-            <SplitLayoutRenderer
-              node={detachedTab.layout}
-              activeTabId={detachedTabId}
-              focusedTerminalId={detachedTab.focusedTerminalId}
-              wsConnected={wsConnected}
-              terminalFontSize={terminalFontSize}
-              terminalInstances={terminalInstances}
-              handleTitleChange={handleTitleChange}
-              handleActiveProcessesChange={handleActiveProcessesChange}
-              focusTerminal={focusTerminal}
-              closePane={closePane}
-              splitFocusedTerminal={splitFocusedTerminal}
-              hasMultiplePanes={detachedTab.layout.type === 'split'}
-              refreshTriggers={refreshTriggers}
-              fontFamily={MONO_FONTS[fontMono as keyof typeof MONO_FONTS]}
-              fontWeight={fontMonoWeight}
-              accentColor={accentColor}
-              themeBackground={THEMES[theme]?.bgMain}
-              themeForeground={THEMES[theme]?.textMain}
-              clearInitialCommand={clearInitialCommand}
-              defaultShell={defaultShell}
-              setDefaultShell={setDefaultShell}
-              handleZoomIn={handleZoomIn}
-              handleZoomOut={handleZoomOut}
-              onRefreshTerminal={refreshTerminal}
-              onLayoutChange={(newLayout) => updateTabLayout(detachedTab.id, newLayout)}
-            />
-          )}
-        </div>
-      </div>
+      <DetachedTabWindow
+        detachedTabId={detachedTabId}
+        tabs={tabs}
+        setTabs={setTabs}
+        terminalInstances={terminalInstances}
+        workspaces={workspaces}
+        theme={theme}
+        accentColor={accentColor}
+        fontMono={fontMono}
+        fontMonoWeight={fontMonoWeight}
+        wsConnected={wsConnected}
+        terminalFontSize={terminalFontSize}
+        isMaximized={isMaximized}
+        defaultShell={defaultShell}
+        setDefaultShell={setDefaultShell}
+        handleTitleChange={handleTitleChange}
+        handleActiveProcessesChange={handleActiveProcessesChange}
+        focusTerminal={focusTerminal}
+        closePane={closePane}
+        splitFocusedTerminal={splitFocusedTerminal}
+        setActiveTabId={setActiveTabId}
+        handleZoomIn={handleZoomIn}
+        handleZoomOut={handleZoomOut}
+        refreshTerminal={refreshTerminal}
+        refreshTriggers={refreshTriggers}
+        clearInitialCommand={clearInitialCommand}
+        updateTabLayout={updateTabLayout}
+        handleMinimize={handleMinimize}
+        handleToggleMaximize={handleToggleMaximize}
+        handleClose={handleClose}
+        fetchGitStatus={fetchGitStatus}
+        fetchWorkspaces={fetchWorkspaces}
+        setFsChangeTrigger={setFsChangeTrigger}
+        submitPdfEditHandoff={submitPdfEditHandoff}
+      />
     );
   }
 
@@ -2176,126 +1999,32 @@ export default function App() {
             </span>
           </div>
 
-          {/* Mobile Tab Bar — scrollable tabs + fixed '+' button in header on mobile/tablet */}
-          {filteredTabs.length > 0 && (
-            <div className="mobile-tab-wrapper mobile-only">
-              <div className="mobile-tab-bar">
-                {filteredTabs.map(t => {
-                  const isActive = activeTabId === t.id;
-                  const focusedInst = t.type === 'terminal' && t.focusedTerminalId ? terminalInstances[t.focusedTerminalId] : null;
-                  const displayName = (t.type === 'file' || t.type === 'diff' || t.type === 'grid') ? t.name : (focusedInst?.name || t.name);
-                  return (
-                    <button
-                      key={t.id}
-                      className={`mobile-tab-item ${isActive ? 'mobile-tab-active' : ''}`}
-                      onClick={() => handleTabClick(t)}
-                    >
-                      {t.type === 'studio' ? (
-                        <Clapperboard size={11} className="shrink-0" />
-                      ) : t.type === 'file' ? (
-                        <FileCode size={11} className="shrink-0" />
-                      ) : t.type === 'diff' ? (
-                        <GitCompare size={11} className="shrink-0" />
-                      ) : t.type === 'grid' ? (
-                        <LayoutGrid size={11} className="shrink-0" />
-                      ) : (
-                        <TerminalIcon size={11} className="shrink-0" />
-                      )}
-                      <span className="mobile-tab-name">{displayName}</span>
-                      <span
-                        className="mobile-tab-close"
-                        onClick={(e) => { e.stopPropagation(); closeTerminal(t.id, e as any); }}
-                      >
-                        ×
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mobile-tab-new" style={{ display: 'inline-flex' }}>
-                <NewTerminalButton
-                  defaultShell={defaultShell}
-                  setDefaultShell={setDefaultShell}
-                  cwd={panelWorkspace?.path || workspaces[0]?.path || ''}
-                  shellAvailability={shellAvailability || undefined}
-                  recentShells={recentShells}
-                  onOpenTerminal={(name, cwd, shellType, initialCommand) => openTerminal(name, cwd, shellType, initialCommand)}
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="top-bar-actions flex items-center gap-2 shrink-0">
-            <button 
-              className={`action-btn mobile-only ${showMobileKeyboard ? 'text-[var(--color-primary)] bg-[var(--color-primary-glow)]' : ''}`}
-              onClick={() => setShowMobileKeyboard(v => !v)}
-              title="Toggle virtual touch keyboard"
-            >
-              <Keyboard size={18} />
-            </button>
-            <button 
-              className="action-btn mobile-only" 
-              onClick={() => setRightMenuOpen(!rightMenuOpen)} 
-              title="Toggle Menu"
-            >
-              <MoreVertical size={18} />
-            </button>
-
-            {/* App Actions (Shortcuts, Settings, Logout) */}
-            <div className="flex items-center gap-1.5 mr-2 desktop-only" style={{ WebkitAppRegion: 'no-drag' } as any}>
-              {panelWorkspace?.isGit && (
-                <button
-                  type="button"
-                  className="action-btn text-[var(--color-primary)] hover:opacity-80"
-                  onClick={() => handleQuickSnapshot()}
-                  disabled={quickCreating}
-                  title="Quick Snapshot (Alt+S)"
-                >
-                  {quickCreating ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <Camera size={14} />
-                  )}
-                </button>
-              )}
-              <button type="button" className="action-btn" onClick={() => setShowShortcutModal(true)} title="Keyboard Shortcuts">
-                <HelpCircle size={14} />
-              </button>
-              <button type="button" className="action-btn text-slate-400 hover:text-rose-400" onClick={triggerLogout} title="Log out">
-                <LogOut size={14} />
-              </button>
-            </div>
-
-            {/* Window Controls (Electron or Tauri style) */}
-            {((window as any).electron || (window as any).__TAURI__) && (
-              <div className="window-controls flex items-center gap-0.5 desktop-only" style={{ WebkitAppRegion: 'no-drag' } as any}>
-                <button 
-                  type="button" 
-                  className="window-control-btn" 
-                  onClick={handleMinimize} 
-                  title="Minimize"
-                >
-                  <span style={{ fontSize: '10px' }}>—</span>
-                </button>
-                <button 
-                  type="button" 
-                  className="window-control-btn" 
-                  onClick={handleToggleMaximize} 
-                  title={isMaximized ? "Restore" : "Maximize"}
-                >
-                  <span style={{ fontSize: '10px' }}>{isMaximized ? "❐" : "▢"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  className="window-control-btn window-control-btn-close" 
-                  onClick={handleClose} 
-                  title="Close"
-                >
-                  <span style={{ fontSize: '10px' }}>✕</span>
-                </button>
-              </div>
-            )}
-          </div>
+          <AppHeader
+            filteredTabs={filteredTabs}
+            activeTabId={activeTabId}
+            terminalInstances={terminalInstances}
+            panelWorkspace={panelWorkspace}
+            workspaces={workspaces}
+            defaultShell={defaultShell}
+            setDefaultShell={setDefaultShell}
+            shellAvailability={shellAvailability}
+            recentShells={recentShells}
+            handleTabClick={handleTabClick}
+            closeTerminal={closeTerminal}
+            openTerminal={openTerminal}
+            showMobileKeyboard={showMobileKeyboard}
+            setShowMobileKeyboard={setShowMobileKeyboard}
+            rightMenuOpen={rightMenuOpen}
+            setRightMenuOpen={setRightMenuOpen}
+            handleQuickSnapshot={handleQuickSnapshot}
+            quickCreating={quickCreating}
+            setShowShortcutModal={setShowShortcutModal}
+            triggerLogout={triggerLogout}
+            handleMinimize={handleMinimize}
+            handleToggleMaximize={handleToggleMaximize}
+            handleClose={handleClose}
+            isMaximized={isMaximized}
+          />
         </div>
 
 
@@ -2304,279 +2033,52 @@ export default function App() {
         <div className={`content-area ${filteredTabs.length > 0 ? 'content-area-tabs' : 'content-area-empty'}`}>
           {filteredTabs.length > 0 && (
             <>
-              <div className="content-tabs-bar flex items-center justify-between desktop-only">
-                <div className="chrome-tabs-container mx-3" style={{ WebkitAppRegion: 'no-drag' } as any}>
-                  {panelWorktreePath !== null && (() => {
-                    const activeWt = panelWorkspace?.worktrees?.find(wt => wt.path === panelWorktreePath);
-                    const branchName = activeWt?.branch || 'worktree';
-                    return (
-                      <div className="tab-group-badge" title={`Branch: ${branchName}`}>
-                        <GitBranchIcon size={11} />
-                        <span>{branchName}</span>
-                      </div>
-                    );
-                  })()}
-                  {(() => {
-                    let prevBranch: string | null = null;
-                    return visibleTabs.map(t => {
-                      const isFile = t.type === 'file';
-                      const isDiff = t.type === 'diff';
-                      const isGrid = t.type === 'grid';
-                      const isTerminal = t.type === 'terminal';
-                      const focusedInst = isTerminal && t.focusedTerminalId ? terminalInstances[t.focusedTerminalId] : null;
-                      const shellType = focusedInst?.shellType || '';
-                      const displayName = (isFile || isDiff || isGrid) ? t.name : (focusedInst?.name || t.name);
-                      const branch = getTabGitBranch(t);
-
-                      const showGroupHeader = panelWorktreePath === null && branch && branch !== prevBranch;
-                      prevBranch = branch || null;
-
-                      // A browser tab is only marked when a SuperAgent holds a
-                      // verified CDP claim on exactly that tab's target.
-                      const agentClaim = t.type === 'browser'
-                        ? browserPresenceByProfile.get(tabProfileId(t.id))?.claim ?? null
-                        : null;
-                      const agentLabel = agentClaim
-                        ? `Agent attached · ${agentClaim.agentId} · ${agentClaim.mode}` +
-                          (agentClaim.participants > 1 ? ` · ${agentClaim.participants} participants` : '')
-                        : '';
-
-                      return (
-                        <Fragment key={t.id}>
-                          {showGroupHeader && (
-                            <div className="tab-group-badge" title={`Branch: ${branch}`}>
-                              <GitBranchIcon size={11} />
-                              <span>{branch}</span>
-                            </div>
-                          )}
-                          <div 
-                            data-tab-id={t.id}
-                            data-agent-attached={agentClaim ? 'true' : undefined}
-                            className={`tab ${activeTabId === t.id ? 'tab-active' : ''} ${draggingTabId === t.id ? 'dragging' : ''} ${t.isDetached ? 'tab-detached' : ''} ${agentClaim ? 'tab-agent-attached' : ''} ${dragOverTabId === t.id && dragOverSide ? `drag-over-${dragOverSide}` : ''}`}
-                            onMouseDown={(e) => handleTabMouseDown(e, t.id)}
-                             onClick={() => {
-                               handleTabClick(t);
-                               if (t.isDetached) {
-                                 if ((window as any).__TAURI__?.core?.invoke) {
-                                   const query = buildDetachedTabQuery(t.id);
-                                   (window as any).__TAURI__.core.invoke('create_detached_window', { 
-                                     label: `browser-detached-${t.id}`, 
-                                     query 
-                                   }).catch((err: any) => console.error(err));
-                                 }
-                               }
-                             }}
-                            onMouseEnter={(e) => handleTabMouseEnter(e, t)}
-                            onMouseLeave={handleTabMouseLeave}
-                            onContextMenu={(e) => handleTabContextMenu(e, t.id)}
-                          >
-                            {t.type === 'studio' ? (
-                              <Clapperboard size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
-                            ) : t.type === 'file' ? (
-                              <FileCode size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
-                            ) : t.type === 'diff' ? (
-                              <GitCompare size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? '#4ade80' : 'var(--text-muted)' }} />
-                            ) : t.type === 'grid' ? (
-                              <LayoutGrid size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
-                            ) : t.type === 'browser' ? (
-                              <Globe size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
-                            ) : t.type === 'agent' ? (
-                              isAgentLoading ? (
-                                <Loader2 size={13} className="tab-icon shrink-0 animate-spin" style={{ color: 'var(--color-primary)' }} />
-                              ) : (
-                                <TerminalIcon size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
-                              )
-                            ) : (
-                              <TerminalIcon size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
-                            )}
-                            <span className="tab-title-container">
-                              <span className="tab-title">{displayName}</span>
-
-                              {shellType && (() => {
-                                const meta = getShellMeta(shellType);
-                                return (
-                                  <span
-                                    className="tab-shell-type"
-                                    title={isCustomShell(shellType) ? `Custom shell: ${shellType.replace(/^custom:/i, '')}` : meta.label}
-                                    style={{
-                                      display: 'inline-flex', alignItems: 'center', gap: '4px',
-                                      fontSize: '10px', fontWeight: 600, padding: '0 5px',
-                                      borderRadius: '4px', lineHeight: '1.5',
-                                      color: meta.color, background: `${meta.color}1a`,
-                                      border: `1px solid ${meta.color}40`, marginLeft: '4px'
-                                    }}
-                                  >
-                                    {meta.short}
-                                  </span>
-                                );
-                              })()}
-                              {t.isDetached && (
-                                <ExternalLink size={10} className="tab-detached-icon ml-1 inline opacity-80" style={{ color: 'var(--color-primary)' }} />
-                              )}
-                              {agentClaim && (
-                                <span
-                                  className="tab-agent-badge"
-                                  role="img"
-                                  aria-label={agentLabel}
-                                  title={agentLabel}
-                                  data-agent-id={agentClaim.agentId}
-                                >
-                                  <span className="tab-agent-dot" aria-hidden />
-                                  <Bot size={9} aria-hidden />
-                                </span>
-                              )}
-                            </span>
-                            <span className="tab-close" onClick={(e) => closeTerminal(t.id, e)}>×</span>
-                          </div>
-                        </Fragment>
-                      );
-                    });
-                  })()}
-                  {/* New Terminal button */}
-                  <NewTerminalButton
-                    defaultShell={defaultShell}
-                    setDefaultShell={setDefaultShell}
-                    cwd={panelWorkspace?.path || workspaces[0]?.path || ''}
-                    shellAvailability={shellAvailability || undefined}
-                    recentShells={recentShells}
-                    onOpenTerminal={(name, cwd, shellType, initialCommand) => openTerminal(name, cwd, shellType, initialCommand)}
-                  />
-                  {/* New Browser Preview button */}
-                  <button
-                    className="action-btn shrink-0"
-                    onClick={() => openBrowserTab('', 'Preview', panelWorkspace?.id)}
-                    title="New Web Preview"
-                    style={{ marginLeft: '6px' }}
-                  >
-                    <Globe size={14} />
-                  </button>
-                  {/* Studio Studio native editor, scoped to the selected workspace */}
-                  <button
-                    className="action-btn shrink-0"
-                    onClick={() => openStudioTab(panelWorkspace?.id)}
-                    disabled={!panelWorkspace?.id}
-                    title={`Open ${STUDIO_DISPLAY_NAME}`}
-                    aria-label={`Open ${STUDIO_DISPLAY_NAME}`}
-                    style={{ marginLeft: '6px' }}
-                  >
-                    <Clapperboard size={14} />
-                  </button>
-                  {/* SuperAgent Panel button */}
-                  <button
-                    className="action-btn shrink-0"
-                    onClick={() => openAgentTab(panelWorkspace?.id)}
-                    title="Ask SuperAgent"
-                    style={{ marginLeft: '6px', color: 'var(--color-primary)' }}
-                  >
-                    <TerminalIcon size={14} />
-                  </button>
-
-                </div>
-
-                {/* Right-side actions: Quick Launch + Grid + Tabs Dropdown */}
-                <div className="flex items-center gap-1 mr-2" style={{ WebkitAppRegion: 'no-drag' } as any}>
-                  {/* Quick Launch icon + dropdown */}
-                  <div className="tabs-dropdown-wrapper" style={{ position: 'relative', display: 'inline-flex' }}>
-                    <button
-                      className={`action-btn shrink-0 ${showQuickLaunchDropdown ? 'active' : ''}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowQuickLaunchDropdown(v => !v);
-                        setShowTabsDropdown(false);
-                      }}
-                      title="Quick Launch Shortcuts"
-                    >
-                      <Zap size={14} />
-                    </button>
-                    {showQuickLaunchDropdown && (
-                      <div
-                        className="tabs-dropdown-menu"
-                        style={{ right: 0, left: 'auto', minWidth: '220px', maxHeight: '320px', overflowY: 'auto' }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div style={{ padding: '8px 12px 6px', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                            <Zap size={12} /> Quick Launch {panelWorkspace && `(${panelWorkspace.name})`}
-                          </span>
-                          <button
-                            onClick={() => {
-                              setSavePromptDefaultCwd(panelWorkspace?.path || workspaces[0]?.path || '');
-                              setSavePromptDefaultShell(defaultShell);
-                              setSavePromptInitialName('');
-                              setShowSavePromptModal(true);
-                              setShowQuickLaunchDropdown(false);
-                            }}
-                            style={{ background: 'var(--bg-card)', border: '1px border-[var(--border-color)]', cursor: 'pointer', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11px', padding: '2px 8px', borderRadius: '4px' }}
-                            title="Add Shortcut"
-                          >
-                            <Plus size={11} /> Add
-                          </button>
-                        </div>
-                        {activeWorkspacePrompts.length === 0 ? (
-                          <div style={{ padding: '14px 12px', fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>No shortcuts for this workspace</div>
-                        ) : (
-                          activeWorkspacePrompts.map(prompt => (
-                            <div
-                              key={prompt.id}
-                              className="tabs-dropdown-item"
-                              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', cursor: 'pointer' }}
-                              title={`Run: ${prompt.command}\nPath: ${prompt.cwd}\nShell: ${prompt.shellType}`}
-                              onClick={() => { handleRunSavedPrompt(prompt); setShowQuickLaunchDropdown(false); }}
-                            >
-                              <span style={{ fontSize: '12px', fontFamily: 'monospace', fontWeight: 500, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>{prompt.name}</span>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); handleDeleteSavedPrompt(prompt.id); }}
-                                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1, padding: '0 4px', marginLeft: '8px', flexShrink: 0 }}
-                                title="Delete Shortcut"
-                              >×</button>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Terminal Grid button */}
-                  <button
-                    className="action-btn shrink-0"
-                    onClick={openGridTab}
-                    title="New Terminal Grid"
-                  >
-                    <LayoutGrid size={14} />
-                  </button>
-
-                  {/* Tabs list dropdown switcher */}
-                  {filteredTabs.length > 1 && (
-                    <div className="tabs-dropdown-wrapper" style={{ position: 'relative', display: 'inline-flex' }}>
-                      <button
-                        className={`action-btn shrink-0 tabs-dropdown-btn ${showTabsDropdown ? 'active' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowTabsDropdown(!showTabsDropdown);
-                          setShowQuickLaunchDropdown(false);
-                        }}
-                        title="View Open Tabs"
-                      >
-                        <ChevronDown size={14} />
-                      </button>
-                      {showTabsDropdown && (
-                        <TabsDropdown
-                          filteredTabs={filteredTabs}
-                          activeTabId={activeTabId}
-                          setActiveTabId={setActiveTabId}
-                          closeTerminal={closeTerminal}
-                          terminalInstances={terminalInstances}
-                          onClose={() => setShowTabsDropdown(false)}
-                          getTabGitBranch={getTabGitBranch}
-                          handleCloseOtherTabs={handleCloseOtherTabs}
-                          handleCloseAllTabs={handleCloseAllTabs}
-                          moveTab={moveTab}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+              <TabStrip
+                filteredTabs={filteredTabs}
+                visibleTabs={visibleTabs}
+                activeTabId={activeTabId}
+                setActiveTabId={setActiveTabId}
+                panelWorkspace={panelWorkspace}
+                panelWorktreePath={panelWorktreePath}
+                terminalInstances={terminalInstances}
+                workspaces={workspaces}
+                browserPresenceByProfile={browserPresenceByProfile}
+                getTabGitBranch={getTabGitBranch}
+                draggingTabId={draggingTabId}
+                dragOverTabId={dragOverTabId}
+                dragOverSide={dragOverSide}
+                handleTabMouseDown={handleTabMouseDown}
+                handleTabClick={handleTabClick}
+                handleTabMouseEnter={handleTabMouseEnter}
+                handleTabMouseLeave={handleTabMouseLeave}
+                handleTabContextMenu={handleTabContextMenu}
+                buildDetachedTabQuery={buildDetachedTabQuery}
+                isAgentLoading={isAgentLoading}
+                closeTerminal={closeTerminal}
+                shellAvailability={shellAvailability}
+                recentShells={recentShells}
+                defaultShell={defaultShell}
+                setDefaultShell={setDefaultShell}
+                openTerminal={openTerminal}
+                openBrowserTab={openBrowserTab}
+                openStudioTab={openStudioTab}
+                openAgentTab={openAgentTab}
+                openGridTab={openGridTab}
+                showQuickLaunchDropdown={showQuickLaunchDropdown}
+                setShowQuickLaunchDropdown={setShowQuickLaunchDropdown}
+                showTabsDropdown={showTabsDropdown}
+                setShowTabsDropdown={setShowTabsDropdown}
+                activeWorkspacePrompts={activeWorkspacePrompts}
+                setSavePromptDefaultCwd={setSavePromptDefaultCwd}
+                setSavePromptDefaultShell={setSavePromptDefaultShell}
+                setSavePromptInitialName={setSavePromptInitialName}
+                setShowSavePromptModal={setShowSavePromptModal}
+                handleRunSavedPrompt={handleRunSavedPrompt}
+                handleDeleteSavedPrompt={handleDeleteSavedPrompt}
+                handleCloseOtherTabs={handleCloseOtherTabs}
+                handleCloseAllTabs={handleCloseAllTabs}
+                moveTab={moveTab}
+              />
             </>
           )}
           {filteredTabs.length === 0 ? (

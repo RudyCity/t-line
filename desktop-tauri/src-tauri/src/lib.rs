@@ -194,6 +194,7 @@ pub fn run() {
             browser::commands::browser_targets,
             browser::commands::browser_act,
             browser::commands::browser_screenshot,
+            browser::commands::browser_page_activity,
             browser::commands::browser_dock_bounds,
             browser::commands::browser_dock_visible,
             browser::commands::browser_focus,

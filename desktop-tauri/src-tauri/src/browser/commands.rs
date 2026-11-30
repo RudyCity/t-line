@@ -109,6 +109,20 @@ pub fn browser_screenshot(
     cdp::capture_screenshot(port, &target_id, cdp::SCREENSHOT_QUALITY)
 }
 
+/// Read-only page activity snapshot for the assistant panel's activity chip.
+#[tauri::command]
+pub fn browser_page_activity(
+    webview: tauri::Webview,
+    state: tauri::State<'_, BrowserState>,
+    profile_id: String,
+    generation: String,
+    target_id: String,
+) -> Result<cdp::PageActivity, String> {
+    primary_ui(&webview)?;
+    let port = verified_target(&state, &profile_id, &generation, &target_id)?;
+    cdp::page_activity(port, &target_id)
+}
+
 #[tauri::command]
 pub fn browser_dock_bounds(
     webview: tauri::Webview,

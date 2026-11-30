@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import LiveBrowserCard from '../LiveBrowserCard';
 import { browserPresence, type BrowserPresenceInput } from '../../../services/browserPresence';
 import { browserTabChannel } from '../../../services/browserTabChannel';
+import { browserControlChannel } from '../../../services/browserControlChannel';
 
 const base: BrowserPresenceInput = {
   tabId: 'browser-1',
@@ -24,6 +25,7 @@ describe('LiveBrowserCard', () => {
   afterEach(() => {
     browserPresence.reset();
     browserTabChannel.reset();
+    browserControlChannel.reset();
     localStorage.clear();
   });
 
@@ -93,5 +95,65 @@ describe('LiveBrowserCard', () => {
     await userEvent.click(screen.getByRole('button', { name: /collapse live browser/i }));
 
     expect(container.querySelector('[data-live-browser-viewport]')).toBeNull();
+  });
+
+  it('lets the user pick between several running browser tabs', async () => {
+    render(<LiveBrowserCard />);
+    act(() => {
+      browserPresence.publish({ ...base, profileId: 'palpha', tabId: 'browser-1', title: 'Alpha', url: 'https://alpha.test/' });
+      browserPresence.publish({ ...base, profileId: 'pbeta', tabId: 'browser-2', title: 'Beta', url: 'https://beta.test/' });
+    });
+
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('tab', { name: /beta/i }));
+
+    expect(screen.getByText('https://beta.test/')).toBeInTheDocument();
+    expect(localStorage.getItem('tline-live-browser-profile')).toBe('pbeta');
+  });
+
+  it('moves the selection with arrow keys', async () => {
+    render(<LiveBrowserCard />);
+    act(() => {
+      browserPresence.publish({ ...base, profileId: 'palpha', tabId: 'browser-1', title: 'Alpha', url: 'https://alpha.test/' });
+      browserPresence.publish({ ...base, profileId: 'pbeta', tabId: 'browser-2', title: 'Beta', url: 'https://beta.test/' });
+    });
+
+    screen.getByRole('tab', { name: /alpha/i }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+
+    expect(localStorage.getItem('tline-live-browser-profile')).toBe('pbeta');
+  });
+
+  it('asks the owning runtime to take control', async () => {
+    const actions: Array<{ type: string; profileId: string; mode: string }> = [];
+    const unsubscribe = browserControlChannel.onAction(action => actions.push(action));
+    render(<LiveBrowserCard />);
+    act(() => { browserPresence.publish({ ...base, claim: attachedClaim }); });
+
+    await userEvent.click(screen.getByRole('button', { name: /take control/i }));
+
+    expect(actions).toEqual([{ type: 'set_control_mode', profileId: 'pbrowser1', mode: 'human' }]);
+    expect(screen.getByRole('button', { name: /waiting/i })).toBeDisabled();
+    unsubscribe();
+  });
+
+  it('offers returning control when the agent is paused', () => {
+    render(<LiveBrowserCard />);
+    act(() => { browserPresence.publish({ ...base, claim: attachedClaim, controlMode: 'human' }); });
+
+    expect(screen.getByRole('button', { name: /return to agent/i })).toBeInTheDocument();
+  });
+
+  it('cycles and persists the mirror cadence', async () => {
+    render(<LiveBrowserCard />);
+    act(() => { browserPresence.publish(base); });
+
+    const button = screen.getByRole('button', { name: /preview refresh interval/i });
+    expect(button).toHaveTextContent('0.55s');
+
+    await userEvent.click(button);
+
+    expect(localStorage.getItem('tline-live-browser-interval')).toBe('eco');
+    expect(button).toHaveTextContent('1.2s');
   });
 });

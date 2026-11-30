@@ -20,6 +20,7 @@ import { normalizeAddress } from './browserUrl';
 import { useDockBridge } from './useDockBridge';
 import { useOverlayWatch } from './useOverlayWatch';
 import { browserPresence } from '../../services/browserPresence';
+import { browserControlChannel } from '../../services/browserControlChannel';
 
 type Invoke = (name: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -399,9 +400,10 @@ export function useBrowserRuntime({
     [session, activeTarget, busy, pairing, register],
   );
 
-  // Keep the short-lived Core registration alive while the user is on this tab.
+  // Keep the short-lived Core registration alive even while the user works in
+  // another tab, so the assistant panel can still change the control mode.
   useEffect(() => {
-    if (!pairing || !active || !invoke) return;
+    if (!pairing || !invoke) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       void (async () => {
@@ -419,7 +421,16 @@ export function useBrowserRuntime({
       })();
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [pairing, active, invoke]);
+  }, [pairing, invoke]);
+
+  // The assistant panel asks this runtime to change the control mode, so the
+  // verified register + managed-control flow stays in exactly one place.
+  useEffect(() => {
+    return browserControlChannel.onAction(action => {
+      if (action.profileId !== profileId) return;
+      void setMode(action.mode);
+    });
+  }, [profileId, setMode]);
 
   // Claim status must keep tracking while the user works elsewhere: the tab
   // strip and the assistant panel both report this tab's real attachment.

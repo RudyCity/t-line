@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { tauriInvoke } from './useBrowserRuntime';
+import { FrameRateMeter } from '../../services/browserPreviewSettings';
 
 export type BrowserPreviewStatus = 'unsupported' | 'idle' | 'live' | 'paused';
 
@@ -9,7 +10,7 @@ export type BrowserPreviewStatus = 'unsupported' | 'idle' | 'live' | 'paused';
  * This is a read-only mirror: no input is forwarded and nothing is written to
  * the page. Polling pauses whenever the surface is hidden, and the loop backs
  * off instead of hammering a browser that cannot produce frames while its
- * window is hidden.
+ * window is hidden. The measured frame rate is returned as honest live evidence.
  */
 export function useBrowserPreview({
   enabled,
@@ -23,11 +24,14 @@ export function useBrowserPreview({
   generation: string;
   targetId: string;
   intervalMs?: number;
-}): { frame: string | null; status: BrowserPreviewStatus; error: string } {
+}): { frame: string | null; status: BrowserPreviewStatus; error: string; fps: number } {
   const invoke = useMemo(() => tauriInvoke(), []);
   const [frame, setFrame] = useState<string | null>(null);
   const [status, setStatus] = useState<BrowserPreviewStatus>(invoke ? 'idle' : 'unsupported');
   const [error, setError] = useState('');
+  const [fps, setFps] = useState(0);
+  const meterRef = useRef<FrameRateMeter | null>(null);
+  if (!meterRef.current) meterRef.current = new FrameRateMeter();
 
   useEffect(() => {
     if (!invoke || !enabled || !profileId || !generation || !targetId) {
@@ -57,6 +61,11 @@ export function useBrowserPreview({
         setFrame(`data:image/jpeg;base64,${raw}`);
         setStatus('live');
         setError('');
+        const meter = meterRef.current;
+        if (meter) {
+          meter.record();
+          setFps(meter.fps());
+        }
         failures = 0;
         schedule(intervalMs);
       } catch (cause) {
@@ -75,5 +84,5 @@ export function useBrowserPreview({
     };
   }, [invoke, enabled, profileId, generation, targetId, intervalMs]);
 
-  return { frame, status, error };
+  return { frame, status, error, fps };
 }

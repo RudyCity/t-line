@@ -1,19 +1,45 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, ChevronDown, ChevronRight, Globe, MousePointerClick, TriangleAlert } from 'lucide-react';
+import {
+  Activity, Bot, ChevronDown, ChevronRight, Globe, Gauge, Hand, MousePointerClick, TriangleAlert,
+} from 'lucide-react';
 import { useBrowserPresence } from '../../hooks/useBrowserPresence';
+import { useBrowserPreviewSettings } from '../../hooks/useBrowserPreviewSettings';
 import { browserTabChannel } from '../../services/browserTabChannel';
+import { browserControlChannel, type BrowserControlMode } from '../../services/browserControlChannel';
+import { PREVIEW_INTERVAL_OPTIONS } from '../../services/browserPreviewSettings';
+import type { BrowserPresence } from '../../services/browserPresence';
 import { useBrowserPreview } from './useBrowserPreview';
 import { useChatBrowserDock } from './useChatBrowserDock';
+import { activityLabel, usePageActivity } from './usePageActivity';
 
 type PreviewMode = 'mirror' | 'native';
 
 const COLLAPSED_KEY = 'tline-live-browser-collapsed';
+const PROFILE_KEY = 'tline-live-browser-profile';
+const CONTROL_TIMEOUT_MS = 8000;
 
-function readCollapsed(): boolean {
+function readStored(key: string): string {
   try {
-    return localStorage.getItem(COLLAPSED_KEY) === '1';
+    return localStorage.getItem(key) ?? '';
   } catch {
-    return false;
+    return '';
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage may be unavailable in hardened embeds */
+  }
+}
+
+function entryLabel(entry: BrowserPresence): string {
+  if (entry.title) return entry.title;
+  try {
+    return new URL(entry.url).host || 'Browser';
+  } catch {
+    return 'Browser';
   }
 }
 
@@ -25,39 +51,56 @@ function readCollapsed(): boolean {
  * - Native: the real window is re-hosted over this panel's viewport, fully
  *   interactive, and handed back the moment the card leaves the screen.
  *
- * Both modes stay honest about attachment: the card never claims an agent is
- * driving the page unless a verified CDP claim exists.
+ * The card never claims more than it can prove: "agent attached" comes from a
+ * verified CDP claim, and page activity is labelled as page activity because
+ * CDP input and human input are indistinguishable in Chromium.
  */
 export default function LiveBrowserCard() {
   const presences = useBrowserPresence();
+  const { intervalId, intervalMs, cycleInterval } = useBrowserPreviewSettings();
   const [mode, setMode] = useState<PreviewMode>('mirror');
-  const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
+  const [collapsed, setCollapsed] = useState<boolean>(() => readStored(COLLAPSED_KEY) === '1');
+  const [selectedProfileId, setSelectedProfileId] = useState<string>(() => readStored(PROFILE_KEY));
+  const [pendingMode, setPendingMode] = useState<BrowserControlMode | null>(null);
+  const [controlError, setControlError] = useState('');
   const viewportRef = useRef<HTMLDivElement>(null);
+  const pendingTimerRef = useRef<number>(0);
 
   const entries = useMemo(
     () => Array.from(presences.values()).sort((left, right) => right.updatedAt - left.updatedAt),
     [presences],
   );
   const active = useMemo(
-    () => entries.find(entry => entry.claim !== null) ?? entries[0] ?? null,
-    [entries],
+    () => entries.find(entry => entry.profileId === selectedProfileId)
+      ?? entries.find(entry => entry.claim !== null)
+      ?? entries[0]
+      ?? null,
+    [entries, selectedProfileId],
   );
   const attached = active?.claim ?? null;
   const canNative = active?.docked === true && Boolean(active?.generation);
   const needsTarget = Boolean(active?.targetId);
+  const controlMode = active?.controlMode ?? null;
 
   const mirrorEnabled = mode === 'mirror' && !collapsed && Boolean(active) && needsTarget;
-  const { frame, status, error } = useBrowserPreview({
+  const { frame, status, error, fps } = useBrowserPreview({
     enabled: mirrorEnabled,
     profileId: active?.profileId ?? '',
     generation: active?.generation ?? '',
     targetId: active?.targetId ?? '',
+    intervalMs,
   });
   const nativeActive = useChatBrowserDock({
     enabled: mode === 'native' && !collapsed && canNative,
     profileId: active?.profileId ?? '',
     generation: active?.generation ?? '',
     viewportRef,
+  });
+  const activity = usePageActivity({
+    enabled: !collapsed && Boolean(attached) && needsTarget,
+    profileId: active?.profileId ?? '',
+    generation: active?.generation ?? '',
+    targetId: active?.targetId ?? '',
   });
 
   // A verified attachment is the moment this surface becomes worth attention.
@@ -69,16 +112,35 @@ export default function LiveBrowserCard() {
     if (mode === 'native' && !canNative) setMode('mirror');
   }, [mode, canNative]);
 
+  // Resolve a card-initiated control change once the runtime confirms it.
+  useEffect(() => {
+    if (!pendingMode) return;
+    if (controlMode === pendingMode) {
+      setPendingMode(null);
+      setControlError('');
+      window.clearTimeout(pendingTimerRef.current);
+      return;
+    }
+    pendingTimerRef.current = window.setTimeout(() => {
+      setPendingMode(null);
+      setControlError('Core did not confirm the control mode.');
+    }, CONTROL_TIMEOUT_MS);
+    return () => window.clearTimeout(pendingTimerRef.current);
+  }, [pendingMode, controlMode]);
+
+  useEffect(() => () => window.clearTimeout(pendingTimerRef.current), []);
+
   const toggleCollapsed = useCallback(() => {
     setCollapsed(current => {
       const next = !current;
-      try {
-        localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
-      } catch {
-        /* storage may be unavailable in hardened embeds */
-      }
+      writeStored(COLLAPSED_KEY, next ? '1' : '0');
       return next;
     });
+  }, []);
+
+  const selectProfile = useCallback((profileId: string) => {
+    setSelectedProfileId(profileId);
+    writeStored(PROFILE_KEY, profileId);
   }, []);
 
   const focusTab = useCallback(() => {
@@ -87,14 +149,23 @@ export default function LiveBrowserCard() {
     browserTabChannel.emitAction({ type: 'focus_tab', tabId: active.tabId });
   }, [active]);
 
+  const requestControl = useCallback((next: BrowserControlMode) => {
+    if (!active) return;
+    setControlError('');
+    setPendingMode(next);
+    browserControlChannel.emitAction({ type: 'set_control_mode', profileId: active.profileId, mode: next });
+  }, [active]);
+
   if (!active) return null;
 
   const modeLabel = mode === 'native'
     ? (nativeActive ? 'Native · interactive' : 'Native · unavailable')
     : status === 'live' ? 'Mirror · live' : status === 'paused' ? 'Mirror · paused' : 'Mirror · loading';
-  const badgeLabel = attached
-    ? `${attached.agentId} · ${attached.mode}`
-    : 'No agent attached';
+  const badgeLabel = attached ? `${attached.agentId} · ${attached.mode}` : 'No agent attached';
+  const activityText = attached ? activityLabel(activity) : 'Activity idle';
+  const targetMode: BrowserControlMode = controlMode === 'human' ? 'agent' : 'human';
+  const controlLabel = targetMode === 'human' ? 'Take control' : 'Return to agent';
+  const busy = pendingMode !== null;
 
   return (
     <section
@@ -112,7 +183,28 @@ export default function LiveBrowserCard() {
           {attached && <span className="tab-agent-dot text-[var(--color-primary)]" aria-hidden />}
           <span className="truncate max-w-[220px]">{badgeLabel}</span>
         </span>
+        <span
+          className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--text-muted)]"
+          title={activity.status === 'error' ? activity.error : 'Read-only page activity probe'}
+        >
+          <Activity size={10} aria-hidden />
+          <span className="tabular-nums truncate max-w-[160px]">{activityText}</span>
+        </span>
         <span className="flex-1" />
+        {attached && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => requestControl(targetMode)}
+            className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-[var(--border-color)] px-2 text-[10px] text-[var(--text-main)] transition-colors duration-200 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] active:scale-[0.975] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] disabled:opacity-40"
+            title={targetMode === 'human'
+              ? 'Pause agent writes on this tab'
+              : 'Let the agent write to this tab again'}
+          >
+            {targetMode === 'human' ? <Hand size={11} aria-hidden /> : <Bot size={11} aria-hidden />}
+            {busy ? 'Waiting…' : controlLabel}
+          </button>
+        )}
         <div
           role="group"
           aria-label="Preview mode"
@@ -133,7 +225,7 @@ export default function LiveBrowserCard() {
           <button
             type="button"
             aria-pressed={mode === 'native'}
-            onClick={() => { setMode('native'); }}
+            onClick={() => setMode('native')}
             disabled={!canNative}
             title={canNative ? 'Host the real browser window in this panel' : 'Only a docked desktop browser can be hosted here'}
             className={`inline-flex h-6 items-center gap-1 border-l border-[var(--border-color)] px-2 text-[10px] transition-colors duration-200 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] disabled:opacity-40 ${
@@ -163,6 +255,45 @@ export default function LiveBrowserCard() {
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
         </button>
       </div>
+
+      {!collapsed && entries.length > 1 && (
+        <div
+          role="tablist"
+          aria-label="Browser tabs"
+          className="flex items-center gap-1 overflow-x-auto px-4 pb-2"
+        >
+          {entries.map(entry => {
+            const selected = entry.profileId === active.profileId;
+            return (
+              <button
+                key={entry.profileId}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => selectProfile(entry.profileId)}
+                onKeyDown={(event) => {
+                  const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                  if (!delta) return;
+                  event.preventDefault();
+                  const index = entries.findIndex(item => item.profileId === entry.profileId);
+                  const next = entries[(index + delta + entries.length) % entries.length];
+                  if (next) selectProfile(next.profileId);
+                }}
+                title={entry.url || entryLabel(entry)}
+                className={`inline-flex h-6 max-w-[180px] shrink-0 items-center gap-1 rounded-[4px] border px-2 text-[10px] transition-colors duration-200 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${
+                  selected
+                    ? 'border-[var(--color-primary)] text-[var(--text-main)]'
+                    : 'border-transparent text-[var(--text-muted)] hover:border-[var(--border-color)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                {entry.claim && <span className="tab-agent-dot text-[var(--color-primary)]" aria-hidden />}
+                <span className="truncate">{entryLabel(entry)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {!collapsed && (
         <div
@@ -222,6 +353,20 @@ export default function LiveBrowserCard() {
       <div className="flex items-center gap-2 px-4 pb-2 font-mono text-[10px] text-[var(--text-muted)]">
         <span className="truncate" title={active.url || undefined}>{active.url || 'No navigation yet'}</span>
         <span className="flex-1" />
+        {controlError && <span className="text-[var(--color-warning)] truncate max-w-[200px]" title={controlError}>{controlError}</span>}
+        <button
+          type="button"
+          onClick={cycleInterval}
+          aria-label={`Preview refresh interval ${(intervalMs / 1000).toFixed(2)} seconds`}
+          title={`Mirror refresh: ${(intervalMs / 1000).toFixed(2)}s — click to change (${PREVIEW_INTERVAL_OPTIONS.map(option => option.label).join(' / ')})`}
+          className="inline-flex items-center gap-1 rounded-[4px] px-1 text-[10px] text-[var(--text-muted)] transition-colors duration-200 hover:text-[var(--text-main)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+        >
+          <Gauge size={10} aria-hidden />
+          <span className="tabular-nums">{intervalId === 'balanced' ? '0.55s' : `${(intervalMs / 1000).toFixed(1)}s`}</span>
+        </button>
+        {mode === 'mirror' && (
+          <span className="tabular-nums shrink-0" title="Measured mirror frame rate">{fps.toFixed(1)} fps</span>
+        )}
         <span className="tabular-nums shrink-0">{modeLabel}</span>
       </div>
     </section>

@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, X, FileCode, Terminal as TerminalIcon, GitCompare, ArrowUp, ArrowDown } from 'lucide-react';
+import { Search, X, FileCode, Terminal as TerminalIcon, GitCompare, ArrowUp, ArrowDown, Bot } from 'lucide-react';
 import { GitBranchIcon } from './GitBranchIcon';
 import { TabData, TerminalInstanceData } from '../hooks/useTerminals';
+import { useBrowserPresence } from '../hooks/useBrowserPresence';
+import { tabProfileId } from './browser/browserTypes';
 
 interface TabsDropdownProps {
   filteredTabs: TabData[];
@@ -30,6 +32,7 @@ export const TabsDropdown: React.FC<TabsDropdownProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const browserPresenceByProfile = useBrowserPresence();
 
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -188,6 +191,12 @@ export const TabsDropdown: React.FC<TabsDropdownProps> = ({
             const isHighlighted = highlightedIndex === index;
             const branch = getTabGitBranch(t);
             const originalIndex = filteredTabs.findIndex(ft => ft.id === t.id);
+            const agentClaim = t.type === 'browser'
+              ? browserPresenceByProfile.get(tabProfileId(t.id))?.claim ?? null
+              : null;
+            const agentLabel = agentClaim
+              ? `Agent attached · ${agentClaim.agentId} · ${agentClaim.mode}`
+              : '';
 
             // Path/Details subtitle
             let details = '';
@@ -232,6 +241,14 @@ export const TabsDropdown: React.FC<TabsDropdownProps> = ({
                       </span>
                     )}
                   </div>
+
+                  {/* Agent attachment badge */}
+                  {agentClaim && (
+                    <span className="tab-agent-badge" role="img" aria-label={agentLabel} title={agentLabel}>
+                      <span className="tab-agent-dot" aria-hidden />
+                      <Bot size={9} aria-hidden />
+                    </span>
+                  )}
 
                   {/* Git branch badge */}
                   {branch && (

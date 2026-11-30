@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import {
   Plus, Terminal as TerminalIcon, FileCode, Settings, LogOut, X,
   ZoomIn, ZoomOut, Globe, ExternalLink, Copy, Check, Info, RefreshCw,
-  LayoutGrid, GitCompare, Zap, HelpCircle, Link as LinkIcon, Server
+  LayoutGrid, GitCompare, Zap, HelpCircle, Link as LinkIcon, Server, Bot
 } from 'lucide-react';
 import { TabData, TerminalInstanceData, WorkspaceInfo } from '../hooks/useTerminals';
+import { useBrowserPresence } from '../hooks/useBrowserPresence';
+import { tabProfileId } from './browser/browserTypes';
 import { Select } from './Form';
 import { MultiTunnelStatus } from '../hooks/useTunnel';
 
@@ -108,6 +110,7 @@ export function RightSidebar({
   const [copied, setCopied] = useState(false);
   const [chainInfo, setChainInfo] = useState<WorkspaceChainInfo | null>(propActiveChain || null);
   const [activeNodeId, setActiveNodeId] = useState<string>(propActiveNodeId || '');
+  const browserPresenceByProfile = useBrowserPresence();
 
   useEffect(() => {
     if (propActiveChain) setChainInfo(propActiveChain);
@@ -192,6 +195,12 @@ export function RightSidebar({
               const focusedInst = !isFile && t.focusedTerminalId ? terminalInstances[t.focusedTerminalId] : null;
               const shellType = focusedInst?.shellType || '';
               const isActive = activeTabId === t.id;
+              const agentClaim = t.type === 'browser'
+                ? browserPresenceByProfile.get(tabProfileId(t.id))?.claim ?? null
+                : null;
+              const agentLabel = agentClaim
+                ? `Agent attached · ${agentClaim.agentId} · ${agentClaim.mode}`
+                : '';
 
               return (
                 <div
@@ -219,6 +228,17 @@ export function RightSidebar({
                       <TerminalIcon size={13} className={isActive ? 'text-[var(--color-primary)]' : 'text-[var(--text-muted)]'} />
                     )}
                     <span className="text-xs font-semibold truncate">{t.name}</span>
+                    {agentClaim && (
+                      <span
+                        className="tab-agent-badge"
+                        role="img"
+                        aria-label={agentLabel}
+                        title={agentLabel}
+                      >
+                        <span className="tab-agent-dot" aria-hidden />
+                        <Bot size={9} aria-hidden />
+                      </span>
+                    )}
                     {shellType && (
                       <span className="text-[9px] font-mono opacity-50">({shellType})</span>
                     )}

@@ -157,6 +157,126 @@ pub fn capture_screenshot(port: u16, target_id: &str, quality: u8) -> Result<Str
     validated_frame(data)
 }
 
+/// What a page is doing right now, for the assistant panel's activity chip.
+///
+/// Input dispatched through CDP and real human input carry the same
+/// `isTrusted` flag in Chromium, so this deliberately reports *page activity*
+/// and never claims which actor produced it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageActivity {
+    pub url: String,
+    pub title: String,
+    pub ready_state: String,
+    pub input_kind: String,
+    pub input_age_ms: i64,
+    pub mutations: u64,
+}
+
+const READY_STATES: [&str; 3] = ["loading", "interactive", "complete"];
+const INPUT_KINDS: [&str; 4] = ["", "click", "typing", "scroll"];
+const MAX_URL_LEN: usize = 2048;
+const MAX_TITLE_LEN: usize = 256;
+const MAX_INPUT_AGE_MS: i64 = 86_400_000;
+const MAX_MUTATIONS: u64 = 1_000_000_000;
+
+/// Installed once per document; every later call only reads the snapshot.
+const ACTIVITY_PROBE: &str = r#"(() => {
+  var w = window;
+  if (!w.__tlineProbe) {
+    w.__tlineProbe = { lastAt: 0, lastKind: '', mutations: 0 };
+    var mark = function (kind) {
+      return function () { w.__tlineProbe.lastAt = Date.now(); w.__tlineProbe.lastKind = kind; };
+    };
+    w.addEventListener('pointerdown', mark('click'), true);
+    w.addEventListener('keydown', mark('typing'), true);
+    w.addEventListener('wheel', mark('scroll'), true);
+    if (w.MutationObserver) {
+      new MutationObserver(function (records) { w.__tlineProbe.mutations += records.length; })
+        .observe(document.documentElement || document, { childList: true, subtree: true, attributes: true });
+    }
+  }
+  var p = w.__tlineProbe;
+  return {
+    url: String(location.href),
+    title: String(document.title || ''),
+    readyState: String(document.readyState || ''),
+    inputKind: String(p.lastKind || ''),
+    inputAgeMs: p.lastAt ? (Date.now() - p.lastAt) : -1,
+    mutations: p.mutations | 0
+  };
+})()"#;
+
+fn sanitized_activity(value: &Value) -> Result<PageActivity, String> {
+    let text = |key: &str| -> Result<String, String> {
+        value
+            .get(key)
+            .and_then(|field| field.as_str())
+            .map(|field| field.to_string())
+            .ok_or_else(|| "Browser returned an incomplete page activity snapshot.".to_string())
+    };
+    let url = text("url")?;
+    if url.is_empty()
+        || url.len() > MAX_URL_LEN
+        || !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("about:"))
+    {
+        return Err("Browser returned an untrusted page address.".into());
+    }
+    let title = text("title")?;
+    if title.len() > MAX_TITLE_LEN {
+        return Err("Browser returned an oversized page title.".into());
+    }
+    let ready_state = text("readyState")?;
+    if !READY_STATES.contains(&ready_state.as_str()) {
+        return Err("Browser returned an unknown document state.".into());
+    }
+    let input_kind = text("inputKind")?;
+    if !INPUT_KINDS.contains(&input_kind.as_str()) {
+        return Err("Browser returned an unknown input kind.".into());
+    }
+    let input_age_ms = value
+        .get("inputAgeMs")
+        .and_then(|field| field.as_i64())
+        .ok_or_else(|| "Browser returned an invalid input age.".to_string())?;
+    if input_age_ms < -1 || input_age_ms > MAX_INPUT_AGE_MS {
+        return Err("Browser returned an invalid input age.".into());
+    }
+    let mutations = value
+        .get("mutations")
+        .and_then(|field| field.as_u64())
+        .ok_or_else(|| "Browser returned an invalid mutation counter.".to_string())?;
+    if mutations > MAX_MUTATIONS {
+        return Err("Browser returned an invalid mutation counter.".into());
+    }
+    Ok(PageActivity {
+        url,
+        title,
+        ready_state,
+        input_kind,
+        input_age_ms,
+        mutations,
+    })
+}
+
+/// Reads the read-only activity snapshot from the verified page target.
+pub fn page_activity(port: u16, target_id: &str) -> Result<PageActivity, String> {
+    let result = page_command(
+        port,
+        target_id,
+        "Runtime.evaluate",
+        json!({
+            "expression": ACTIVITY_PROBE,
+            "returnByValue": true,
+            "awaitPromise": false,
+        }),
+    )?;
+    let value = result
+        .get("result")
+        .and_then(|node| node.get("value"))
+        .ok_or_else(|| "Browser returned no page activity snapshot.".to_string())?;
+    sanitized_activity(value)
+}
+
 /// Applies a toolbar action to the verified page target.
 pub fn apply_action(
     port: u16,
@@ -226,5 +346,45 @@ mod tests {
         assert!(validated_frame(&"A".repeat(200)).is_ok());
         assert!(validated_frame(&"<script>alert(1)</script>".repeat(20)).is_err());
         assert!(validated_frame(&"A".repeat(MAX_SCREENSHOT_BYTES + 1)).is_err());
+    }
+
+    fn activity(url: &str, state: &str, input: &str, age: i64, mutations: u64) -> Value {
+        json!({
+            "url": url,
+            "title": "Example",
+            "readyState": state,
+            "inputKind": input,
+            "inputAgeMs": age,
+            "mutations": mutations,
+        })
+    }
+
+    #[test]
+    fn activity_snapshots_are_sanitized() {
+        let parsed = sanitized_activity(&activity("https://example.com/app", "complete", "click", 1200, 42))
+            .expect("valid snapshot");
+        assert_eq!(parsed.url, "https://example.com/app");
+        assert_eq!(parsed.input_kind, "click");
+        assert_eq!(parsed.input_age_ms, 1200);
+        assert_eq!(parsed.mutations, 42);
+
+        assert!(sanitized_activity(&activity("https://example.com", "complete", "", -1, 0)).is_ok());
+        assert!(sanitized_activity(&activity("about:blank", "complete", "", -1, 0)).is_ok());
+        assert!(sanitized_activity(&activity("javascript:alert(1)", "complete", "", -1, 0)).is_err());
+        assert!(sanitized_activity(&activity("file:///c:/secret", "complete", "", -1, 0)).is_err());
+        assert!(sanitized_activity(&activity(&format!("https://{}", "a".repeat(MAX_URL_LEN)), "complete", "", -1, 0)).is_err());
+        assert!(sanitized_activity(&activity("https://example.com", "bogus", "", -1, 0)).is_err());
+        assert!(sanitized_activity(&activity("https://example.com", "complete", "paste", -1, 0)).is_err());
+        assert!(sanitized_activity(&activity("https://example.com", "complete", "", -5, 0)).is_err());
+        assert!(sanitized_activity(&json!({ "url": "https://example.com" })).is_err());
+    }
+
+    #[test]
+    fn activity_probe_is_read_only() {
+        assert!(ACTIVITY_PROBE.contains("__tlineProbe"));
+        assert!(ACTIVITY_PROBE.contains("MutationObserver"));
+        for forbidden in ["fetch(", "XMLHttpRequest", "location.href =", "Page.navigate", "document.write"] {
+            assert!(!ACTIVITY_PROBE.contains(forbidden), "probe must not call {forbidden}");
+        }
     }
 }
