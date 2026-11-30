@@ -1,3 +1,11 @@
+## [1.3.768] - 2026-11-30
+
+### Per-Route JSON Body Limits and Actionable 413 Responses
+- **Route-by-route body budget**: new `backend/src/jsonBodyLimits.ts` owns the rule table. The global limit stays at body-parser's 100 KB; scoped parsers now cover `/api/sync/state` (2 MB), `/api/fs/write` (10 MB, editor file contents), `/api/superagent/sessions`, `/api/superagent/history`, `/api/superagent/input-history` and `/api/superagent/memory` (2 MB), `/api/superagent/documents` (5 MB) and `/api/superagent/studio` (4 MB, with the inner proxy keeping its 1 MB / 1.6 MB / 3 MB caps).
+- **Why it mattered**: live logs held 16 rejected `POST /api/superagent/sessions` calls (102-139 KB) for workspace `G:\project\cika` while the client retried with growing payloads, and `/api/fs/write` could never save a file above roughly 100 KB. Both failed before reaching their handlers.
+- **Actionable 413/400**: body-parser failures now answer `{ error, endpoint, limit, hint }` where the hint names the endpoint's reason, and the log line records method, path, content-length, effective limit and reason.
+- **Tests**: `backend/tests/jsonBodyLimits.test.ts` (8 tests, part of `bun run test`) covers segment-aligned rule matching, default fallback (including lookalike paths), acceptance above 100 KB on widened routes, rejection that still reports the widened limit, and the JSON 400 for malformed bodies.
+- **Verification**: `bun run --filter backend build` exit 0; the new suite 8 passed; live probes on :5779 - 150 KB `POST /api/browser/open` -> 413 `{"limit":"100kb"}` with hint, 3 MB `POST /api/superagent/sessions` -> 413 `{"limit":"2mb"}` with the session hint, 400 KB `POST /api/fs/write` -> 200 writing exactly 400000 bytes.
 ## [1.3.770] - 2026-11-30
 
 ### Verified Agent Presence on Browser Tabs and a Live Browser in the Assistant Panel
