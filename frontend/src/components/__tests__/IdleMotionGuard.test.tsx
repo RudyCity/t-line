@@ -101,7 +101,8 @@ describe('idle motion budget', () => {
     localStorage.setItem('tline-calm-motion', 'minimal');
     render(<InterfaceMotionSetting />);
 
-    fireEvent.change(screen.getByLabelText('Interface motion'), { target: { value: 'off' } });
+    fireEvent.click(screen.getByRole('combobox', { name: /Interface motion/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Off' }));
 
     expect(localStorage.getItem('tline-calm-motion')).toBe('off');
     expect(document.documentElement.dataset.calmMotion).toBe('off');

@@ -1,5 +1,6 @@
 import React from 'react';
 import { applyCalmPreferences, type CalmMotion } from '../../hooks/useThemeAndFonts';
+import { Select } from '../Form';
 import {
   MOTION_STORAGE_KEY,
   hasExplicitMotionPreference,
@@ -49,18 +50,18 @@ export const InterfaceMotionSetting: React.FC = () => {
           Off stops ambient animation in every theme, which keeps the desktop window idle and the GPU cool.
         </p>
       </div>
-      <label className="flex flex-col gap-1 text-xs text-[var(--text-main)]">
-        Animation
-        <select
-          aria-label="Interface motion"
+      <div className="flex flex-col gap-1 text-xs text-[var(--text-main)]">
+        <span>Animation</span>
+        <Select
+          ariaLabel="Interface motion"
           value={motion}
-          onChange={(event) => update(event.target.value as CalmMotion)}
-          className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-sidebar)] px-3 py-2 text-sm"
-        >
-          <option value="minimal">Minimal</option>
-          <option value="off">Off</option>
-        </select>
-      </label>
+          onChange={(nextValue) => update(nextValue as CalmMotion)}
+          options={[
+            { value: 'minimal', label: 'Minimal' },
+            { value: 'off', label: 'Off' },
+          ]}
+        />
+      </div>
       <p className="text-[11px] text-[var(--text-muted)]">
         {followsDeviceDefault
           ? `Following this device's default (${motion === 'off' ? 'Off' : 'Minimal'}) because ${motion === 'off' ? deviceReason : 'no ambient-motion restriction applies'}. Choosing a value saves an explicit preference.`

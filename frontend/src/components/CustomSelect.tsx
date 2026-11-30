@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { ChevronDown, Check, Search } from 'lucide-react';
 
 export interface SelectOption {
@@ -20,6 +20,8 @@ export interface CustomSelectProps {
   required?: boolean;
   align?: 'top' | 'bottom';
   variant?: 'default' | 'minimal';
+  /** Opts the trigger and popover into the WAI-ARIA combobox/listbox pattern. */
+  ariaLabel?: string;
 }
 
 export const CustomSelect: React.FC<CustomSelectProps> = ({
@@ -32,6 +34,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   className = '',
   align = 'bottom',
   variant = 'default',
+  ariaLabel,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -40,6 +43,11 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   const listRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isKeyboardNavRef = useRef(false);
+  const baseId = useId();
+  const accessible = Boolean(ariaLabel);
+  const triggerId = `${baseId}-trigger`;
+  const listboxId = `${baseId}-listbox`;
+  const valueDescriptionId = `${baseId}-value`;
 
   // Close when clicking outside
   useEffect(() => {
@@ -101,7 +109,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
           ? (listRef.current.children[activeIndex + 1] as HTMLElement)
           : activeEl;
         
-        if (elementToScroll) {
+        if (elementToScroll && typeof elementToScroll.scrollIntoView === 'function') {
           elementToScroll.scrollIntoView({
             block: 'nearest',
           });
@@ -183,6 +191,13 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         type="button"
         onClick={toggleDropdown}
         disabled={disabled}
+        id={accessible ? triggerId : undefined}
+        role={accessible ? 'combobox' : undefined}
+        aria-haspopup={accessible ? 'listbox' : undefined}
+        aria-expanded={accessible ? isOpen : undefined}
+        aria-label={accessible ? ariaLabel : undefined}
+        aria-controls={accessible ? listboxId : undefined}
+        aria-describedby={accessible ? valueDescriptionId : undefined}
         className={variant === 'minimal'
           ? `flex items-center justify-between w-full text-[10px] font-semibold font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors duration-150 text-left outline-none cursor-pointer select-none py-0.5 pr-3 pl-0`
           : `flex items-center justify-between w-full border border-[var(--border-color)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] transition-all duration-200 text-left outline-none cursor-pointer
@@ -203,6 +218,12 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
           className={`text-[var(--text-muted)] transition-transform duration-200 flex-shrink-0 ml-1 ${isOpen ? 'transform rotate-180' : ''}`}
         />
       </button>
+
+      {accessible && (
+        <span id={valueDescriptionId} className="sr-only">
+          Current value: {selectedOption ? selectedOption.label : placeholder}
+        </span>
+      )}
 
       {isOpen && (
         <div
@@ -234,6 +255,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
           <div
             ref={listRef}
+            id={accessible ? listboxId : undefined}
+            role={accessible ? 'listbox' : undefined}
+            aria-label={accessible ? ariaLabel : undefined}
             className="overflow-y-auto py-1 max-h-48"
           >
             {filteredOptions.length === 0 ? (
@@ -250,6 +274,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                     key={opt.value}
                     type="button"
                     disabled={opt.disabled}
+                    id={accessible ? `${baseId}-option-${index}` : undefined}
+                    role={accessible ? 'option' : undefined}
+                    aria-selected={accessible ? isSelected : undefined}
                     onClick={() => handleSelectOption(opt)}
                     onMouseEnter={() => {
                       if (!opt.disabled) {

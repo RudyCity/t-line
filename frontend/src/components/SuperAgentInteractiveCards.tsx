@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check, X, AlertTriangle, FileText, ChevronDown, ChevronUp, Coins } from 'lucide-react';
-import { useTokenStripEnabled } from '../hooks/useChatMetaPreferences';
+import { useChatMetaPreferences } from '../hooks/useChatMetaPreferences';
 import { CaptionItem, CaptionStrip } from './chatMeta/CaptionStrip';
 import { AccessibleTooltip } from './chatMeta/AccessibleTooltip';
 
@@ -465,13 +465,19 @@ function formatDuration(ms: number): string {
 }
 
 export function TokenUsageCard({ tokenUsage, modelName }: { tokenUsage: TokenUsageData; modelName?: string }) {
-  const tokenStripEnabled = useTokenStripEnabled();
+  const { tokenStrip, model: showModel, timestamp: showTimestamp } = useChatMetaPreferences();
   const totalTokens = tokenUsage.promptTokens + tokenUsage.completionTokens;
-  if (!tokenStripEnabled || (!tokenUsage.lastUpdated && totalTokens === 0)) return null;
+  if (!tokenStrip || (!tokenUsage.lastUpdated && totalTokens === 0)) return null;
 
   const hasCost = tokenUsage.totalCostUsd > 0;
   const lastDurationMs = tokenUsage.lastDurationMs ?? 0;
   const duration = lastDurationMs > 0 ? formatDuration(lastDurationMs) : '';
+  const model = showModel && modelName ? modelName : '';
+  const updatedAt = tokenUsage.lastUpdated ? new Date(tokenUsage.lastUpdated) : null;
+  const updatedTime =
+    showTimestamp && updatedAt
+      ? `${String(updatedAt.getHours()).padStart(2, '0')}:${String(updatedAt.getMinutes()).padStart(2, '0')}`
+      : '';
 
   const captionParts = [
     `Prompt tokens: ${exactTokenCount.format(tokenUsage.promptTokens)}`,
@@ -480,7 +486,8 @@ export function TokenUsageCard({ tokenUsage, modelName }: { tokenUsage: TokenUsa
   ];
   if (duration) captionParts.push(`Last turn: ${duration}`);
   if (hasCost) captionParts.push(`Estimated cost: $${tokenUsage.totalCostUsd.toFixed(4)}`);
-  if (modelName) captionParts.push(`Model: ${modelName}`);
+  if (model) captionParts.push(`Model: ${model}`);
+  if (updatedTime) captionParts.push(`Updated: ${updatedTime}`);
   const caption = captionParts.join(' · ');
 
   return (
@@ -507,8 +514,9 @@ export function TokenUsageCard({ tokenUsage, modelName }: { tokenUsage: TokenUsa
           Σ <span className="text-[var(--text-main)]">{compactTokenCount.format(totalTokens)}</span>
         </CaptionItem>
         {hasCost && <CaptionItem emphasis>${tokenUsage.totalCostUsd.toFixed(4)}</CaptionItem>}
-        {modelName && <CaptionItem className="truncate max-w-[140px]">{modelName}</CaptionItem>}
+        {model && <CaptionItem className="truncate max-w-[140px]">{model}</CaptionItem>}
         {duration && <CaptionItem>· {duration}</CaptionItem>}
+        {updatedTime && <CaptionItem>· {updatedTime}</CaptionItem>}
       </CaptionStrip>
     </AccessibleTooltip>
   );

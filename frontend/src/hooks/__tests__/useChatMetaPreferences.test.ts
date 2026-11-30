@@ -2,9 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
   CHAT_META_PREF_EVENT,
+  MODEL_KEY,
+  TIMESTAMP_KEY,
   TOKEN_STRIP_KEY,
   isTokenStripEnabled,
+  readChatMetaPreference,
+  readChatMetaPreferences,
+  setChatMetaPreference,
   setTokenStripEnabled,
+  useChatMetaPreferences,
   useTokenStripEnabled,
 } from '../useChatMetaPreferences';
 
@@ -12,13 +18,41 @@ beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
 
 describe('useChatMetaPreferences', () => {
-  it('defaults to enabled when nothing has been stored', () => {
+  it('defaults every chat meta preference to on', () => {
+    expect(TOKEN_STRIP_KEY).toBe('tline-chat-token-strip');
+    expect(readChatMetaPreferences()).toEqual({ tokenStrip: true, model: true, timestamp: true });
     expect(isTokenStripEnabled()).toBe(true);
-    const { result } = renderHook(() => useTokenStripEnabled());
-    expect(result.current).toBe(true);
+
+    const { result } = renderHook(() => useChatMetaPreferences());
+    expect(result.current).toEqual({ tokenStrip: true, model: true, timestamp: true });
   });
 
-  it('persists the off value and updates mounted consumers', () => {
+  it('keeps every preference on its own legacy-compatible storage key', () => {
+    localStorage.setItem(TOKEN_STRIP_KEY, 'off');
+    expect(readChatMetaPreference('tokenStrip')).toBe(false);
+    expect(readChatMetaPreference('model')).toBe(true);
+    expect(readChatMetaPreference('timestamp')).toBe(true);
+
+    localStorage.setItem(MODEL_KEY, 'off');
+    expect(readChatMetaPreferences()).toEqual({ tokenStrip: false, model: false, timestamp: true });
+
+    localStorage.setItem(TIMESTAMP_KEY, 'off');
+    expect(readChatMetaPreferences()).toEqual({ tokenStrip: false, model: false, timestamp: false });
+  });
+
+  it('updates mounted consumers per key without touching the other preferences', () => {
+    const { result } = renderHook(() => useChatMetaPreferences());
+
+    act(() => setChatMetaPreference('model', false));
+    expect(localStorage.getItem(MODEL_KEY)).toBe('off');
+    expect(result.current).toEqual({ tokenStrip: true, model: false, timestamp: true });
+
+    act(() => setChatMetaPreference('model', true));
+    expect(localStorage.getItem(MODEL_KEY)).toBe('on');
+    expect(result.current).toEqual({ tokenStrip: true, model: true, timestamp: true });
+  });
+
+  it('keeps the token strip helpers backwards compatible', () => {
     const { result } = renderHook(() => useTokenStripEnabled());
 
     act(() => setTokenStripEnabled(false));
@@ -32,40 +66,40 @@ describe('useChatMetaPreferences', () => {
   });
 
   it('honours the event detail when storage writes are rejected', () => {
-    const { result } = renderHook(() => useTokenStripEnabled());
+    const { result } = renderHook(() => useChatMetaPreferences());
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError');
     });
 
     try {
-      act(() => setTokenStripEnabled(false));
-      expect(result.current).toBe(false);
-      expect(localStorage.getItem(TOKEN_STRIP_KEY)).toBeNull();
+      act(() => setChatMetaPreference('timestamp', false));
+      expect(result.current).toEqual({ tokenStrip: true, model: true, timestamp: false });
+      expect(localStorage.getItem(TIMESTAMP_KEY)).toBeNull();
     } finally {
       setItemSpy.mockRestore();
     }
   });
 
   it('reacts to a storage event written by another window', () => {
-    const { result } = renderHook(() => useTokenStripEnabled());
+    const { result } = renderHook(() => useChatMetaPreferences());
 
     act(() => {
-      localStorage.setItem(TOKEN_STRIP_KEY, 'off');
-      window.dispatchEvent(new StorageEvent('storage', { key: TOKEN_STRIP_KEY, newValue: 'off' }));
+      localStorage.setItem(MODEL_KEY, 'off');
+      window.dispatchEvent(new StorageEvent('storage', { key: MODEL_KEY, newValue: 'off' }));
     });
 
-    expect(result.current).toBe(false);
+    expect(result.current).toEqual({ tokenStrip: true, model: false, timestamp: true });
   });
 
-  it('broadcasts the new preference through the shared custom event', () => {
+  it('broadcasts the changed key through the shared custom event', () => {
     const listener = vi.fn();
     window.addEventListener(CHAT_META_PREF_EVENT, listener);
 
-    setTokenStripEnabled(false);
+    setChatMetaPreference('model', false);
 
     expect(listener).toHaveBeenCalledTimes(1);
-    const event = listener.mock.calls[0][0] as CustomEvent<{ tokenStripEnabled: boolean }>;
-    expect(event.detail.tokenStripEnabled).toBe(false);
+    const event = listener.mock.calls[0][0] as CustomEvent<{ key: string; enabled: boolean }>;
+    expect(event.detail).toEqual({ key: 'model', enabled: false });
 
     window.removeEventListener(CHAT_META_PREF_EVENT, listener);
   });

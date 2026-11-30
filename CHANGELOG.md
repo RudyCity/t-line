@@ -1,3 +1,14 @@
+## [1.3.782] - 2026-11-30
+
+### Chat Meta Polish: Session ID Tooltip, Shared Display Preferences and Componentized Selects
+- **Session ID tooltip**: the truncated session ID in the chat meta strip now uses the shared `AccessibleTooltip` instead of a native `title`, so the full id is readable on hover and on keyboard focus; Escape, blur and pointer leave dismiss it, and the adjacent copy button keeps its icon/`aria-label` swap.
+- **One preference store for chat cleanliness**: `useChatMetaPreferences` now owns `tline-chat-token-strip`, `tline-chat-show-model` and `tline-chat-show-timestamp` (all default on). Changes apply live through a custom event carrying `{ key, enabled }` plus the `storage` event, a failed storage write no longer breaks the live update, and the existing token-strip helpers are retained so older callers keep working.
+- **Caption timestamp and hideable model**: the caption gained an optional deterministic local `HH:MM` last-turn timestamp, rendered as `· 07:00` in the strip and `Updated: 07:00` in the tooltip and caption, and the model segment can now be hidden; the cost segment keeps its emphasis.
+- **Settings switches apply immediately**: Settings -> Appearance -> Conversation renders three `role="switch"` controls (token strip, model name, last-turn timestamp) through one `PreferenceSwitch` component with a 44px hit area, and each change applies live.
+- **Componentized selects with a combobox contract**: `CustomSelect` gained an opt-in WAI-ARIA contract - `ariaLabel` opts into `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`, `listbox`/`option` roles, `aria-selected` and an announced visually hidden current value - plus a `scrollIntoView` guard for environments without it. The remaining Settings native `<select>` controls (Calm information density, interface motion) now use the shared `Select` from `Form.tsx`, so Settings ships no native selects.
+- **Tooltip fallback coverage**: the new `AccessibleTooltip.test.tsx` covers the `requestAnimationFrame`-unavailable path so the tooltip still reveals where rAF is missing; `TokenUsageCard`, `SessionIdBadge`, `useChatMetaPreferences`, `HybridCalmTheme` and `IdleMotionGuard` tests were updated for the combobox interaction and the new preferences.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; focused seven-file run across `AccessibleTooltip`, `TokenUsageCard`, `SessionIdBadge`, `useChatMetaPreferences`, `HybridCalmTheme`, `IdleMotionGuard` and `MotionPreference` reported `Test Files 7 passed (7)` / `Tests 53 passed (53)` exit 0, with `SettingsModalMotionControl` 1/1 passed; every touched file stays under the 1000-line limit (largest 524).
+
 ## [1.3.781] - 2026-11-30
 
 ### Ambient Guard Covers the Monitor State Module

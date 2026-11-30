@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TokenUsageCard } from '../SuperAgentInteractiveCards';
 import type { TokenUsageData } from '../SuperAgentInteractiveCards';
-import { TOKEN_STRIP_KEY, setTokenStripEnabled } from '../../hooks/useChatMetaPreferences';
+import { TOKEN_STRIP_KEY, MODEL_KEY, TIMESTAMP_KEY, setTokenStripEnabled } from '../../hooks/useChatMetaPreferences';
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -13,6 +13,11 @@ const usage: TokenUsageData = {
   totalCostUsd: 0.0421,
   lastUpdated: 1,
 };
+
+function expectedUpdated(lastUpdated: number): string {
+  const at = new Date(lastUpdated);
+  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+}
 
 describe('TokenUsageCard minimalist strip', () => {
   it('renders compact prompt, completion and total token counts', () => {
@@ -37,13 +42,41 @@ describe('TokenUsageCard minimalist strip', () => {
     expect(screen.queryByRole('group')).toBeNull();
   });
 
-  it('exposes exact counts, cost and model to assistive technology', () => {
+  it('exposes exact counts, cost, model and last update time to assistive technology', () => {
     render(<TokenUsageCard tokenUsage={usage} modelName="Claude Sonnet" />);
     expect(
       screen.getByRole('group', {
-        name: 'Prompt tokens: 12,480 · Completion tokens: 3,905 · Total tokens: 16,385 · Estimated cost: $0.0421 · Model: Claude Sonnet',
+        name: `Prompt tokens: 12,480 · Completion tokens: 3,905 · Total tokens: 16,385 · Estimated cost: $0.0421 · Model: Claude Sonnet · Updated: ${expectedUpdated(1)}`,
       })
     ).toBeTruthy();
+  });
+
+  it('shows the last turn timestamp when the preference is on', () => {
+    const { container } = render(<TokenUsageCard tokenUsage={usage} />);
+    expect(container.textContent).toContain(`· ${expectedUpdated(1)}`);
+  });
+
+  it('hides the last turn timestamp when the preference is off', () => {
+    localStorage.setItem(TIMESTAMP_KEY, 'off');
+    const { container } = render(<TokenUsageCard tokenUsage={usage} />);
+    expect(container.textContent).not.toMatch(/\d{1,2}:\d{2}/);
+  });
+
+  it('omits the last turn timestamp when no update time was recorded', () => {
+    const { container } = render(<TokenUsageCard tokenUsage={{ ...usage, lastUpdated: undefined }} />);
+    expect(container.textContent).not.toMatch(/\d{1,2}:\d{2}/);
+  });
+
+  it('hides the model segment when the model preference is off', () => {
+    localStorage.setItem(MODEL_KEY, 'off');
+    const { container } = render(<TokenUsageCard tokenUsage={usage} modelName="Claude Sonnet" />);
+    expect(container.textContent).not.toContain('Claude Sonnet');
+    expect(screen.getByRole('group')).toBeTruthy();
+  });
+
+  it('shows the model segment by default', () => {
+    const { container } = render(<TokenUsageCard tokenUsage={usage} modelName="Claude Sonnet" />);
+    expect(container.textContent).toContain('Claude Sonnet');
   });
 
   it('renders the last turn duration in seconds, milliseconds and minutes', () => {
@@ -68,7 +101,7 @@ describe('TokenUsageCard minimalist strip', () => {
 
   it('omits the last turn duration when none was recorded', () => {
     const { container } = render(<TokenUsageCard tokenUsage={usage} />);
-    expect(container.textContent).not.toContain('·');
+    expect(container.textContent).not.toMatch(/·\s*\d+(?:\.\d+)?(?:ms|s|m\s\d{2}s)/);
     expect(container.textContent).not.toContain('Last turn');
   });
 

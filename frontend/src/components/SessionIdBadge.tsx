@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { CaptionItem, CaptionStrip } from './chatMeta/CaptionStrip';
+import { AccessibleTooltip } from './chatMeta/AccessibleTooltip';
 
 interface SessionIdBadgeProps {
   sessionId: string;
@@ -26,9 +27,9 @@ export const SessionIdBadge: React.FC<SessionIdBadgeProps> = ({ sessionId }) => 
 
   return (
     <CaptionStrip className="select-none tracking-wider">
-      <CaptionItem className="max-w-[200px] truncate" title={sessionId}>
-        {sessionId}
-      </CaptionItem>
+      <AccessibleTooltip content={<span className="break-all">{sessionId}</span>}>
+        <CaptionItem className="max-w-[200px] truncate">{sessionId}</CaptionItem>
+      </AccessibleTooltip>
       <button
         type="button"
         onClick={handleCopy}

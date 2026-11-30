@@ -29,6 +29,30 @@ describe('SessionIdBadge caption strip', () => {
     expect(container.innerHTML).not.toContain('/50');
   });
 
+  it('opens the full id in an accessible tooltip on focus and closes it on Escape', () => {
+    const { container } = render(<SessionIdBadge sessionId={SESSION_ID} />);
+    const idItem = screen.getByText(SESSION_ID);
+
+    expect(idItem.getAttribute('title')).toBeNull();
+    expect(container.querySelector('span[title]')).toBeNull();
+    expect(idItem.getAttribute('tabindex')).toBe('0');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    act(() => {
+      idItem.focus();
+    });
+
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip.textContent).toBe(SESSION_ID);
+    expect(tooltip.querySelector('.break-all')).not.toBeNull();
+    expect(idItem.getAttribute('aria-describedby')).toBe(tooltip.id);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(idItem.hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('copies the session id and swaps the copy icon for a checkmark', async () => {
     render(<SessionIdBadge sessionId={SESSION_ID} />);
     const button = screen.getByRole('button', { name: 'Copy session ID' });
