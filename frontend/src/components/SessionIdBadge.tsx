@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
+import { CaptionItem, CaptionStrip } from './chatMeta/CaptionStrip';
 
 interface SessionIdBadgeProps {
   sessionId: string;
@@ -24,22 +25,26 @@ export const SessionIdBadge: React.FC<SessionIdBadgeProps> = ({ sessionId }) => 
   };
 
   return (
-    <div className="flex items-center justify-center py-1.5 gap-1.5 text-[10px] font-mono text-[var(--text-muted)]/50 select-none">
-      <span className="tracking-wider truncate max-w-[200px]" title={sessionId}>
+    <CaptionStrip className="select-none tracking-wider">
+      <CaptionItem className="max-w-[200px] truncate" title={sessionId}>
         {sessionId}
-      </span>
+      </CaptionItem>
       <button
+        type="button"
         onClick={handleCopy}
-        className="hover:text-[var(--color-primary)] transition-colors shrink-0"
+        aria-label={copied ? 'Session ID copied' : 'Copy session ID'}
         title="Copy session ID"
+        className={`shrink-0 rounded-sm transition-colors duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-[var(--color-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] motion-reduce:transition-none ${
+          copied ? 'text-[var(--color-success)]' : 'text-[var(--text-muted)]'
+        }`}
       >
         {copied ? (
-          <Check className="w-3 h-3 text-green-500" />
+          <Check aria-hidden="true" className="w-3 h-3" />
         ) : (
-          <Copy className="w-3 h-3" />
+          <Copy aria-hidden="true" className="w-3 h-3" />
         )}
       </button>
-    </div>
+    </CaptionStrip>
   );
 };
 

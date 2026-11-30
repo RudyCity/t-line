@@ -4,6 +4,7 @@ import { FormField, Input, Button, Select } from './Form';
 import { openInSystemBrowser } from './browserUrlUtils';
 import { THEMES, UI_FONTS, MONO_FONTS, applyCalmPreferences, type CalmDensity } from '../hooks/useThemeAndFonts';
 import { InterfaceMotionSetting } from './settings/InterfaceMotionSetting';
+import { DisplayPreferences } from './settings/DisplayPreferences';
 
 const UI_FONT_OPTIONS = Object.keys(UI_FONTS).map(f => ({ value: f, label: f }));
 const MONO_FONT_OPTIONS = Object.keys(MONO_FONTS).map(f => ({ value: f, label: f }));
@@ -619,29 +620,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                {/* Reading density belongs to the calm palettes only. */}
-                {theme.startsWith('calm-') && (
-                  <section aria-label="Calm display preferences" className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-3 space-y-3">
-                    <div>
-                      <h4 className="text-sm font-semibold text-[var(--text-main)]">Calm comfort</h4>
-                      <p className="text-xs text-[var(--text-muted)] mt-1">Prioritize reading comfort and fewer moving elements.</p>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex flex-col gap-1 text-xs text-[var(--text-main)]">
-                        Information density
-                        <select aria-label="Information density" value={calmDensity}
-                          onChange={(e) => updateCalmDensity(e.target.value as CalmDensity)}
-                          className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-sidebar)] px-3 py-2 text-sm">
-                          <option value="comfortable">Comfortable</option>
-                          <option value="compact">Compact</option>
-                        </select>
-                      </label>
-                    </div>
-                  </section>
-                )}
+                {/* Reading density and the conversation strip are independent of palette choice. */}
+                <DisplayPreferences
+                  theme={theme}
+                  calmDensity={calmDensity}
+                  onCalmDensityChange={updateCalmDensity}
+                />
 
                 {/* Ambient motion is a performance preference, not a palette one. */}
                 <InterfaceMotionSetting />
+
                 {/* Accent Color Selector */}
                 <div>
                   <h4 style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '8px' }}>

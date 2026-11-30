@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { Check, X, AlertTriangle, FileText, ChevronDown, ChevronUp, Coins } from 'lucide-react';
+import { useTokenStripEnabled } from '../hooks/useChatMetaPreferences';
+import { CaptionItem, CaptionStrip } from './chatMeta/CaptionStrip';
+import { AccessibleTooltip } from './chatMeta/AccessibleTooltip';
 
 export interface PendingPermission {
   permissionId: string;
@@ -454,42 +457,60 @@ export interface TokenUsageData {
 const compactTokenCount = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const exactTokenCount = new Intl.NumberFormat('en-US');
 
+function formatDuration(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds < 60) return `${(ms / 1000).toFixed(1)}s`;
+  return `${Math.floor(totalSeconds / 60)}m ${String(totalSeconds % 60).padStart(2, '0')}s`;
+}
+
 export function TokenUsageCard({ tokenUsage, modelName }: { tokenUsage: TokenUsageData; modelName?: string }) {
+  const tokenStripEnabled = useTokenStripEnabled();
   const totalTokens = tokenUsage.promptTokens + tokenUsage.completionTokens;
-  if (!tokenUsage.lastUpdated && totalTokens === 0) return null;
+  if (!tokenStripEnabled || (!tokenUsage.lastUpdated && totalTokens === 0)) return null;
 
   const hasCost = tokenUsage.totalCostUsd > 0;
+  const lastDurationMs = tokenUsage.lastDurationMs ?? 0;
+  const duration = lastDurationMs > 0 ? formatDuration(lastDurationMs) : '';
+
   const captionParts = [
     `Prompt tokens: ${exactTokenCount.format(tokenUsage.promptTokens)}`,
     `Completion tokens: ${exactTokenCount.format(tokenUsage.completionTokens)}`,
     `Total tokens: ${exactTokenCount.format(totalTokens)}`,
   ];
+  if (duration) captionParts.push(`Last turn: ${duration}`);
   if (hasCost) captionParts.push(`Estimated cost: $${tokenUsage.totalCostUsd.toFixed(4)}`);
   if (modelName) captionParts.push(`Model: ${modelName}`);
   const caption = captionParts.join(' · ');
 
   return (
-    <div
-      role="group"
-      aria-label={caption}
-      title={caption}
-      className="my-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-1 font-mono text-[11px] tabular-nums text-[var(--text-muted)]"
+    <AccessibleTooltip
+      content={
+        <span className="flex flex-col gap-0.5">
+          {captionParts.map(line => (
+            <span key={line} className="whitespace-nowrap">
+              {line}
+            </span>
+          ))}
+        </span>
+      }
     >
-      <Coins aria-hidden="true" className="w-3 h-3 shrink-0" />
-      <span className="whitespace-nowrap">
-        ↑ <span className="text-[var(--text-main)]">{compactTokenCount.format(tokenUsage.promptTokens)}</span>
-      </span>
-      <span className="whitespace-nowrap">
-        ↓ <span className="text-[var(--text-main)]">{compactTokenCount.format(tokenUsage.completionTokens)}</span>
-      </span>
-      <span className="whitespace-nowrap">
-        Σ <span className="text-[var(--text-main)]">{compactTokenCount.format(totalTokens)}</span>
-      </span>
-      {hasCost && (
-        <span className="whitespace-nowrap text-[var(--text-main)]">${tokenUsage.totalCostUsd.toFixed(4)}</span>
-      )}
-      {modelName && <span className="truncate max-w-[140px]">{modelName}</span>}
-    </div>
+      <CaptionStrip role="group" aria-label={caption}>
+        <Coins aria-hidden="true" className="w-3 h-3 shrink-0" />
+        <CaptionItem>
+          ↑ <span className="text-[var(--text-main)]">{compactTokenCount.format(tokenUsage.promptTokens)}</span>
+        </CaptionItem>
+        <CaptionItem>
+          ↓ <span className="text-[var(--text-main)]">{compactTokenCount.format(tokenUsage.completionTokens)}</span>
+        </CaptionItem>
+        <CaptionItem>
+          Σ <span className="text-[var(--text-main)]">{compactTokenCount.format(totalTokens)}</span>
+        </CaptionItem>
+        {hasCost && <CaptionItem emphasis>${tokenUsage.totalCostUsd.toFixed(4)}</CaptionItem>}
+        {modelName && <CaptionItem className="truncate max-w-[140px]">{modelName}</CaptionItem>}
+        {duration && <CaptionItem>· {duration}</CaptionItem>}
+      </CaptionStrip>
+    </AccessibleTooltip>
   );
 }
 

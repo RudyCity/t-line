@@ -1,3 +1,23 @@
+## [1.3.775] - 2026-11-30
+
+### Power-Aware Motion Default and a Wider Chrome Guard
+- **Device default for the low-power switch**: when the user has never chosen a value, ambient motion now starts Off on battery-powered machines and whenever the OS reports `prefers-reduced-motion: reduce`; mains-powered desktops keep Minimal. The resolver lives in `frontend/src/utils/motionPreference.ts`, probes the Battery Status API once (an unavailable probe counts as mains power), and re-applies the attribute when the media query changes. An explicit choice in `tline-calm-motion` always wins and is never overwritten by the probe.
+- **Settings reflects the default**: `InterfaceMotionSetting` opens on the resolved default and states whether it is following the device default or an explicit preference.
+- **Ambient ping removed from the SuperAgent sidebar**: the "Live Monitor" header no longer pulses a halo behind its status dot; the dot itself still reports the state.
+- **Wider chrome guard**: `IdleMotionGuard.test.tsx` now also covers `SuperAgentSidebar`, `RightSidebar` and the activity-bar rows in `App.tsx`, with allowlist entries limited to transient tunnel and approval states.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; 17 tests passed across `MotionPreference` (6), `IdleMotionGuard` (5) and `HybridCalmTheme` (6); re-inserting the sidebar ping failed the guard with `components/SuperAgentSidebar.tsx:191`; a live probe on a battery-powered machine with no saved preference reported `documentAttribute: "off"`, `storedPreference: null`, `reducedMotion: false` and `battery.present: true`; the idle GPU `3d` engine stayed at 0.03% average / 0.12% maximum over 10 samples.
+
+## [1.3.774] - 2026-11-30
+
+### Token Strip Duration, Settings Toggle and Accessible Tooltip
+- **Last-turn duration in the caption**: `TokenUsageCard` appends the recorded last-turn duration to the minimalist strip (`· 4.2s`, `· 820ms`, `· 1m 05s`, `· 2m 00s`); sub-second turns stay in milliseconds, rounding can never print a `…m 60s` value (119999 ms renders `2m 00s`), and the segment is omitted entirely when no duration was recorded.
+- **Settings -> Appearance toggle**: a new "Conversation" section renders a custom `role="switch"` control, "Token usage and cost strip", backed by the `tline-chat-token-strip` key (`on` / `off`, default on). Toggling hides or shows the strip immediately through a same-tab preference event plus `storage` sync, so a completely clean chat is possible without a reload.
+- **Accessible tooltip instead of `title`**: the strip's native `title` is replaced by the shared `AccessibleTooltip`, which renders `role="tooltip"`, opens on pointer enter and keyboard focus, exposes `aria-describedby` only while open, and closes on Escape (including a hover-only tooltip), blur and pointer leave. It is anchored above the trigger so the chat scroll container cannot clip it.
+- **Shared caption primitive**: new `components/chatMeta/CaptionStrip` / `CaptionItem` now drives both the token strip and `SessionIdBadge`, which also dropped its below-AA 50%-opacity 10px text and gained a copy button whose `aria-label` swaps between "Copy session ID" and "Session ID copied".
+- **File-length rule restored**: the Calm "Information density" block moved out of `SettingsModal.tsx` into `settings/DisplayPreferences.tsx`, taking `SettingsModal.tsx` from 1002 back to 990 lines; the neighbouring `InterfaceMotionSetting` is untouched.
+- **Regression tests**: `TokenUsageCard.test.tsx` (12 tests: duration formats, tooltip contract, strip toggle), `SessionIdBadge.test.tsx` (3) and `useChatMetaPreferences.test.ts` (5: storage round-trip and live preference events).
+- **Verification**: focused token-strip vitest run `Test Files 3 passed (3)` / `Tests 20 passed (20)` exit 0; `bun --bun x tsc --noEmit` exit 0; `(Get-Content frontend/src/components/SettingsModal.tsx).Count` = 990. The production frontend build reported exit 0 (`✓ built in 59.81s`) before the final three defect fixes and was not re-run for this entry, so no post-fix build is claimed.
+
 ## [1.3.773] - 2026-11-30
 
 ### Live Browser: Multi-Tab, Consistent Badges, Cadence Control, Page Activity and Card Controls
