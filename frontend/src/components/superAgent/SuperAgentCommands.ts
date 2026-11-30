@@ -1,5 +1,5 @@
-import cliCatalog from '../generated/superagentCliCatalog.json';
-import brainCliCatalog from '../generated/brainCommandSuggestions.json';
+import cliCatalog from '../../generated/superagentCliCatalog.json';
+import brainCliCatalog from '../../generated/brainCommandSuggestions.json';
 
 export interface SlashCommand {
   command: string;

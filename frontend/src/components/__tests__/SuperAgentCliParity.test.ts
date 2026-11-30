@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CLI_COMMAND_PARITY, BRAIN_CLI_SUBCOMMANDS, getCliOnlySuggestions, getSlashCommands, getSubCommands, isCliOnlyCommand } from '../SuperAgentCommands';
+import { CLI_COMMAND_PARITY, BRAIN_CLI_SUBCOMMANDS, getCliOnlySuggestions, getSlashCommands, getSubCommands, isCliOnlyCommand } from '../superAgent/SuperAgentCommands';
 
 describe('T-Line / SuperAgent CLI command parity guard', () => {
   it('uses the pinned Brain CLI catalog for nested suggestions without pretending desktop can execute them',()=>{

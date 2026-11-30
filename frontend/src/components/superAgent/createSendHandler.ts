@@ -1,7 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { getAuthHeader, readFileAsText } from '../SuperAgentConsoleUtils';
-import { parseParityCommand, runParityCommand } from '../SuperAgentParityActions';
-import { isCliOnlyCommand, SlashCommand } from '../SuperAgentCommands';
+import { parseParityCommand, runParityCommand } from './SuperAgentParityActions';
+import { isCliOnlyCommand, SlashCommand } from './SuperAgentCommands';
 import { prepareMultimodalPrompt } from '../superAgentMultimodalClient';
 import type { ChatSession } from '../SuperAgentHistorySidebar';
 import type { SuperAgentMessage } from '../useSuperAgentSessions';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseParityCommand, runParityCommand } from '../SuperAgentParityActions';
+import { parseParityCommand, runParityCommand } from '../superAgent/SuperAgentParityActions';
 
 const manifest = {
   server: 'superagent', schemaVersion: 1, version: '1.14.8', commands: [],

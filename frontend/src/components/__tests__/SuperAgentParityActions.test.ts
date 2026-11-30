@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseParityCommand, runParityCommand } from '../SuperAgentParityActions';
+import { parseParityCommand, runParityCommand } from '../superAgent/SuperAgentParityActions';
 
 describe('T-Line read-only slash commands', () => {
   const manifest = { schemaVersion: 1, server: 'superagent', version: '1.14.8',

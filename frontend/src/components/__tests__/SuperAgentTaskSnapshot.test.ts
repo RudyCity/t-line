@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fetchTlineTaskSnapshot, validTaskSnapshot } from '../SuperAgentTaskSnapshot';
-import { parseParityCommand, runParityCommand } from '../SuperAgentParityActions';
+import { parseParityCommand, runParityCommand } from '../superAgent/SuperAgentParityActions';
 
 const cursor = 'a'.repeat(64);
 const second = 'b'.repeat(64);

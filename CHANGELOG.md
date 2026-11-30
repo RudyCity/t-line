@@ -1,3 +1,13 @@
+## [1.3.788] - 2026-12-01
+
+### Console Polish: Comment Parity, Composition Guard and Helper Consolidation
+- **Comment parity restored**: the console module split had dropped two explanatory comments; both are back - the ACP engine-state note in `frontend/src/components/superAgent/useSuperAgentConfig.ts` and the right-sidebar JSX marker in `frontend/src/components/SuperAgentConsole.tsx` - so the extracted modules keep the reasoning behind their state and layout boundaries.
+- **Permanent composition smoke test**: `frontend/src/components/__tests__/SuperAgentConsole.smoke.test.tsx` mounts the real console with stubbed WebSocket, fetch and `scrollIntoView` and asserts in two cases that the toolbar control, the chat thread and the right activity/monitor panel compose without any network access; the assertions are load-bearing (a missing surface fails the test) and the mount leaves no listeners or timers behind.
+- **File-length guard with a frozen ratchet**: `frontend/src/components/__tests__/FileLengthGuard.test.ts` enforces the 1000-line cap across `frontend/src/**/*.{ts,tsx}` against a frozen allowlist of the 8 current offenders with their measured baselines (App.tsx 2560, StudioTab 1241, FileViewerTab 1108, useTerminals 1076, TerminalInstance 1050, StudioEffectLibrary 1036, useStudioState 1025, FileExplorer 1016), so existing debt may only shrink; a 400-line cap covers `components/superAgent/` modules so extracted hooks and helpers cannot become dumping grounds, with one documented legacy freeze for the moved `SuperAgentCommands.ts` (560 lines).
+- **Console family in one folder**: `SuperAgentCommands.ts` and `SuperAgentParityActions.ts` moved from `components/` into `components/superAgent/`, their JSON import paths were corrected, and all 10 import sites (6 source files and 4 test files) point at the new location.
+- **Lockfile refresh**: `desktop-tauri/src-tauri/Cargo.lock` was regenerated for the shipped 1.3.787 in this work; the 1.3.788 patch bump leaves its `app` package one line behind, to be refreshed by normal lock generation instead of a hand edit.
+- **Verification**: independent audit 10/10 PASS; full suite `Test Files 112 passed (112)` / `Tests 627 passed (627)` exit 0 (623 prior cases plus 2 smoke and 2 guard cases); `bun --bun x tsc --noEmit` exit 0; `bun run build:frontend` exit 0 (`✓ built in 1m 20s`); the guard test completes in 51-87 ms and every non-allowlisted file is at most 1000 lines (`useSuperAgentConfig.ts` 290).
+
 ## [1.3.787] - 2026-11-30
 
 ### Console Module Split Below the File-Length Limit

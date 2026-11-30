@@ -1,5 +1,5 @@
 import type { ChangeEvent, Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
-import type { SlashCommand } from '../SuperAgentCommands';
+import type { SlashCommand } from './SuperAgentCommands';
 import type { ComposerAttachment, SendHandler } from './types';
 
 export interface ComposerHandlerDeps {

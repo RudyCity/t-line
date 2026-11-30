@@ -19,7 +19,7 @@ import { type AssistantTaskHandoff } from './AssistantTaskDraftPanel';
 import { type SubAgentItem } from './SubAgentTerminalModal';
 import { ActiveTasksBar, ChecklistTaskItem } from './ActiveTasksBar';
 import { type ProcessItem, type RecentChangeItem } from './SuperAgentSidebar';
-import { type SlashCommand } from './SuperAgentCommands';
+import { type SlashCommand } from './superAgent/SuperAgentCommands';
 import { reconcileSubagentSnapshot } from './superAgentMonitorState';
 import { resolveAgentChatModeSwitch } from './agentModeSession';
 import { buildSlashCommands } from './superAgent/slashCommands';
@@ -854,6 +854,8 @@ export function SuperAgentConsole({
               title="Drag to resize Right Panel"
             />
           )}
+
+          {/* Right Resizable Live Activity & Monitor Sidebar */}
           {showSidebar && (
             <SuperAgentConsoleRightSidebar
               monitorWidth={monitorWidth}

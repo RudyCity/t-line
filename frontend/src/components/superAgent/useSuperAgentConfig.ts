@@ -44,6 +44,7 @@ export function useSuperAgentConfig({
   setMessages,
   ws,
 }: SuperAgentConfigDeps): SuperAgentConfig {
+  // ACP Execution Core Engine state (preserves unified single-thread chat session)
   const [acpEngine, setAcpEngine] = useState<string>(() => {
     return localStorage.getItem('tline_acp_engine') || 'superagent';
   });
