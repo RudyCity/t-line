@@ -1,3 +1,12 @@
+## [1.3.783] - 2026-11-30
+
+### New Folder From the Add Workspace Dialog
+- **Create instead of only browse**: the "Track New Workspace" dialog's folder explorer now offers a "New Folder" action. It opens an inline row under the path header, creates the directory through the authenticated `POST /api/fs/create` route, adopts the new path in the form and walks the explorer into it, so a brand-new project folder can be tracked without leaving the dialog. Enter submits, Escape cancels, Cancel restores the previous state, and the draft/error reset when the dialog closes.
+- **Validated before the round trip**: new `utils/workspaceFolderPath.ts` rejects empty names, `.`/`..`, Windows-reserved characters and device names (`CON`, `NUL`, `COM1-9`, `LPT1-9`, also with an extension), control characters, trailing dots and names over 120 characters; `joinFolderPath` keeps drive roots (`D:` -> `D:\x`), backslash/UNC parents and an existing trailing separator intact. Backend rejections such as "Path already exists." surface inline through `role="alert"`; the row is `aria-busy` with every control disabled while creating.
+- **Modals module back under the length rule**: `WorkspaceAddModal` moved out of `Modals.tsx` into its own module (1178 -> 957 lines) and `LazyModals` imports it directly, with no re-export and no behavior change to the other nine dialogs.
+- **Regression tests**: `workspaceFolderPath.test.ts` (19: every validation rule plus the join/platform cases), `WorkspaceAddModal.test.tsx` (8: enabled/disabled trigger, single Enter submit, close on success, `role="alert"` failure, drives-list lock, creating lock, empty-name error, Escape cancel, reset on close) and `useWorkspaces.folder.test.ts` (6: success POST contract, in-flight guard, invalid name, no browsed directory, HTTP error, network throw).
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; focused run `Test Files 3 passed (3)` / `Tests 33 passed (33)`, exit 0; full frontend suite `Test Files 108 passed (108)` / `Tests 584 passed (584)`, exit 0. A first full-suite run failed one `StudioTab.test.tsx` case while the machine was building another change; it passed 21/21 in isolation and in the clean full run, and that test imports neither the dialog nor the new utility.
+
 ## [1.3.782] - 2026-11-30
 
 ### Chat Meta Polish: Session ID Tooltip, Shared Display Preferences and Componentized Selects

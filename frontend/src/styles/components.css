@@ -1197,6 +1197,75 @@
   background: var(--surface-overlay-hover, rgba(255, 255, 255, 0.06));
 }
 
+/* Inline "New Folder" creation row inside the web folder explorer */
+.folder-create-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: none;
+  color: var(--text-muted);
+}
+
+.folder-create-trigger:not(:disabled):hover {
+  color: var(--color-primary);
+}
+
+.folder-create-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.folder-create-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-create-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  transition: border-color 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.folder-create-input::placeholder {
+  color: var(--text-muted);
+}
+
+.folder-create-input:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-glow);
+}
+
+.folder-create-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.folder-create-error {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--color-danger);
+}
+
+.folder-create-empty-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+
 /* Explorer tree panel */
 .explorer-tree {
   display: flex;

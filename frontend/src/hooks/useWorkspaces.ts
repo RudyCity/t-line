@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { areWorkspacesEqual } from '../utils/workspaceEquality';
+import { joinFolderPath, validateFolderName } from '../utils/workspaceFolderPath';
 import { logFetchError } from '../utils/network';
 import { getAuthToken } from '../utils/tokenStorage';
 
@@ -36,6 +37,9 @@ export function useWorkspaces(
   const [explorerPath, setExplorerPath] = useState<string>('');
   const [explorerDirs, setExplorerDirs] = useState<{name: string, path: string}[]>([]);
   const [explorerParent, setExplorerParent] = useState<string | null>(null);
+  const [folderCreating, setFolderCreating] = useState<boolean>(false);
+  // Guards overlapping create calls deterministically; state alone lags a render.
+  const folderCreatingRef = useRef<boolean>(false);
 
   const [showWorktreeModal, setShowWorktreeModal] = useState<boolean>(false);
   const [selectedRepoPath, setSelectedRepoPath] = useState<string>('');
@@ -184,6 +188,58 @@ export function useWorkspaces(
       showAlert('Workspace Error', 'Error occurred adding workspace.');
     }
   };
+
+  /** Create a folder inside the currently browsed directory and adopt it as the
+   *  workspace path. Never throws: every failure returns a typed `{ ok: false }`. */
+  const createWorkspaceFolder = useCallback(async (
+    folderName: string
+  ): Promise<{ ok: boolean; path?: string; error?: string }> => {
+    if (folderCreatingRef.current) {
+      return { ok: false, error: 'A folder is already being created.' };
+    }
+    if (!explorerPath) {
+      return {
+        ok: false,
+        error: 'Open a folder first, then create the new workspace folder inside it.'
+      };
+    }
+    const name = folderName.trim();
+    const validation = validateFolderName(name);
+    if (!validation.valid) {
+      return { ok: false, error: validation.error };
+    }
+
+    const fullPath = joinFolderPath(explorerPath, name);
+    folderCreatingRef.current = true;
+    setFolderCreating(true);
+    try {
+      const res = await fetch('/api/fs/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ path: fullPath, isDirectory: true })
+      });
+      if (!res.ok) {
+        const body: { error?: string } = await res.json().catch(() => ({}));
+        return { ok: false, error: body.error || `Failed to create folder (HTTP ${res.status}).` };
+      }
+
+      setNewWorkspacePath(fullPath);
+      await fetchDirectoryList(fullPath);
+      window.dispatchEvent(new CustomEvent('tline-toast', {
+        detail: { message: `Created folder: ${name}` }
+      }));
+      return { ok: true, path: fullPath };
+    } catch (error) {
+      logFetchError('Failed to create workspace folder', error);
+      return { ok: false, error: 'Could not create the folder. Check that the location is writable.' };
+    } finally {
+      folderCreatingRef.current = false;
+      setFolderCreating(false);
+    }
+  }, [explorerPath, fetchDirectoryList, setNewWorkspacePath, token]);
 
   const handleRemoveWorkspace = async (workspacePath: string): Promise<boolean> => {
     setDeletingWorkspacePaths(prev => [...prev, workspacePath]);
@@ -337,9 +393,11 @@ export function useWorkspaces(
     explorerPath,
     explorerDirs,
     explorerParent,
+    folderCreating,
     fetchDirectoryList,
     handleFolderBrowse,
     handleAddWorkspace,
+    createWorkspaceFolder,
     handleRemoveWorkspace,
     showWorktreeModal,
     setShowWorktreeModal,

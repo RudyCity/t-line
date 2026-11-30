@@ -296,6 +296,8 @@ export default function App() {
     fetchDirectoryList,
     handleFolderBrowse,
     handleAddWorkspace,
+    createWorkspaceFolder,
+    folderCreating,
     handleRemoveWorkspace: rawHandleRemoveWorkspace,
     showWorktreeModal,
     setShowWorktreeModal,
@@ -2344,6 +2346,8 @@ export default function App() {
           explorerParent={explorerParent}
           explorerDirs={explorerDirs}
           fetchDirectoryList={fetchDirectoryList}
+          createWorkspaceFolder={createWorkspaceFolder}
+          folderCreating={folderCreating}
         />
 
         {/* Git Worktree Add Dialog Modal */}

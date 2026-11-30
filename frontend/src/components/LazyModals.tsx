@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 
 export const LazyWorkspaceAddModal = lazy(() =>
-  import('./Modals').then((module) => ({ default: module.WorkspaceAddModal }))
+  import('./WorkspaceAddModal').then((module) => ({ default: module.WorkspaceAddModal }))
 );
 
 export const LazyWorktreeAddModal = lazy(() =>
