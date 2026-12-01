@@ -1,3 +1,12 @@
+## [1.3.800] - 2026-12-01
+
+### Full Plugin Management from the Desktop Panel
+- **Act on plugins, not just look**: every row now enables, disables, promotes a staged plugin or discards it, each behind a two-step inline confirmation; a failed action keeps the Core error inline instead of silently refreshing.
+- **Details and logs on demand**: Details expands the manifest path, tools, commands, events, prompt slots, filesystem permissions and every issue; Logs tails that plugin's entries and says so when nothing mentions it.
+- **Staged plugins are visible**: the list merges Core's `staged` entries with a sky status dot, so a scaffolded plugin is reviewable before promotion; the header counts loaded/inactive/staged/quarantined and shows the last refresh time.
+- **One proxy module**: `backend/src/superAgentPluginRoutes.ts` forwards list, detail, logs and actions with the upstream status code and the workspace header, keeping the main route file under the 1000-line guard.
+- **Verification**: frontend and backend `tsc` clean, 7 component tests plus the file-length and idle-motion guards green (14/14), parity catalog up to date.
+
 ## [1.3.799] - 2026-12-01
 
 ### Team Board Contract Runs in CI
