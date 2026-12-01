@@ -7,8 +7,10 @@ describe('authenticated T-Line read-only parity bridge', () => {
     expect(Object.keys(PARITY_READ_ACTIONS).sort()).toEqual([
       'capabilities', 'daemon.status', 'gateway.status', 'mcp.status',
       'muse.status', 'selfdev.status', 'studio.projects', 'studio.status',
-      'tasks.snapshot', 'tools.catalog',
+      'tasks.snapshot', 'team.state', 'tools.catalog',
     ]);
+    // The appended team board action is read-only and points at the Core route.
+    expect(PARITY_READ_ACTIONS['team.state']).toBe('/api/team/state');
     const unknown = await fetchParityReadAction('shell.exec' as any, 'C:/project', { headers: { Authorization: 'Bearer fake' } });
     expect(unknown.status).toBe(400);
     const empty = await fetchParityReadAction('capabilities', '', { headers: { Authorization: 'Bearer fake' } });

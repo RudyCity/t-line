@@ -16,6 +16,10 @@ export const PARITY_READ_ACTIONS = {
   'selfdev.status': '/api/tline/inspect/selfdev.status',
   'muse.status': '/api/tline/inspect/muse.status',
   'tasks.snapshot': '/api/tline/inspect/tasks.snapshot',
+  // Read-only shared team board (goal + tasks). The Core scopes the response to
+  // the workspace this bridge validated, and returns an empty board when team
+  // coordination is off, so the panel can hide itself instead of failing.
+  'team.state': '/api/team/state',
   'studio.status': '/api/motion',
   'studio.projects': '/api/motion/projects',
 } as const;

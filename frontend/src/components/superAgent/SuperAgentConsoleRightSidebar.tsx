@@ -3,6 +3,7 @@ import { Activity, Cpu, X } from 'lucide-react';
 import { AssistantActivityCenter } from '../AssistantActivityCenter';
 import { SuperAgentSidebar, type ProcessItem, type RecentChangeItem } from '../SuperAgentSidebar';
 import { SuperAgentTaskMonitor } from '../SuperAgentTaskMonitor';
+import { SuperAgentTeamBoard } from '../SuperAgentTeamBoard';
 import { getAuthHeader } from '../SuperAgentConsoleUtils';
 import type { PendingPermission } from '../SuperAgentInteractiveCards';
 import type { SubAgentItem } from '../SubAgentTerminalModal';
@@ -139,7 +140,18 @@ export function SuperAgentConsoleRightSidebar({
                         sidebarMode={true}
                       />
                     </div>
-                    {/* Retained CLI / daemon / Muse task monitor placed cleanly under activity */}
+                    {/* Shared team goal/task board, then the retained CLI /
+                        daemon / Muse task monitor. Both are read-only. */}
+                    <div className="shrink-0">
+                      <SuperAgentTeamBoard
+                        key={'team::' + workspace}
+                        workspace={workspace}
+                        onSelectAssignee={agentId => {
+                          const owner = subagentList.find(sa => sa.id === agentId);
+                          if (owner) setSelectedSubagent(owner);
+                        }}
+                      />
+                    </div>
                     <div className="shrink-0 border-t border-[var(--border-color)]">
                       <SuperAgentTaskMonitor
                         key={workspace + '::' + activeSessionId}
