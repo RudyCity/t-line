@@ -1,3 +1,13 @@
+## [1.3.792] - 2026-12-01
+
+### Split Release Flow and Transient Screenshot Hygiene
+- **`chore(release)` commits**: AGENTS.md now requires the version bump and the CHANGELOG entry to land in their own commit, and the new `docs/guides/release-flow.md` records the whole sequence - source of truth, `sync-version`, the hand-edited `Cargo.lock` entry, the CHANGELOG shape and the guardrails - so release metadata stops riding inside feature commits.
+- **Version authority restated**: `desktop-tauri/package.json` is the shipped artifact and the only source; `bun scripts/sync-version.cjs 1.3.792` reported seven `CHANGED` manifests, and the `app` entry in `desktop-tauri/src-tauri/Cargo.lock` was bumped by hand because the script does not cover the lock file.
+- **Transient CDP artifacts ignored**: `/backend/screenshots/` is now in `.gitignore`; durable evidence belongs under `docs/evidence/<date>-<work>/` as `docs/backlog.md` N2 requires, instead of the untracked working-tree folder.
+- **Parity audit follows the split modules**: `scripts/audit-superagent-parity.cjs` still pointed at `frontend/src/components/SuperAgentCommands.ts`, which became a re-export barrel when the console split landed in 1.3.787, so `parity:check` died with `ENOENT` before the baseline could finish. The audit now scans `frontend/src/components/superAgent/SuperAgentSlashCommandBuilder.ts`, where the `command:` literals live, and resolves the same 14 desktop handlers as before; regenerating the catalog also picked up the four upstream CLI-only commands it had been missing (`/doctor`, `/setting-hide-mcp-activity`, `/setting-startup-prompt`, `/tool-doctor`).
+- **Baseline run**: `bun run verify:all` exit 0 end to end - `build` (`frontend build: ✓ built in 49.84s`, backend exit 0), `test` (frontend 112 files / 631 tests, node 7 files / 24 tests, backend 2 files / 13 tests), `parity:check` reports "T-Line CLI command parity catalog is up to date", `verify:brain` PASS, `ratchet:file-length --check` up to date with 5 offenders. The focused `SuperAgentCliParity.test.ts` passes 7/7 against the regenerated catalog.
+- **CI**: commit `07b76e5` - `SuperAgent Stream Integrity` success on `windows-2025` and `ubuntu-24.04`, `File Length Guard` success.
+
 ## [1.3.791] - 2026-12-01
 
 ### Core Stream Settle-Once and Session-Scoped Monitor Rows
