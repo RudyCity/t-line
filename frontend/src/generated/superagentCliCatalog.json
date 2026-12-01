@@ -4,7 +4,7 @@
   "commands": [
     {
       "command": "/agents",
-      "description": "List active subagents and defined subagent types",
+      "description": "List subagents, or show one subagent",
       "sourceFile": "src/core/commands/agentCommands.ts",
       "tlineHandler": "cli-only"
     },
@@ -100,7 +100,7 @@
     },
     {
       "command": "/internal-hooks",
-      "description": "Initialize, run a local development loop, or toggle active status for custom internal hook tools.",
+      "description": "Initialize, run a local development loop, or toggle active status for custom plugins (tools, commands, events).",
       "sourceFile": "src/core/commands/internalHooksCommand.ts",
       "tlineHandler": "local-ui-handler"
     },
@@ -175,6 +175,12 @@
       "description": "Pin an important message to prevent it from being compacted",
       "sourceFile": "src/core/commands/pinCommand.ts",
       "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/plugin",
+      "description": "List, inspect, enable, or disable plugins (tools, commands, event hooks, prompts, skills).",
+      "sourceFile": "src/core/commands/pluginCommand.ts",
+      "tlineHandler": "local-ui-handler"
     },
     {
       "command": "/processes",
@@ -297,6 +303,12 @@
       "tlineHandler": "cli-only"
     },
     {
+      "command": "/setting-max-subagents",
+      "description": "Set how many subagent rows are listed above the input (1-10)",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
       "command": "/setting-procs-limit",
       "description": "Set maximum visible items in active background processes panel",
       "sourceFile": "src/core/commands/settingsCommand.ts",
@@ -323,6 +335,12 @@
     {
       "command": "/setting-streaming",
       "description": "Enable or disable streaming",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/setting-team-coordination",
+      "description": "Enable or disable the shared team goal/task board (team_* tools)",
       "sourceFile": "src/core/commands/settingsCommand.ts",
       "tlineHandler": "cli-only"
     },

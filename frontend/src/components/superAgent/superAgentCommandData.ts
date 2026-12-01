@@ -27,6 +27,7 @@ export const CLI_ONLY = new Map(
 const UNIMPLEMENTED_UI_FORWARDERS = new Set([
   '/model', '/login', '/checkpoint', '/history', '/hallmark', '/goal',
   '/procs', '/terminal', '/memory', '/internal-hooks', '/focus',
+  '/plugin', '/plugins',
   '/browser', '/grill-me', '/teamwork-preview', '/learn'
 ]);
 export function isCliOnlyCommand(input: string): boolean {
@@ -63,8 +64,10 @@ export const BUILTIN_COMMAND_DESCRIPTIONS: Record<string, string> = {
   "/processes": "Display active background processes",
   "/terminal": "Spawn a visible terminal window or run presets",
   "/memory": "Manage persistent agent memory and scenes",
-  "/internal-hooks": "Manage custom internal hook tools — init, dev, or select active hooks",
-  "/ih": "Manage custom internal hook tools (alias: /internal-hooks)",
+  "/plugin": "Manage plugins — list, inspect, enable, or disable contributed tools, commands, events, prompts and skills",
+  "/plugins": "Manage plugins (alias: /plugin)",
+  "/internal-hooks": "Manage custom internal hook tools — init, dev, or select active hooks (legacy; use /plugin)",
+  "/ih": "Manage custom internal hook tools (legacy alias: /internal-hooks)",
   "/status": "Check agent connection and server status",
   "/clear": "Clear local console chat messages",
   "/abort": "Abort active agent execution immediately",

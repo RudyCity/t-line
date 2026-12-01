@@ -602,6 +602,13 @@ router.get('/skills/detail', async (req, res) => {
   res.json(data);
 });
 
+// Plugin status proxy (read-only view of the Core plugin host)
+router.get('/plugins', async (req, res) => {
+  const workspace = (req.query.workspace as string) || '';
+  const data = await proxyToSuperAgent('/api/plugins', { success: true, plugins: [] }, workspace, 3000);
+  res.json(data);
+});
+
 // Session history → fetch cleaned & formatted sessions from sessionManager
 router.get('/sessions/search', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';

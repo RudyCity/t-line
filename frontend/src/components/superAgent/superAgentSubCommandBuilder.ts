@@ -115,6 +115,18 @@ export function getSubCommands(
     ];
   }
 
+  if (cleanCmd === '/plugin' || cleanCmd === '/plugins') {
+    return [
+      { command: `${cleanCmd} list`, description: 'List discovered plugins and their status' },
+      { command: `${cleanCmd} info`, description: 'Show contributions, issues and diagnostics for one plugin' },
+      { command: `${cleanCmd} enable`, description: 'Activate a plugin for this project' },
+      { command: `${cleanCmd} disable`, description: 'Deactivate a plugin for this project' },
+      { command: `${cleanCmd} init`, description: 'Scaffold a new plugin folder' },
+      { command: `${cleanCmd} dev`, description: 'Set workspace focus and run the plugin dev loop' },
+      { command: `${cleanCmd} active`, description: 'Interactive activation picker' }
+    ];
+  }
+
   if (cleanCmd === '/internal-hooks' || cleanCmd === '/ih') {
     return [
       { command: `${cleanCmd} init`, description: 'Initialize custom internal hook tool' },

@@ -243,6 +243,14 @@ export function getSlashCommands({
       }
     },
     {
+      command: '/plugin',
+      description: BUILTIN_COMMAND_DESCRIPTIONS['/plugin'],
+      argsHelp: '[list|info|enable|disable|init|dev|active]',
+      action: (args?: string) => {
+        if (args) notifyUnsupported('/plugin');
+      }
+    },
+    {
       command: '/internal-hooks',
       description: BUILTIN_COMMAND_DESCRIPTIONS['/internal-hooks'],
       argsHelp: '[init|dev|list|active]',

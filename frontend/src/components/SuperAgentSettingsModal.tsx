@@ -1,6 +1,6 @@
 import type { AgentChatMode } from './agentModeSession';
 import React, { useState, useEffect } from 'react';
-import { X, Key, Sparkles, Sliders, Activity, Folder, Server, ShieldCheck, Minus, Plus as PlusIcon, Link as LinkIcon } from 'lucide-react';
+import { X, Key, Sparkles, Sliders, Activity, Folder, Server, ShieldCheck, Minus, Plus as PlusIcon, Link as LinkIcon, Plug } from 'lucide-react';
 import { WorkspaceInfo } from '../hooks/useTerminals';
 import { SuperAgentLoginManager, ProviderProfile } from './SuperAgentLoginManager';
 import { SuperAgentPresetManager, ModelPreset } from './SuperAgentPresetManager';
@@ -8,6 +8,7 @@ import { SuperAgentMcpManager } from './SuperAgentMcpManager';
 import { SuperAgentChainManager } from './SuperAgentChainManager';
 import { SkillMarketplaceInspector } from './SkillMarketplaceInspector';
 import { SuperAgentMemoryInspector } from './SuperAgentMemoryInspector';
+import { SuperAgentPluginManager } from './superAgent/SuperAgentPluginManager';
 
 interface SuperAgentSettingsModalProps {
   isOpen: boolean;
@@ -34,7 +35,7 @@ interface SuperAgentSettingsModalProps {
   onSaveCustomPreset: (mode: AgentChatMode, preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
   onDeleteCustomPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
   getAuthHeader: () => Record<string, string>;
-  defaultTab?: 'login' | 'presets' | 'execution' | 'monitor' | 'mcp' | 'skills' | 'memory' | 'chains';
+  defaultTab?: 'login' | 'presets' | 'execution' | 'monitor' | 'mcp' | 'skills' | 'memory' | 'plugins' | 'chains';
 }
 
 export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = ({
@@ -64,7 +65,7 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
   getAuthHeader,
   defaultTab = 'login'
 }) => {
-  const [activeTab, setActiveTab] = useState<'login' | 'presets' | 'execution' | 'skills' | 'memory' | 'mcp' | 'chains'>(defaultTab as any);
+  const [activeTab, setActiveTab] = useState<'login' | 'presets' | 'execution' | 'skills' | 'memory' | 'mcp' | 'plugins' | 'chains'>(defaultTab as any);
 
   useEffect(() => {
     if (isOpen && defaultTab) {
@@ -192,6 +193,7 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
               { id: 'presets' as const, label: 'Model Presets', icon: Sparkles },
               { id: 'execution' as const, label: 'Execution & Workspace', icon: Sliders },
               { id: 'skills' as const, label: 'Skills Marketplace', icon: Sparkles },
+              { id: 'plugins' as const, label: 'Plugins', icon: Plug },
               { id: 'memory' as const, label: 'Long-term Memory', icon: Activity },
               { id: 'mcp' as const, label: 'MCP Servers', icon: Server },
               { id: 'chains' as const, label: 'Workspace Chains', icon: LinkIcon },
@@ -420,6 +422,10 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
 
           {activeTab === 'mcp' && (
             <SuperAgentMcpManager getAuthHeader={getAuthHeader} />
+          )}
+
+          {activeTab === 'plugins' && (
+            <SuperAgentPluginManager getAuthHeader={getAuthHeader} />
           )}
 
           {activeTab === 'chains' && (
