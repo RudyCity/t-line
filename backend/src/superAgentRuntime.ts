@@ -21,7 +21,8 @@ export function selectSuperAgentLaunch(
   const flags = mode === 'acp' || mode === 'acp-stdio'
     ? ['--acp']
     : ['--server', '--client-mode', 'tline'];
-  if (mode === 'multi') flags.push('--multi');
+  // SuperAgent retired `--multi`; single-agent is the only runnable mode and a
+  // stale flag would be parsed as prompt text by the CLI.
   flags.push(...extraArgs);
   if (!sourceDirectory?.trim()) {
     return { args: ['x', 'superagent', ...flags], runtime: 'bunx-package', version: null };

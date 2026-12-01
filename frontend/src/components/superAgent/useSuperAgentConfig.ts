@@ -1,3 +1,4 @@
+import type { AgentChatMode } from '../agentModeSession';
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { FALLBACK_ACP_ENGINES } from '../AcpEngineSelector';
@@ -7,7 +8,7 @@ import type { SuperAgentMessage } from '../useSuperAgentSessions';
 import type { ModelPreset, SettingsTab } from './types';
 
 export interface SuperAgentConfigDeps {
-  agentMode: 'single' | 'multi';
+  agentMode: AgentChatMode;
   setMessages: Dispatch<SetStateAction<SuperAgentMessage[]>>;
   ws: WebSocket | null;
 }
@@ -20,8 +21,8 @@ export interface SuperAgentConfig {
   setCustomArgs: Dispatch<SetStateAction<string>>;
   connectTrigger: number;
   setConnectTrigger: Dispatch<SetStateAction<number>>;
-  presets: { single: ModelPreset[]; multi: ModelPreset[] };
-  activePresetId: { single: string; multi: string };
+  presets: { single: ModelPreset[] };
+  activePresetId: { single: string };
   providers: ProviderProfile[];
   activeProviderId: string;
   showSettingsModal: boolean;
@@ -30,8 +31,8 @@ export interface SuperAgentConfig {
   handleSaveProvider: (provider: ProviderProfile) => Promise<void>;
   handleDeleteProvider: (id: string) => Promise<void>;
   handleSetActiveProvider: (providerId: string) => Promise<void>;
-  handleSaveCustomPreset: (mode: 'single' | 'multi', preset: any) => Promise<void>;
-  handleDeleteCustomPreset: (mode: 'single' | 'multi', presetId: string) => Promise<void>;
+  handleSaveCustomPreset: (mode: AgentChatMode, preset: any) => Promise<void>;
+  handleDeleteCustomPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
   handleOpenSettingsModal: (tab?: SettingsTab) => void;
   handlePresetChange: (presetIdOrMode: string, maybePresetId?: string) => Promise<void>;
   getMainModelLabel: (preset: ModelPreset | undefined) => string;
@@ -69,8 +70,8 @@ export function useSuperAgentConfig({
       .catch(() => {});
   }, []);
 
-  const [presets, setPresets] = useState<{ single: ModelPreset[]; multi: ModelPreset[] }>({ single: [], multi: [] });
-  const [activePresetId, setActivePresetId] = useState<{ single: string; multi: string }>({ single: '', multi: '' });
+  const [presets, setPresets] = useState<{ single: ModelPreset[] }>({ single: [] });
+  const [activePresetId, setActivePresetId] = useState<{ single: string }>({ single: '' });
   const [providers, setProviders] = useState<ProviderProfile[]>([]);
   const [activeProviderId, setActiveProviderId] = useState<string>('');
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
@@ -83,8 +84,8 @@ export function useSuperAgentConfig({
       });
       if (response.ok) {
         const data = await response.json();
-        setPresets(data.presets || { single: [], multi: [] });
-        setActivePresetId(data.activePresetId || { single: '', multi: '' });
+        setPresets(data.presets || { single: [] });
+        setActivePresetId(data.activePresetId || { single: '' });
         setProviders(data.providers || []);
         setActiveProviderId(data.activeProviderProfileId || '');
       }
@@ -127,7 +128,7 @@ export function useSuperAgentConfig({
     }
   };
 
-  const handleSaveCustomPreset = async (mode: 'single' | 'multi', preset: any) => {
+  const handleSaveCustomPreset = async (mode: AgentChatMode, preset: any) => {
     const res = await fetch('/api/superagent/config/preset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
@@ -141,7 +142,7 @@ export function useSuperAgentConfig({
     }
   };
 
-  const handleDeleteCustomPreset = async (mode: 'single' | 'multi', presetId: string) => {
+  const handleDeleteCustomPreset = async (mode: AgentChatMode, presetId: string) => {
     const res = await fetch(`/api/superagent/config/preset/${mode}/${encodeURIComponent(presetId)}`, {
       method: 'DELETE',
       headers: getAuthHeader()
@@ -161,7 +162,7 @@ export function useSuperAgentConfig({
   };
 
   const handlePresetChange = async (presetIdOrMode: string, maybePresetId?: string) => {
-    const mode = (maybePresetId ? presetIdOrMode : agentMode) as 'single' | 'multi';
+    const mode = (maybePresetId ? presetIdOrMode : agentMode) as AgentChatMode;
     const presetId = maybePresetId || presetIdOrMode;
     try {
       const response = await fetch('/api/superagent/config/active-preset', {
@@ -190,7 +191,7 @@ export function useSuperAgentConfig({
     }
   };
 
-  const getMainModelLabel = (preset: ModelPreset | undefined) => getModelLabelUtil(preset, agentMode);
+  const getMainModelLabel = (preset: ModelPreset | undefined) => getModelLabelUtil(preset);
 
   const handleAcpModelChange = (modelId: string) => {
     setAcpModel(modelId);

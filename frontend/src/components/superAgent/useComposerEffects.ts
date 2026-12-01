@@ -1,3 +1,4 @@
+import type { AgentChatMode } from '../agentModeSession';
 import { useEffect } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { getSubCommands, type SlashCommand } from './SuperAgentCommands';
@@ -10,7 +11,7 @@ export interface ComposerEffectsDeps {
   setSuggestionIndex: Dispatch<SetStateAction<number>>;
   slashCommands: SlashCommand[];
   workspace: string;
-  agentMode: 'single' | 'multi';
+  agentMode: AgentChatMode;
   adjustHeight: () => void;
 }
 

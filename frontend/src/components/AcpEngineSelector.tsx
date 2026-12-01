@@ -60,7 +60,7 @@ export const FALLBACK_ACP_ENGINES: AcpEngineInfo[] = [
     id: 'superagent',
     name: 'Superagent Core',
     badge: 'ACP v1.0',
-    description: 'Autonomous multi-agent coder with 3-tier subagents and local MCP tools',
+    description: 'Autonomous coding agent with ephemeral subagents and local MCP tools',
     icon: 'Zap',
     status: 'ready',
     isInstalled: true,

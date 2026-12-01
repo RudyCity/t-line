@@ -39,7 +39,7 @@ export const readFileAsDataURL = (file: File): Promise<string> =>
     r.readAsDataURL(file);
   });
 
-export const getMainModelLabel = (preset: ModelPreset | undefined, agentMode: 'single' | 'multi'): string => {
+export const getMainModelLabel = (preset: ModelPreset | undefined): string => {
   if (!preset?.models) return 'Unknown';
   const m: any = preset.models;
 
@@ -56,36 +56,19 @@ export const getMainModelLabel = (preset: ModelPreset | undefined, agentMode: 's
     return str;
   };
 
-  if (agentMode === 'multi') {
-    if (m.master) {
-      const res = extractModel(m.master);
-      if (res) return res;
-    }
-    if (m.MODEL_MULTI_MASTER) {
-      const res = extractModel(m.MODEL_MULTI_MASTER);
-      if (res) return res;
-    }
-    if (m.superagent) {
-      const res = extractModel(m.superagent);
-      if (res) return res;
-    }
-    if (m.MODEL_MULTI_SUPERAGENT) {
-      const res = extractModel(m.MODEL_MULTI_SUPERAGENT);
-      if (res) return res;
-    }
-  } else {
-    if (m.superagent) {
-      const res = extractModel(m.superagent);
-      if (res) return res;
-    }
-    if (m.MODEL_SINGLE_SUPERAGENT) {
-      const res = extractModel(m.MODEL_SINGLE_SUPERAGENT);
-      if (res) return res;
-    }
-    if (m.MODEL_SINGLE) {
-      const res = extractModel(m.MODEL_SINGLE);
-      if (res) return res;
-    }
+  // Single-agent is the only mode: the main model is the agent tier, with the
+  // legacy single-agent keys kept as fallbacks for older preset files.
+  if (m.superagent) {
+    const res = extractModel(m.superagent);
+    if (res) return res;
+  }
+  if (m.MODEL_SINGLE_SUPERAGENT) {
+    const res = extractModel(m.MODEL_SINGLE_SUPERAGENT);
+    if (res) return res;
+  }
+  if (m.MODEL_SINGLE) {
+    const res = extractModel(m.MODEL_SINGLE);
+    if (res) return res;
   }
 
   if (m.MODEL) {
@@ -594,4 +577,3 @@ export const cleanSessionTitle = (title: string): string => {
   if (!t || t.toLowerCase() === 'new chat') return 'New Chat';
   return t;
 };
-

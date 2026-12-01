@@ -1,4 +1,4 @@
-## [1.3.794] - 2026-12-01
+## [1.3.795] - 2026-12-01
 
 ### Parity Catalog Compared as a Superset
 - **Why the first guard run failed, and why that was correct**: `--check` compared the catalog byte-for-byte with the checked-out source. The catalog is generated from a local checkout that can be ahead of the public CLI - `/setting-hide-mcp-activity` exists locally but not yet upstream - so exact equality can never be green for both sources at the same time.
@@ -45,6 +45,15 @@
 - **Type-only command types**: the `SlashCommand` and `CommandContext` imports are type-only, and the barrel re-exports both with `export type`.
 - **Verification**: independent audit 10/10 PASS; full suite `Test Files 112 passed (112)` / `Tests 631 passed (631)` exit 0; `bun --bun x tsc --noEmit` exit 0; `bun run build:frontend` exit 0 (`✓ built in 1m 6s`); `bun scripts/ratchet-file-length.cjs --check` exit 0 with 5 offenders; `bun run ratchet:file-length --check` exit 0; the workflow YAML parses and its Bun version matches the local 1.4.2.
 
+## [1.3.790] - 2026-12-01
+
+### Multi-Agent Mode Retirement Follow-Through
+- **Launch flags**: `selectSuperAgentLaunch` no longer appends `--multi`. SuperAgent retired that flag, so passing it made the CLI parse `--multi` as prompt text; single-agent is the only runnable mode. `backend/src/superAgentRuntime.ts` carries the removed branch and `tests/superAgentRuntime.test.ts` pins the regression (`--server --client-mode tline --resume`, never `--multi`).
+- **One mode, resolved once**: `backend/src/superAgentAgentMode.ts` exposes `resolveSuperAgentAgentMode()` (always `single`, including for the legacy `multi` still present in older UI state) and `isLegacyMultiAgentMode()`. `superAgentCoreHttp`, `superAgentBridge` (init, reconnect, preset validation) and `presetUtils` (save/delete/activate preset) send the resolved mode, so Core never receives `mode: "multi"` for endpoints that only have a `single` preset bucket.
+- **Frontend mode affordances removed**: `AgentChatMode` is `'single'` only and `resolveAgentChatMode()` normalizes a legacy value at the edge. Header, settings menu, settings modal and console header show a static "Single Agent" label instead of a mode selector; the preset manager and preset modal drop the multi tab and the `MODEL_MULTI_MASTER` / `master` model paths; `/mode` accepts `single`, `/multi` explains the retirement instead of switching, and `/model master|superagent` suggestions became `/model single`.
+- **Copy and assets**: the ACP engine description no longer advertises "3-tier subagents", the console description reads "agent otonom dengan subagent", the brain panel says "Agent tasks", and `docs/app.js` shows `bunx superagent --server --client-mode tline` instead of `--server --multi`.
+- **Stale tracked files removed**: `src/cliMain.tsx` and `src/server.ts` were accidental copies of the SuperAgent CLI, referenced by nothing in T-Line and still carrying `--multi`.
+- **Verified**: frontend and backend `tsc --noEmit` exit 0; frontend suite passes including the file-length guard; backend suite keeps the same environment skips and the pre-existing `acpEngineRegistry` fallback failure that `main` already has. feat/retire-multi-mode
 ## [1.3.789] - 2026-12-01
 
 ### Console Follow-Ups: Command Module Split, Repo-Wide Length Guard and Ratchet Tooling

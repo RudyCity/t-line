@@ -1,3 +1,4 @@
+import type { AgentChatMode } from './agentModeSession';
 import React, { useState, useEffect } from 'react';
 import { X, Key, Sparkles, Sliders, Activity, Folder, Server, ShieldCheck, Minus, Plus as PlusIcon, Link as LinkIcon } from 'lucide-react';
 import { WorkspaceInfo } from '../hooks/useTerminals';
@@ -14,8 +15,6 @@ interface SuperAgentSettingsModalProps {
   workspaces?: WorkspaceInfo[];
   workspace: string;
   setWorkspace: (w: string) => void;
-  agentMode: 'single' | 'multi';
-  setAgentMode: (m: 'single' | 'multi') => void;
   customArgs: string;
   setCustomArgs: (args: string) => void;
   setConnectTrigger: React.Dispatch<React.SetStateAction<number>>;
@@ -29,11 +28,11 @@ interface SuperAgentSettingsModalProps {
   onSaveProvider: (provider: ProviderProfile) => Promise<void>;
   onDeleteProvider: (id: string) => Promise<void>;
   onSetActiveProvider: (id: string) => Promise<void>;
-  presets: { single: ModelPreset[]; multi: ModelPreset[] };
-  activePresetId: { single: string; multi: string };
-  onSelectPreset: (mode: 'single' | 'multi', presetId: string) => Promise<void>;
-  onSaveCustomPreset: (mode: 'single' | 'multi', preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
-  onDeleteCustomPreset: (mode: 'single' | 'multi', presetId: string) => Promise<void>;
+  presets: { single: ModelPreset[] };
+  activePresetId: { single: string };
+  onSelectPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
+  onSaveCustomPreset: (mode: AgentChatMode, preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
+  onDeleteCustomPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
   getAuthHeader: () => Record<string, string>;
   defaultTab?: 'login' | 'presets' | 'execution' | 'monitor' | 'mcp' | 'skills' | 'memory' | 'chains';
 }
@@ -44,8 +43,6 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
   workspaces = [],
   workspace,
   setWorkspace,
-  agentMode,
-  setAgentMode,
   customArgs,
   setCustomArgs,
   setConnectTrigger,
@@ -235,7 +232,6 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
             <SuperAgentPresetManager
               presets={presets}
               activePresetId={activePresetId}
-              agentMode={agentMode}
               providers={providers}
               onSelectPreset={onSelectPreset}
               onSaveCustomPreset={onSaveCustomPreset}
@@ -318,14 +314,12 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
 
                 <div className="space-y-1">
                   <label className="text-[11px] text-[var(--text-muted)]">Agent Mode</label>
-                  <select
-                    value={agentMode}
-                    onChange={(e) => setAgentMode(e.target.value as 'single' | 'multi')}
-                    className="w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-[var(--text-main)] outline-none focus:border-[var(--color-primary)] text-xs"
+                  <div
+                    className="w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-lg px-3 py-2 text-[var(--text-main)] text-xs"
+                    title="SuperAgent retired the multi-agent orchestrator; single-agent is the only mode."
                   >
-                    <option value="single">Single Agent Mode</option>
-                    <option value="multi">Multi-Agent Master Mode (--multi)</option>
-                  </select>
+                    Single Agent Mode
+                  </div>
                 </div>
 
                 <div className="space-y-1">

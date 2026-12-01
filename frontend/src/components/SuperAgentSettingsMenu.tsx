@@ -8,8 +8,6 @@ interface SuperAgentSettingsMenuProps {
   workspaces?: WorkspaceInfo[];
   workspace?: string;
   setWorkspace?: (workspace: string) => void;
-  agentMode: 'single' | 'multi';
-  setAgentMode: (mode: 'single' | 'multi') => void;
   customArgs: string;
   setCustomArgs: (args: string) => void;
   setConnectTrigger: React.Dispatch<React.SetStateAction<number>>;
@@ -25,8 +23,6 @@ export const SuperAgentSettingsMenu: React.FC<SuperAgentSettingsMenuProps> = ({
   workspaces = [],
   workspace = '',
   setWorkspace,
-  agentMode,
-  setAgentMode,
   customArgs,
   setCustomArgs,
   setConnectTrigger,
@@ -171,14 +167,9 @@ export const SuperAgentSettingsMenu: React.FC<SuperAgentSettingsMenuProps> = ({
           <div className="grid grid-cols-2 gap-1.5 items-center">
             <div className="space-y-0.5">
               <label className="text-[10px] text-[var(--text-muted)]">Mode</label>
-              <select
-                value={agentMode}
-                onChange={(e) => setAgentMode(e.target.value as 'single' | 'multi')}
-                className="w-full bg-[var(--bg-sidebar)] border border-[var(--border-color)] rounded-md px-2 py-1 text-[var(--text-main)] outline-none focus:border-[var(--color-primary)] text-[11px] transition"
-              >
-                <option value="single">Single Agent</option>
-                <option value="multi">Multi-Agent</option>
-              </select>
+              <div className="w-full bg-[var(--bg-sidebar)] border border-[var(--border-color)] rounded-md px-2 py-1 text-[var(--text-main)] text-[11px]" title="SuperAgent retired the multi-agent orchestrator; single-agent is the only mode.">
+                Single Agent
+              </div>
             </div>
             
             <div className="space-y-0.5">

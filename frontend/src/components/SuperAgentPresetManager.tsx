@@ -1,3 +1,4 @@
+import type { AgentChatMode } from './agentModeSession';
 import React, { useState } from 'react';
 import { Sparkles, Plus, Trash2, Check, Cpu, RefreshCw, Edit3, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { ProviderProfile } from './SuperAgentLoginManager';
@@ -29,25 +30,24 @@ export const COMMON_SUBAGENT_ROLES = [
 ];
 
 interface SuperAgentPresetManagerProps {
-  presets: { single: ModelPreset[]; multi: ModelPreset[] };
-  activePresetId: { single: string; multi: string };
-  agentMode: 'single' | 'multi';
+  presets: { single: ModelPreset[] };
+  activePresetId: { single: string };
   providers: ProviderProfile[];
-  onSelectPreset: (mode: 'single' | 'multi', presetId: string) => Promise<void>;
-  onSaveCustomPreset: (mode: 'single' | 'multi', preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
-  onDeleteCustomPreset: (mode: 'single' | 'multi', presetId: string) => Promise<void>;
+  onSelectPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
+  onSaveCustomPreset: (mode: AgentChatMode, preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
+  onDeleteCustomPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
 }
 
 export const SuperAgentPresetManager: React.FC<SuperAgentPresetManagerProps> = ({
   presets,
   activePresetId,
-  agentMode,
   providers,
   onSelectPreset,
   onSaveCustomPreset,
   onDeleteCustomPreset
 }) => {
-  const [selectedMode, setSelectedMode] = useState<'single' | 'multi'>(agentMode);
+  // SuperAgent retired the multi-agent mode; preset buckets are single-only.
+  const selectedMode: AgentChatMode = 'single';
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [editingPreset, setEditingPreset] = useState<ModelPreset | null>(null);
 
@@ -180,26 +180,9 @@ export const SuperAgentPresetManager: React.FC<SuperAgentPresetManagerProps> = (
 
         <div className="flex items-center gap-2">
           <div className="bg-[var(--bg-sidebar)] p-1 rounded-lg border border-[var(--border-color)] flex items-center gap-1">
-            <button
-              onClick={() => setSelectedMode('single')}
-              className={`px-3 py-1 rounded-md text-[11px] font-medium transition ${
-                selectedMode === 'single'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-            >
+            <span className="px-3 py-1 rounded-md text-[11px] font-medium bg-[var(--color-primary)] text-white shadow-xs">
               Single Agent Mode
-            </button>
-            <button
-              onClick={() => setSelectedMode('multi')}
-              className={`px-3 py-1 rounded-md text-[11px] font-medium transition ${
-                selectedMode === 'multi'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-            >
-              Multi Agent Mode
-            </button>
+            </span>
           </div>
 
           <button
@@ -283,7 +266,7 @@ export const SuperAgentPresetManager: React.FC<SuperAgentPresetManagerProps> = (
           {paginatedPresets.map(p => {
             const isActive = p.id === currentActiveId;
             const m = p.models || {};
-            const mainConfig = selectedMode === 'multi' ? (m.master || m.superagent) : m.superagent;
+            const mainConfig = m.superagent;
             const subDefaultConfig = m.subagentDefault;
             const details = m.subagentDetails || {};
 

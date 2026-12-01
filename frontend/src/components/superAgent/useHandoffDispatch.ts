@@ -1,3 +1,4 @@
+import type { AgentChatMode } from '../agentModeSession';
 import { useEffect } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { isFreshBrowserHandoff } from '../browserHandoffRouting';
@@ -15,9 +16,9 @@ export interface HandoffDispatchDeps {
   activeSessionId: string;
   sessions: ChatSession[];
   attachments: ComposerAttachment[];
-  activePresetId: { single: string; multi: string };
-  presets: { single: ModelPreset[]; multi: ModelPreset[] };
-  agentMode: 'single' | 'multi';
+  activePresetId: { single: string };
+  presets: { single: ModelPreset[] };
+  agentMode: AgentChatMode;
   handleSend: SendHandler;
   setMessages: Dispatch<SetStateAction<SuperAgentMessage[]>>;
   pdfHandoff?: { id: string; workspacePath: string; instruction: string; createdAt: number } | null;

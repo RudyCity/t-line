@@ -1,3 +1,4 @@
+import type { AgentChatMode } from '../agentModeSession';
 import React from 'react';
 import { SubAgentTerminalModal } from '../SubAgentTerminalModal';
 import { SuperAgentSettingsModal } from '../SuperAgentSettingsModal';
@@ -20,8 +21,6 @@ export interface SuperAgentConsoleOverlaysProps {
   workspaces?: WorkspaceInfo[];
   workspace: string;
   setWorkspace: (w: string) => void;
-  agentMode: 'single' | 'multi';
-  selectAgentMode: React.Dispatch<React.SetStateAction<'single' | 'multi'>>;
   customArgs: string;
   setCustomArgs: (args: string) => void;
   setConnectTrigger: React.Dispatch<React.SetStateAction<number>>;
@@ -35,11 +34,11 @@ export interface SuperAgentConsoleOverlaysProps {
   handleSaveProvider: (provider: ProviderProfile) => Promise<void>;
   handleDeleteProvider: (id: string) => Promise<void>;
   handleSetActiveProvider: (providerId: string) => Promise<void>;
-  presets: { single: ModelPreset[]; multi: ModelPreset[] };
-  activePresetId: { single: string; multi: string };
+  presets: { single: ModelPreset[] };
+  activePresetId: { single: string };
   handlePresetChange: (presetIdOrMode: string, maybePresetId?: string) => Promise<void>;
-  handleSaveCustomPreset: (mode: 'single' | 'multi', preset: any) => Promise<void>;
-  handleDeleteCustomPreset: (mode: 'single' | 'multi', presetId: string) => Promise<void>;
+  handleSaveCustomPreset: (mode: AgentChatMode, preset: any) => Promise<void>;
+  handleDeleteCustomPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
   settingsModalTab: SettingsTab;
   showOrchestrationModal: boolean;
   setShowOrchestrationModal: React.Dispatch<React.SetStateAction<boolean>>;
@@ -55,8 +54,6 @@ export function SuperAgentConsoleOverlays({
   workspaces = [],
   workspace,
   setWorkspace,
-  agentMode,
-  selectAgentMode,
   customArgs,
   setCustomArgs,
   setConnectTrigger,
@@ -109,7 +106,6 @@ export function SuperAgentConsoleOverlays({
       <SuperAgentSettingsModal
         isOpen={showSettingsModal} onClose={() => setShowSettingsModal(false)}
         workspaces={workspaces} workspace={workspace} setWorkspace={setWorkspace}
-        agentMode={agentMode} setAgentMode={selectAgentMode}
         customArgs={customArgs} setCustomArgs={setCustomArgs}
         setConnectTrigger={setConnectTrigger}
         showSidebar={showSidebar} setShowSidebar={setShowSidebar}

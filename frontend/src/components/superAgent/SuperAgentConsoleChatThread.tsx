@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { AgentChatMode } from '../agentModeSession';
 import { RefreshCw, Sparkles, ArrowDown } from 'lucide-react';
 import { QuestionCard, PlanCard, TokenUsageCard, PendingPermission, PendingQuestion, TokenUsageData } from '../SuperAgentInteractiveCards';
 import { SessionIdBadge } from '../SessionIdBadge';
@@ -19,9 +20,9 @@ export interface SuperAgentConsoleChatThreadProps {
   handleSelectRightSidebarTab: (tab: 'activity' | 'monitor') => void;
   setApprovalJump: React.Dispatch<React.SetStateAction<number>>;
   tokenUsage: TokenUsageData;
-  presets: { single: ModelPreset[]; multi: ModelPreset[] };
-  activePresetId: { single: string; multi: string };
-  agentMode: 'single' | 'multi';
+  presets: { single: ModelPreset[] };
+  activePresetId: { single: string };
+  agentMode: AgentChatMode;
   pendingQuestion: PendingQuestion | null;
   selectedQuestionAnswers: string[];
   setSelectedQuestionAnswers: React.Dispatch<React.SetStateAction<string[]>>;

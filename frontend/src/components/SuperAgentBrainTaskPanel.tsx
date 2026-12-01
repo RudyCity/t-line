@@ -119,7 +119,7 @@ export function SuperAgentBrainTaskPanel({sessionId}:{sessionId:string}){
  const taskUrl=current?base+'/'+encodeURIComponent(current):'';
  return <section aria-label="Brain task dashboard" className="border-b border-[var(--border-color)] p-3 space-y-2">
   <div className="flex items-center gap-2 text-xs font-semibold">
-   <ClipboardList size={15}/> Multi-agent tasks
+   <ClipboardList size={15}/> Agent tasks
    <span className="text-[var(--text-muted)] font-normal">{tasks.length}</span>
    <button type="button" onClick={reload} aria-label="Refresh Brain tasks" className="ml-auto p-1 rounded hover:bg-[var(--bg-card)]"><RefreshCw size={13}/></button>
   </div>
