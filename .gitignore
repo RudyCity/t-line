@@ -57,3 +57,7 @@ src/core/
 
 # Build-generated licensed Bun runtime executable; upstream notices are tracked separately.
 /desktop-tauri/bun-runtime/
+
+# Transient CDP screenshot artifacts from local browser-preview runs.
+# Evidence worth keeping belongs in docs/evidence/<date>-<work>/ (see docs/backlog.md N2).
+/backend/screenshots/
