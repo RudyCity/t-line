@@ -1,0 +1,44 @@
+name: Command Parity Guard
+
+# Keeps `frontend/src/generated/superagentCliCatalog.json` honest against the
+# CLI command inventory. The audit compares the desktop slash-command modules
+# with the SuperAgent command sources, so a module split or a new upstream
+# command surfaces here instead of sitting unnoticed for weeks. The nightly
+# run against upstream `main` is the drift alarm; the push run is the guard for
+# our own tree.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/audit-superagent-parity.cjs"
+      - "frontend/src/generated/superagentCliCatalog.json"
+      - "frontend/src/components/superAgent/**"
+      - ".github/workflows/parity-guard.yml"
+  pull_request:
+    paths:
+      - "scripts/audit-superagent-parity.cjs"
+      - "frontend/src/generated/superagentCliCatalog.json"
+      - "frontend/src/components/superAgent/**"
+      - ".github/workflows/parity-guard.yml"
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the public CLI source
+        uses: actions/checkout@v4
+        with:
+          repository: RudyCity/superagent
+          path: superagent-src
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Compare the desktop command inventory with the CLI source
+        env:
+          TLINE_SUPERAGENT_SOURCE_DIR: ${{ github.workspace }}/superagent-src
+        run: bun scripts/audit-superagent-parity.cjs --check
