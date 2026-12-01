@@ -1,100 +1,80 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plug, RefreshCw, ShieldAlert } from 'lucide-react';
-
-interface PluginIssue {
-  severity: 'error' | 'warning';
-  code: string;
-  message: string;
-}
-
-interface PluginPermissions {
-  fsRead: string[];
-  fsWrite: string[];
-  net: boolean;
-  exec: string[];
-  env: string[];
-}
-
-interface PluginStatus {
-  id: string;
-  dirName: string;
-  trust: string;
-  status: 'loaded' | 'inactive' | 'quarantined';
-  legacy: boolean;
-  issues: PluginIssue[];
-  toolNames: string[];
-  commandNames: string[];
-  eventNames: string[];
-  promptIds: string[];
-  permissions: PluginPermissions;
-}
+import { Plug, RefreshCw } from 'lucide-react';
+import type { PluginSnapshot } from './pluginTypes';
+import { countBy, sortPlugins } from './pluginTypes';
+import { fetchPlugins, type AuthHeaders } from './pluginApi';
+import { SuperAgentPluginRow } from './SuperAgentPluginRow';
 
 interface SuperAgentPluginManagerProps {
-  getAuthHeader: () => Record<string, string>;
+  getAuthHeader: AuthHeaders;
+  workspace?: string;
 }
 
-const STATUS_STYLE: Record<PluginStatus['status'], { dot: string; label: string }> = {
-  loaded: { dot: 'bg-emerald-500', label: 'text-emerald-500' },
-  inactive: { dot: 'bg-amber-500', label: 'text-amber-500' },
-  quarantined: { dot: 'bg-rose-500', label: 'text-rose-500' },
-};
+const EMPTY_SNAPSHOT: PluginSnapshot = { plugins: [], staged: [], diagnostics: [] };
 
-function countBy(plugins: PluginStatus[], status: PluginStatus['status']): number {
-  return plugins.filter((plugin) => plugin.status === status).length;
-}
-
-export const SuperAgentPluginManager: React.FC<SuperAgentPluginManagerProps> = ({ getAuthHeader }) => {
-  const [plugins, setPlugins] = useState<PluginStatus[]>([]);
+export const SuperAgentPluginManager: React.FC<SuperAgentPluginManagerProps> = ({ getAuthHeader, workspace }) => {
+  const [snapshot, setSnapshot] = useState<PluginSnapshot>(EMPTY_SNAPSHOT);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/superagent/plugins', { headers: getAuthHeader() });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
-      setPlugins(Array.isArray(data?.plugins) ? (data.plugins as PluginStatus[]) : []);
+      const next = await fetchPlugins(getAuthHeader, workspace);
+      setSnapshot(next);
+      setUpdatedAt(new Date());
     } catch (loadError: any) {
-      setPlugins([]);
+      setSnapshot(EMPTY_SNAPSHOT);
       setError(loadError?.message || String(loadError));
     } finally {
       setLoading(false);
     }
-  }, [getAuthHeader]);
+  }, [getAuthHeader, workspace]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const loaded = countBy(plugins, 'loaded');
-  const quarantined = countBy(plugins, 'quarantined');
+  const all = sortPlugins([...snapshot.plugins, ...snapshot.staged]);
+  const loaded = countBy(all, 'loaded');
+  const inactive = countBy(all, 'inactive');
+  const staged = countBy(all, 'staged');
+  const quarantined = countBy(all, 'quarantined');
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Plug className="w-4 h-4 text-[var(--color-primary)]" />
+        <div className="flex items-center gap-2 min-w-0">
+          <Plug className="w-4 h-4 text-[var(--color-primary)] shrink-0" />
           <h3 className="font-semibold text-[var(--text-main)]">Plugins</h3>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-md border border-[var(--border-color)] text-[var(--text-muted)]">
-            {loaded} loaded · {quarantined} quarantined
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-md border border-[var(--border-color)] text-[var(--text-muted)] tabular-nums">
+            {loaded} loaded · {inactive} inactive · {staged} staged · {quarantined} quarantined
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          aria-label="Refresh plugins"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-overlay-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          {updatedAt && (
+            <span className="text-[10px] font-mono text-[var(--text-muted)] tabular-nums" aria-live="polite">
+              {updatedAt.toLocaleTimeString()}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void load()}
+            aria-label="Refresh plugins"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-overlay-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Refresh
+          </button>
+        </div>
       </div>
 
       <p className="text-[11px] text-[var(--text-muted)]">
-        Read-only view of the plugin host. Enable, disable and migrate from the SuperAgent
-        console with <span className="font-mono text-[var(--text-main)]">/plugin</span>. A
+        Manage tools, commands, event hooks and prompt slots contributed by plugins. Enabling
+        writes the per-project active list; promoting moves a reviewed folder out of{' '}
+        <span className="font-mono text-[var(--text-main)]">plugins/.staging/</span>. A
         quarantined plugin never loads until its manifest is fixed.
       </p>
 
@@ -117,68 +97,38 @@ export const SuperAgentPluginManager: React.FC<SuperAgentPluginManagerProps> = (
         </div>
       )}
 
-      {!loading && !error && plugins.length === 0 && (
+      {!loading && !error && all.length === 0 && (
         <div className="rounded-lg border border-dashed border-[var(--border-color)] px-3 py-6 text-center text-[11px] text-[var(--text-muted)]">
           No plugins discovered. Create one with{' '}
           <span className="font-mono text-[var(--text-main)]">/plugin init &lt;name&gt;</span>.
         </div>
       )}
 
-      {!loading && !error && plugins.length > 0 && (
+      {!loading && !error && all.length > 0 && (
         <ul className="space-y-2" aria-label="Discovered plugins">
-          {plugins.map((plugin) => {
-            const style = STATUS_STYLE[plugin.status] || STATUS_STYLE.inactive;
-            const errors = plugin.issues.filter((issue) => issue.severity === 'error');
-            return (
-              <li
-                key={plugin.id}
-                className={`rounded-lg border bg-[var(--bg-sidebar)] px-3 py-2 ${
-                  plugin.status === 'quarantined' ? 'border-rose-500/40' : 'border-[var(--border-color)]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} aria-hidden="true" />
-                    <span className="font-mono text-[11px] text-[var(--text-main)] truncate">{plugin.id}</span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[var(--border-color)] text-[var(--text-muted)]">
-                      {plugin.trust}
-                    </span>
-                    {plugin.legacy && (
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[var(--border-color)] text-[var(--text-muted)]">
-                        legacy
-                      </span>
-                    )}
-                    <span className={`text-[10px] font-mono ${style.label}`}>{plugin.status}</span>
-                  </div>
-                  <span className="text-[10px] font-mono text-[var(--text-muted)] tabular-nums shrink-0">
-                    T{plugin.toolNames.length} C{plugin.commandNames.length} E{plugin.eventNames.length} P
-                    {plugin.promptIds.length}
-                  </span>
-                </div>
-
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-[var(--text-muted)]">
-                  <span>net {plugin.permissions.net ? 'on' : 'off'}</span>
-                  {plugin.permissions.exec.length > 0 && <span>exec {plugin.permissions.exec.join(',')}</span>}
-                  {plugin.permissions.fsWrite.length > 0 && <span>write {plugin.permissions.fsWrite.join(',')}</span>}
-                  {plugin.permissions.env.length > 0 && <span>env {plugin.permissions.env.join(',')}</span>}
-                </div>
-
-                {errors.length > 0 && (
-                  <div className="mt-1.5 space-y-1">
-                    {errors.map((issue) => (
-                      <div key={`${plugin.id}-${issue.code}`} className="flex items-start gap-1.5 text-[10px] text-rose-500">
-                        <ShieldAlert className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          <span className="font-mono">{issue.code}</span>: {issue.message}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {all.map((plugin) => (
+            <SuperAgentPluginRow
+              key={`${plugin.status}-${plugin.id}`}
+              plugin={plugin}
+              workspace={workspace}
+              getAuthHeader={getAuthHeader}
+              onChanged={() => void load()}
+            />
+          ))}
         </ul>
+      )}
+
+      {!loading && !error && snapshot.diagnostics.length > 0 && (
+        <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-sidebar)] px-3 py-2">
+          <div className="text-[10px] font-semibold text-[var(--text-main)] mb-1">Diagnostics</div>
+          <ul className="space-y-0.5 text-[10px] font-mono text-[var(--text-muted)]">
+            {snapshot.diagnostics.map((diagnostic, index) => (
+              <li key={`${diagnostic.code}-${index}`} className={diagnostic.level === 'error' ? 'text-rose-500' : 'text-amber-500'}>
+                [{diagnostic.level}] {diagnostic.code}: {diagnostic.message}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -425,7 +425,7 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
           )}
 
           {activeTab === 'plugins' && (
-            <SuperAgentPluginManager getAuthHeader={getAuthHeader} />
+            <SuperAgentPluginManager getAuthHeader={getAuthHeader} workspace={workspace} />
           )}
 
           {activeTab === 'chains' && (

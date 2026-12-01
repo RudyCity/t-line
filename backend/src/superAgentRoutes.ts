@@ -21,11 +21,15 @@ import { createTlineAssistantTurnsRouter } from './tlineAssistantTurns';
 import { createOrchestrationProxy } from './orchestrationProxy';
 import { getWorkspaceSessions, getSessionMessages } from './sessionManager';
 import { createManagedBrowserHandoffRouter } from './managedBrowserHandoff';
+import { createSuperAgentPluginRouter } from './superAgentPluginRoutes';
 
 const router = Router();
 
 // Apply authMiddleware globally to all routes in this router
 router.use(authMiddleware);
+
+// Plugin management (list, actions, detail, logs)
+router.use(createSuperAgentPluginRouter());
 
 // Studio is canonical; retain legacy /motion for already-running clients.
 router.use('/studio', studioProxyRouter);
@@ -599,13 +603,6 @@ router.get('/skills', async (req, res) => {
 router.get('/skills/detail', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
   const data = await proxyToSuperAgent('/api/skills', { skills: [] }, workspace, 3000);
-  res.json(data);
-});
-
-// Plugin status proxy (read-only view of the Core plugin host)
-router.get('/plugins', async (req, res) => {
-  const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/plugins', { success: true, plugins: [] }, workspace, 3000);
   res.json(data);
 });
 
