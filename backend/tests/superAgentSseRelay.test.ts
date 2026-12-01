@@ -230,6 +230,52 @@ describe('CoreSseRelay against a fake Core SSE endpoint', () => {
     expect(delivered).toEqual([{ payload: '{"n":1}', coreEventId: undefined }]);
   });
 
+  it('treats a mid-stream socket reset as one failed attempt and allows a retry', async () => {
+    const payloads: string[] = [];
+    let errors = 0;
+    let ended = 0;
+    const core = trackCore(await startFakeCore((_req, res, index) => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      if (index === 1) {
+        writeFrame(res, 1, '{"n":1}');
+        // Core dies mid-stream: no `end`, just a destroyed socket.
+        setTimeout(() => { res.socket?.destroy(); }, 20);
+        return;
+      }
+      writeFrame(res, 2, '{"n":2}');
+    }));
+    const relay = trackRelay(new CoreSseRelay({
+      port: core.port,
+      buildPath: () => '/api/events',
+      headers: () => ({ Accept: 'text/event-stream' }),
+      onPayload: (payload) => payloads.push(payload),
+      onError: () => { errors += 1; },
+      onEnded: () => { ended += 1; },
+    }));
+
+    relay.connect();
+    await waitFor(() => errors === 1);
+
+    // A reset is a transport failure, not a clean end, and it releases the
+    // subscription so the caller's backoff can subscribe again.
+    expect(ended).toBe(0);
+    expect(relay.isConnected()).toBe(false);
+
+    // 'aborted' and 'error' can both fire for one reset; the attempt settles once.
+    await settle(200);
+    expect(errors).toBe(1);
+    expect(core.requestCount()).toBe(1);
+
+    relay.connect();
+    await waitFor(() => payloads.length === 2);
+    await settle(100);
+
+    expect(core.requestCount()).toBe(2);
+    expect(payloads).toEqual(['{"n":1}', '{"n":2}']);
+    expect(errors).toBe(1);
+    expect(ended).toBe(0);
+  });
+
   it('dispose closes the in-flight request and blocks further delivery', async () => {
     const payloads: string[] = [];
     let serverSawClose = false;

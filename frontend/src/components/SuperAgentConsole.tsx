@@ -20,7 +20,7 @@ import { type SubAgentItem } from './SubAgentTerminalModal';
 import { ActiveTasksBar, ChecklistTaskItem } from './ActiveTasksBar';
 import { type ProcessItem, type RecentChangeItem } from './SuperAgentSidebar';
 import { type SlashCommand } from './superAgent/SuperAgentCommands';
-import { reconcileSubagentSnapshot } from './superAgentMonitorState';
+import { canPollChecklist, reconcileSubagentSnapshot, selectSessionScopedAgents } from './superAgentMonitorState';
 import { resolveAgentChatModeSwitch } from './agentModeSession';
 import { buildSlashCommands } from './superAgent/slashCommands';
 import { createSendHandler, type PendingSend } from './superAgent/createSendHandler';
@@ -240,10 +240,14 @@ export function SuperAgentConsole({
         // reports instead of merging them forever.
         setSubagentList(prev => reconcileSubagentSnapshot(prev, rawAgents));
         setTimelineSubagents(prev => {
-          // Keep the session-scoped membership; the registry only refreshes
-          // and prunes agents this session already observed.
-          const scopedIds = new Set(prev.map(agent => agent.id));
-          return reconcileSubagentSnapshot(prev, rawAgents.filter((agent: any) => scopedIds.has(agent?.id)));
+          // A Core that reports per-instance session ownership is authoritative;
+          // a legacy Core only lets this chat refresh agents it already observed.
+          const { agents } = selectSessionScopedAgents(
+            rawAgents,
+            activeSessionId,
+            new Set(prev.map(agent => agent.id)),
+          );
+          return reconcileSubagentSnapshot(prev, agents);
         });
 
         if (Array.isArray(instData.procs)) {
@@ -257,10 +261,10 @@ export function SuperAgentConsole({
         }
       }
 
-      // Core falls back to the workspace checklist when the requested session
-      // is not registered yet (a brand-new chat) and resolves any same-workspace
-      // session when no id is given, so only ask once this session is ready.
-      if (!activeSessionId || !sessionRegisteredRef.current) {
+      // Older Core falls back to a workspace/same-workspace checklist for an
+      // unresolved session, so only ask once this session is ready. The helper
+      // keeps that gate as defence-in-depth; newer Core fails closed instead.
+      if (!canPollChecklist(activeSessionId, sessionRegisteredRef.current)) {
         setChecklistTasks([]);
       } else {
         const tasksUrl = `/api/superagent/tasks?workspace=${encodeURIComponent(workspace)}&sessionId=${encodeURIComponent(activeSessionId)}`;

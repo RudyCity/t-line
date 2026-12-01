@@ -1,0 +1,68 @@
+name: SuperAgent Stream Integrity
+
+# Locks the two halves of the Core frame contract that keep the console free of
+# duplicated thinking/text: the backend relay forwards the authoritative SSE id
+# with every payload, and the frontend drops a repeated id before any side
+# effect. The relay suite also covers the single-subscription gate and the
+# "stream died mid-flight" settle-once path.
+
+on:
+  push:
+    paths:
+      - "backend/src/superAgentSseRelay.ts"
+      - "backend/src/superAgentCoreEventFrame.ts"
+      - "backend/src/sseSubscriptionGate.ts"
+      - "backend/src/superAgentSseParser.ts"
+      - "backend/src/superAgentBridge.ts"
+      - "backend/src/superAgentProcessLifecycle.ts"
+      - "backend/tests/superAgentSseRelay.test.ts"
+      - "backend/tests/superAgentCoreEventFrame.test.ts"
+      - "backend/tests/sseSubscriptionGate.test.ts"
+      - "backend/tests/superAgentSseParser.test.ts"
+      - "frontend/src/components/coreEventIdDedupe.ts"
+      - "frontend/src/components/superAgentStreamDedupe.ts"
+      - "frontend/src/components/SuperAgentConsoleUtils.ts"
+      - "frontend/src/components/SuperAgentConsole.tsx"
+      - "frontend/src/components/__tests__/coreEventIdDedupe.test.ts"
+      - "frontend/src/components/__tests__/superAgentStreamDedupe.test.ts"
+      - "frontend/src/components/__tests__/agentModeSession.test.ts"
+      - ".github/workflows/superagent-stream-integrity.yml"
+  pull_request:
+    paths:
+      - "backend/src/superAgentSseRelay.ts"
+      - "backend/src/superAgentCoreEventFrame.ts"
+      - "backend/src/sseSubscriptionGate.ts"
+      - "backend/src/superAgentSseParser.ts"
+      - "backend/src/superAgentBridge.ts"
+      - "backend/src/superAgentProcessLifecycle.ts"
+      - "backend/tests/superAgentSseRelay.test.ts"
+      - "backend/tests/superAgentCoreEventFrame.test.ts"
+      - "backend/tests/sseSubscriptionGate.test.ts"
+      - "backend/tests/superAgentSseParser.test.ts"
+      - "frontend/src/components/coreEventIdDedupe.ts"
+      - "frontend/src/components/superAgentStreamDedupe.ts"
+      - "frontend/src/components/SuperAgentConsoleUtils.ts"
+      - "frontend/src/components/SuperAgentConsole.tsx"
+      - "frontend/src/components/__tests__/coreEventIdDedupe.test.ts"
+      - "frontend/src/components/__tests__/superAgentStreamDedupe.test.ts"
+      - "frontend/src/components/__tests__/agentModeSession.test.ts"
+      - ".github/workflows/superagent-stream-integrity.yml"
+  workflow_dispatch:
+
+jobs:
+  stream-integrity:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - name: Backend relay, id pairing and single-subscription tests
+        run: bun test backend/tests/superAgentSseRelay.test.ts backend/tests/superAgentCoreEventFrame.test.ts backend/tests/sseSubscriptionGate.test.ts backend/tests/superAgentSseParser.test.ts
+      - name: Frontend console event-id dedupe and merge tests
+        run: cd frontend && bun --bun x vitest run src/components/__tests__/coreEventIdDedupe.test.ts src/components/__tests__/superAgentStreamDedupe.test.ts src/components/__tests__/agentModeSession.test.ts

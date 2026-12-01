@@ -102,10 +102,22 @@ describe('SSE relay modules enforce the policy', () => {
     // The relay pairs every payload with the SSE id, and the bridge keeps that
     // id as an additive JSON field so client-side dedupe needs no text guessing.
     expect(relaySource).toContain('this.options.onPayload(dataStr, msg.id);');
-    expect(relaySource).toContain('this.remember(dataStr, msg.id);');
-    expect(relaySource).toContain('this.options.onPayload(buffered.payload, buffered.coreEventId);');
     expect(bridgeSource).toContain('onPayload: (payload, coreEventId) =>');
     expect(bridgeSource).toContain('withCoreEventId(payload, coreEventId)');
+  });
+
+  it('settles a dropped stream once and leaves gap recovery to Core', () => {
+    // A reset mid-stream used to latch the relay as connected: no onEnded, no
+    // onError, no retry. Every termination path must release the attempt, and
+    // only the first report may win so one reset cannot schedule two retries.
+    expect(relaySource).toContain("res.on('aborted'");
+    expect(relaySource).toContain("res.on('error'");
+    expect(relaySource).toContain('takeAttemptTermination()');
+
+    // The relay no longer re-delivers frames it already handed to the client;
+    // Core replays from the caller's `lastEventId` cursor instead.
+    expect(relaySource).not.toContain('replayBufferedFrames');
+    expect(relaySource).not.toContain('bufferLimit');
   });
 
   it('bridge owns exactly one relay and no second SSE request path', () => {

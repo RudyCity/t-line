@@ -5,7 +5,7 @@
  * response must be treated as authoritative: an agent that disappeared from
  * the snapshot (finished, replaced, or from a stale Core process) must not
  * linger in the monitor as a ghost row. Callers that need session scoping
- * restrict the input to the ids they already track for that session.
+ * first narrow the snapshot with `selectSessionScopedAgents`.
  */
 import type { SubAgentItem } from './SubAgentTerminalModal';
 
@@ -59,4 +59,52 @@ export function reconcileSubagentSnapshot(
     next.push(mergeAgent(previousById.get(raw.id), raw));
   }
   return next;
+}
+
+export interface SessionScopedAgents {
+  agents: RawSubagentSnapshotEntry[];
+  ownership: boolean;
+}
+
+/**
+ * Select the registry entries owned by the active chat.
+ *
+ * Ownership is evaluated per entry. A Core that reports `sessionId` on an
+ * entry is authoritative for that entry: it is eligible only when the id
+ * matches the active chat, so another chat's agent can never be discovered
+ * into this chat's TASKS widget. An entry that does not report `sessionId`
+ * yet (older Core, or a fresh instance whose parent session is not filled in)
+ * is eligible only when this chat already observed it through session-scoped
+ * WS events. Entries without a usable id are always dropped. `ownership`
+ * reports whether the snapshot carried any session ownership at all; it is
+ * diagnostic only and never widens or narrows the per-entry decision.
+ */
+export function selectSessionScopedAgents(
+  rawAgents: RawSubagentSnapshotEntry[],
+  activeSessionId: string,
+  observedIds: ReadonlySet<string>,
+): SessionScopedAgents {
+  const ownership = rawAgents.some(
+    entry => typeof entry?.sessionId === 'string' && entry.sessionId.length > 0,
+  );
+  if (!activeSessionId) return { agents: [], ownership };
+  const agents = rawAgents.filter(entry => {
+    if (!entry || typeof entry.id !== 'string' || entry.id.length === 0) return false;
+    const owned = typeof entry.sessionId === 'string' && entry.sessionId.length > 0;
+    if (owned) return entry.sessionId === activeSessionId;
+    return observedIds.has(entry.id);
+  });
+  return { agents, ownership };
+}
+
+/**
+ * Whether the checklist poll may ask Core for this session's task file.
+ *
+ * Newer Core fails closed for an unresolved session id, so a registered
+ * session is the normal case. The registered gate stays as defence-in-depth
+ * for older Cores that answer with any same-workspace session (or the
+ * workspace checklist) when they cannot resolve the id.
+ */
+export function canPollChecklist(activeSessionId: string, sessionRegistered: boolean): boolean {
+  return Boolean(activeSessionId) && sessionRegistered;
 }

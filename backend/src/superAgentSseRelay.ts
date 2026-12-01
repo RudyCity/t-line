@@ -9,9 +9,14 @@
  *   twice and the console renders duplicated thinking/text;
  * - frames from a superseded response are dropped before they reach the client;
  * - a connect attempt that never settles is abandoned after the stall budget;
- * - frames buffered while a stream is down are replayed once per reconnect,
- *   keeping the authoritative Core event id so the client can discard a frame
- *   it already rendered instead of guessing from the text.
+ * - a stream that is cut mid-flight (socket reset, abort, read error) ends the
+ *   attempt exactly once, so the caller's backoff reconnects instead of leaving
+ *   the relay latched as "connected" while Core is gone;
+ * - gap recovery belongs to Core: the caller reopens with the session's
+ *   `lastEventId` cursor (`superAgentSessionLifecycle`), so this relay forwards
+ *   live frames only and never re-delivers a frame it already handed over.
+ *   Every frame carries the authoritative Core event id so the client can still
+ *   recognise a repeat if one ever arrives.
  *
  * Retry backoff, lifecycle bookkeeping and reconnect notices stay in the
  * caller (`superAgentBridge`), which injects them as callbacks.
@@ -38,7 +43,7 @@ export interface CoreSseRelayOptions {
   /** Builds the `/api/events` path for one connection attempt. */
   buildPath: () => string;
   headers: () => http.OutgoingHttpHeaders;
-  /** Delivers one SSE data payload to the client (live frames and replay). */
+  /** Delivers one SSE data payload to the client (live frames only). */
   onPayload: (payload: string, coreEventId?: string) => void;
   /** Authoritative Core event id carried by a frame. */
   onEventId?: (id: string) => void;
@@ -46,31 +51,25 @@ export interface CoreSseRelayOptions {
   onConnected?: (statusCode: number) => void;
   /** Non-200 response after its bounded body was read; return true to retry. */
   onResponseRejected?: (info: CoreSseResponseInfo) => boolean;
-  /** The upstream closed the stream. */
+  /** The upstream ended or lost the stream normally. */
   onEnded?: () => void;
-  /** The active request failed at the transport level. */
+  /** The attempt failed at the transport level (reset, abort, socket error). */
   onError?: () => void;
   /** A connect attempt exceeded the stall budget. */
   onStalled?: () => void;
   /** Caller-owned backoff scheduler. */
   scheduleRetry?: () => void;
   stallMs?: number;
-  bufferLimit?: number;
-  bufferMaxBytes?: number;
   logResponse?: boolean;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
 }
 
-const DEFAULT_BUFFER_LIMIT = 200;
-const DEFAULT_BUFFER_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_REJECTED_BODY_BYTES = 4096;
 
 export class CoreSseRelay {
   private readonly host: string;
   private readonly stallMs: number;
-  private readonly bufferLimit: number;
-  private readonly bufferMaxBytes: number;
   private readonly setTimer: (run: () => void, ms: number) => unknown;
   private readonly clearTimer: (handle: unknown) => void;
 
@@ -82,18 +81,9 @@ export class CoreSseRelay {
   private connectingSince = 0;
   private disposed = false;
 
-  private buffer: Array<{ id: number; payload: string; coreEventId?: string }> = [];
-  private bufferBytes = 0;
-  private counter = 0;
-  private lastEventId = 0;
-  private replayCursor = 0;
-  private suppressBufferWrite = false;
-
   constructor(private readonly options: CoreSseRelayOptions) {
     this.host = options.host ?? '127.0.0.1';
     this.stallMs = options.stallMs ?? SSE_CONNECT_STALL_MS;
-    this.bufferLimit = options.bufferLimit ?? DEFAULT_BUFFER_LIMIT;
-    this.bufferMaxBytes = options.bufferMaxBytes ?? DEFAULT_BUFFER_MAX_BYTES;
     this.setTimer = options.setTimer ?? ((run, ms) => setTimeout(run, ms));
     this.clearTimer = options.clearTimer ?? ((handle) => clearTimeout(handle as NodeJS.Timeout));
   }
@@ -121,7 +111,15 @@ export class CoreSseRelay {
     this.armStallTimer();
     this.dropActiveRequest();
 
-    const replayEventId = this.replayCursor;
+    // The request and its response can both report the same transport failure.
+    // The first report owns the caller's retry decision; later ones are ignored.
+    let attemptTerminated = false;
+    const takeAttemptTermination = (): boolean => {
+      if (attemptTerminated) return false;
+      attemptTerminated = true;
+      return true;
+    };
+
     let request: http.ClientRequest;
     request = http.request(
       {
@@ -134,7 +132,7 @@ export class CoreSseRelay {
         // socket from a previous stream can surface as a spurious error.
         agent: false,
       },
-      (res) => this.handleResponse(request, res, replayEventId)
+      (res) => this.handleResponse(request, res, takeAttemptTermination)
     );
     this.activeRequest = request;
     this.requests.add(request);
@@ -143,6 +141,7 @@ export class CoreSseRelay {
       if (this.activeRequest === request) this.activeRequest = null;
     });
     request.on('error', () => {
+      if (!takeAttemptTermination()) return;
       if (!isCurrentSseRequest(this.activeRequest, request) || this.disposed) return;
       this.finishAttempt();
       this.options.onError?.();
@@ -162,14 +161,12 @@ export class CoreSseRelay {
     }
     this.requests.clear();
     this.activeRequest = null;
-    this.buffer = [];
-    this.bufferBytes = 0;
   }
 
   private handleResponse(
     request: http.ClientRequest,
     res: http.IncomingMessage,
-    replayEventId: number
+    takeAttemptTermination: () => boolean
   ): void {
     if (res.statusCode !== 200) {
       // A 503/dead-session response is never a successful subscription.
@@ -180,8 +177,16 @@ export class CoreSseRelay {
         errorBody += chunk;
         if (errorBody.length > MAX_REJECTED_BODY_BYTES) res.destroy();
       });
+      // The rejection body itself can be cut off; treat that as a transport
+      // failure so the caller retries instead of leaving the channel idle.
+      const failRejectedBody = () => {
+        if (!takeAttemptTermination() || this.disposed) return;
+        this.options.onError?.();
+      };
+      res.on('aborted', failRejectedBody);
+      res.on('error', failRejectedBody);
       res.once('end', () => {
-        if (this.disposed) return;
+        if (!takeAttemptTermination() || this.disposed) return;
         const shouldRetry = this.options.onResponseRejected?.({
           statusCode: res.statusCode || 0,
           body: errorBody,
@@ -209,51 +214,30 @@ export class CoreSseRelay {
       if (!dataStr || dataStr === '[DONE]') return;
 
       this.options.onPayload(dataStr, msg.id);
-      if (!this.suppressBufferWrite) this.remember(dataStr, msg.id);
       if (this.options.logResponse) this.logStreamEvent(dataStr);
     });
 
-    this.replayBufferedFrames(replayEventId);
+    // Every way a live stream can stop settles the attempt exactly once. A
+    // reset socket used to leave the relay "connected" forever: no onEnded,
+    // no onError, no retry, and the console stopped receiving frames silently.
+    const settle = (outcome: 'ended' | 'failed') => {
+      if (!takeAttemptTermination()) return;
+      if (!isCurrentSseRequest(this.activeRequest, request) || this.disposed) return;
+      this.finishAttempt();
+      if (outcome === 'ended') this.options.onEnded?.();
+      else this.options.onError?.();
+    };
 
     res.on('data', (chunk) => parser.feed(String(chunk)));
-    res.on('end', () => {
-      if (!isCurrentSseRequest(this.activeRequest, request)) return;
-      this.finishAttempt();
-      // Capture the replay cursor so the next connection can replay gaps.
-      this.replayCursor = this.lastEventId;
-      this.suppressBufferWrite = true;
-      this.options.onEnded?.();
-    });
+    res.on('end', () => settle('ended'));
+    res.on('aborted', () => settle('failed'));
+    res.on('error', () => settle('failed'));
   }
 
   private finishAttempt(): void {
     this.connected = false;
     this.connecting = false;
     this.clearStallTimer();
-  }
-
-  private remember(payload: string, coreEventId?: string): void {
-    this.counter += 1;
-    this.lastEventId = this.counter;
-    this.buffer.push({ id: this.counter, payload, ...(coreEventId ? { coreEventId } : {}) });
-    this.bufferBytes += Buffer.byteLength(payload, 'utf8');
-    if (this.buffer.length <= this.bufferLimit && this.bufferBytes <= this.bufferMaxBytes) return;
-    const dropCount = Math.max(1, Math.floor(this.buffer.length * 0.1));
-    for (const dropped of this.buffer.splice(0, dropCount)) {
-      this.bufferBytes -= Buffer.byteLength(dropped.payload, 'utf8');
-    }
-  }
-
-  private replayBufferedFrames(replayEventId: number): void {
-    this.suppressBufferWrite = false;
-    if (replayEventId > 0 && replayEventId < this.lastEventId) {
-      for (const buffered of this.buffer.filter((entry) => entry.id > replayEventId)) {
-        try {
-          this.options.onPayload(buffered.payload, buffered.coreEventId);
-        } catch { /* client closed mid-replay */ }
-      }
-    }
-    this.replayCursor = this.lastEventId;
   }
 
   private armStallTimer(): void {

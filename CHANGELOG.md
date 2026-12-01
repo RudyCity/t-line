@@ -1,3 +1,12 @@
+## [1.3.791] - 2026-12-01
+
+### Core Stream Settle-Once and Session-Scoped Monitor Rows
+- **Relay settles every attempt exactly once**: `backend/src/superAgentSseRelay.ts` now ends an attempt on `end`, `aborted` and `error`, and a `takeAttemptTermination()` latch keeps the first report authoritative, so a request and its response can no longer both schedule a retry for one reset. A rejected-response body that is cut off mid-read is treated as a transport failure too. A reset socket used to leave the relay latched as "connected" with no `onEnded`, no `onError` and no retry, which silently stopped the console from receiving frames.
+- **Gap recovery returned to Core**: the 200-frame / 5 MB replay buffer, `replayBufferedFrames()`, `remember()` and their options are removed; the relay forwards live frames only and keeps pairing each payload with the authoritative Core event id. Reconnects reopen the stream with the session's `lastEventId` cursor from `superAgentSessionLifecycle`, so a frame is never re-delivered by the relay.
+- **Session-scoped registry rows**: `selectSessionScopedAgents()` in `frontend/src/components/superAgentMonitorState.ts` decides ownership per entry - an entry that reports `sessionId` is eligible only for that chat, a legacy entry without one only after this chat observed it through session-scoped events - so another chat's agent can no longer be discovered into this chat's TASKS widget. `canPollChecklist()` carries the existing registered-session gate as one named, testable predicate.
+- **Stream integrity workflow**: new `.github/workflows/superagent-stream-integrity.yml` runs the four backend relay/id/parser suites and the three frontend dedupe/merge suites on `windows-2025` and `ubuntu-24.04` (Bun 1.4.2, `--frozen-lockfile`) on pushes and pull requests that touch any file in the frame contract.
+- **Verification**: `bun test` on the four backend suites - 30 pass / 0 fail / 94 expects, exit 0, including the new "treats a mid-stream socket reset as one failed attempt and allows a retry" case; `bun --bun x vitest run` on the four frontend suites - 39 pass, exit 0; `bun --bun x tsc --noEmit` in `frontend` exit 0; `bun run build:backend` exit 0.
+
 ## [1.3.790] - 2026-12-01
 
 ### Ratchet in the Pipeline and Three Legacy Files Reduced
