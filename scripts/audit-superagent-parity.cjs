@@ -16,9 +16,36 @@ const sourceRoot = path.resolve(
 );
 const commandDir = path.join(sourceRoot, "src", "core", "commands");
 const target = path.join(root, "frontend", "src", "generated", "superagentCliCatalog.json");
-// The command literals live in the slash-command builder; `SuperAgentCommands.ts`
-// is a re-export barrel and carries no `command:` entries to scan.
-const uiSource = path.join(root, "frontend", "src", "components", "superAgent", "SuperAgentSlashCommandBuilder.ts");
+// Native desktop handlers live in the slash-command builder. `SuperAgentCommands.ts`
+// is a re-export barrel that carries no literals, and slashCommands.ts only adds
+// forwarded/read-only entries, so neither can stand in for this file.
+const uiSource = path.join(root, "frontend", "src", "components", "superAgent", "superAgentSlashCommandBuilder.ts");
+// Known to hold literals without defining native handlers; listed so a new module
+// quietly joining them fails the stray scan below instead of going unnoticed.
+const secondaryUiSource = path.join(root, "frontend", "src", "components", "superAgent", "slashCommands.ts");
+
+const LITERAL_RE = /\bcommand:\s*['"](\/[a-z][a-z0-9-]*)['"]/gi;
+
+function readCommandLiterals(file) {
+  return [...fs.readFileSync(file, "utf8").matchAll(LITERAL_RE)].map(m => m[1].toLowerCase());
+}
+
+function findStrayLiteralFiles() {
+  const known = new Set([uiSource, secondaryUiSource]);
+  const offenders = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { walk(full); continue; }
+      if (!/\.(ts|tsx)$/.test(entry.name) || /\.test\.(ts|tsx)$/.test(entry.name)) continue;
+      if (known.has(full)) continue;
+      if (readCommandLiterals(full).length > 0) offenders.push(path.relative(root, full));
+    }
+  };
+  walk(path.join(root, "frontend", "src"));
+  return offenders;
+}
+
 if (!fs.existsSync(commandDir)) {
   console.error("SuperAgent command sources unavailable: " + commandDir);
   process.exitCode = 2;
@@ -43,11 +70,22 @@ if (!fs.existsSync(commandDir)) {
       });
     }
   }
-  const ui = fs.readFileSync(uiSource, "utf8");
-  const uiCommands = new Set(
-    [...ui.matchAll(/\bcommand:\s*['"](\/[a-z][a-z0-9-]*)['"]/gi)]
-      .map(m => m[1].toLowerCase())
-  );
+  if (!fs.existsSync(uiSource)) {
+    console.error("T-Line slash-command builder is missing: " + uiSource);
+    process.exit(2);
+  }
+  const uiCommands = new Set(readCommandLiterals(uiSource));
+  if (uiCommands.size === 0) {
+    console.error("No `command: \"/...\"` literals in " + path.relative(root, uiSource) +
+      "; the command modules moved and this parity scan is blind. Point uiSource at the new location.");
+    process.exit(3);
+  }
+  const strayLiterals = findStrayLiteralFiles();
+  if (strayLiterals.length > 0) {
+    console.error("Command literals found outside the known modules: " + strayLiterals.join(", ") +
+      ". Extend uiSource (or the documented secondary list) so the inventory stays complete.");
+    process.exit(3);
+  }
   const commands = [...records.values()].sort((a, b) => a.command.localeCompare(b.command))
     .map(c => ({ ...c, tlineHandler: uiCommands.has(c.command) ? "local-ui-handler" : "cli-only" }));
   const data = {
