@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { SuperAgentTeamBoard } from '../SuperAgentTeamBoard';
+import { CORE_CAPTURED_PAYLOAD } from './fixtures/coreTeamStatePayload';
 
 const manifest = {
   server: 'superagent',
@@ -150,5 +151,28 @@ describe('team board panel', () => {
     stubBoard({ success: false, error: 'nope' }, manifest, 403);
     openBoard();
     expect(await screen.findByText(/Team board read failed \(HTTP 403\)/)).toBeDefined();
+  });
+});
+
+describe('team board panel against the captured Core payload', () => {
+  it('renders a payload taken from the real Core builder', async () => {
+    stubBoard(CORE_CAPTURED_PAYLOAD);
+    openBoard();
+
+    expect(await screen.findByText('Ship the shared team board panel')).toBeDefined();
+    expect(screen.getByText('Wire the board panel')).toBeDefined();
+    expect(screen.getByText('Write panel regression tests')).toBeDefined();
+    expect(screen.getByText('Audit lease expiry copy')).toBeDefined();
+    expect(screen.getByText('IN PROGRESS')).toBeDefined();
+    expect(screen.getByText('PENDING')).toBeDefined();
+    expect(screen.getByTitle('1 blocker(s) reported')).toBeDefined();
+    expect(screen.getByText('dep:1')).toBeDefined();
+    expect(screen.getByText(/1 pending/)).toBeDefined();
+    expect(screen.getByText(/1 claimed/)).toBeDefined();
+    expect(screen.getByText(/1 done/)).toBeDefined();
+    expect(screen.getByText(/2 members/)).toBeDefined();
+    expect(screen.getByText(/2 acceptance/)).toBeDefined();
+    const bar = screen.getByRole('progressbar', { name: 'Board completion' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('33');
   });
 });

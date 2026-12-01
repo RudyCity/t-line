@@ -13,6 +13,7 @@ import {
   validTeamState,
   type TeamBoardTask,
 } from '../superAgentTeamState';
+import { CORE_CAPTURED_PAYLOAD } from './fixtures/coreTeamStatePayload';
 
 const manifest = {
   server: 'superagent',
@@ -202,5 +203,28 @@ describe('claim lease countdown', () => {
 
   it('rounds a partial second up so a live lease never reads as expired', () => {
     expect(leaseSecondsRemaining(1_500, 1_000)).toBe(1);
+  });
+});
+
+describe('contract conformance with the real Core builder', () => {
+  it('accepts a payload captured from buildTeamStatePayload', () => {
+    expect(validTeamState(CORE_CAPTURED_PAYLOAD)).toBe(true);
+  });
+
+  it('derives exactly what the panel renders from that payload', () => {
+    expect(teamBoardProgress(CORE_CAPTURED_PAYLOAD.counts)).toBe(33);
+    expect(totalTeamBlockers(CORE_CAPTURED_PAYLOAD.tasks)).toBe(1);
+    expect(sortTeamTasks(CORE_CAPTURED_PAYLOAD.tasks).map(entry => entry.id)).toEqual(['t1', 't2', 't3']);
+    expect(formatLeaseRemaining(CORE_CAPTURED_PAYLOAD.tasks[0].leaseExpiresAt, 1_800_000_000_000)).toBe('lease 10m 00s');
+  });
+
+  it('rejects the payload a renamed field would produce', () => {
+    const { blockers, ...withoutBlockers } = CORE_CAPTURED_PAYLOAD.tasks[0];
+    expect(blockers).toBe(1);
+    expect(validTeamState({
+      ...CORE_CAPTURED_PAYLOAD,
+      tasks: [withoutBlockers],
+      counts: { total: 1, pending: 0, claimed: 1, done: 0 },
+    })).toBe(false);
   });
 });
