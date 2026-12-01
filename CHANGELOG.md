@@ -1,3 +1,13 @@
+## [1.3.797] - 2026-12-01
+
+### Shared Team Board in the SuperAgent Console
+- **The desktop can finally see the team**: Superagent's primary agent and its ephemeral subagents share one goal/task board, and its Core now serves a read-only projection at `GET /api/team/state` for this desktop. T-Line had no board, so a coordinated run was invisible from the GUI.
+- **One typed read action**: `team.state` joins the parity allowlist with a fixed upstream path, so neither the renderer nor slash input can supply a URL or method. The Core scopes the answer to the workspace the bridge already authenticated, and the panel never chooses a board.
+- **Capability-negotiated, not assumed**: the panel hides itself on a Core that never appended `team_state` instead of polling a route that does not exist, and the empty board the Core returns when coordination is off renders as an explicit empty state instead of an error toast.
+- **What the panel shows**: goal line with its revision, completion bar, pending/claimed/done counts, membership, and one row per task with owner, dependency count, blocker count, claim-lease countdown and status. An expired lease reads `lease expired`, never a negative number. Clicking a task owner opens that subagent's transcript.
+- **Bounded polling**: 5 s while the panel is open, skipped while the window is hidden, with leases ticking locally each second so a stale poll cannot invent time left on a claim.
+- **Verification**: `bun run build` exit 0 (frontend `✓ built in 53.66s`, backend exit 0); `bun run test` exit 0 - frontend 115 files / 665 tests, node 7 files / 24 tests, backend 3 files / 20 tests (the new route proxy contributes 7, the pure protocol 21, the panel render 9). `bun run parity:check` up to date, `ratchet:file-length --check` up to date.
+
 ## [1.3.796] - 2026-12-01
 
 ### Plugins Panel in SuperAgent Settings
