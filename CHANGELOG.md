@@ -1,3 +1,9 @@
+## [1.3.801] - 2026-12-02
+
+### Provider retry status stays on one line in the console
+- **No more tick spam in the bubble**: the Core emits a `[SYS] ... Retrying in Xs` banner per retry attempt and a `\r` countdown tick every second. `mergeStreamChunk` treated both as ordinary text, so one 429 backoff appended dozens of countdown lines to the answer. The merge now applies terminal overwrite semantics to `\r`, collapses the trailing status block to a single line that keeps the banner label (`[SYS] Rate limit (429). Retrying in 15s...`), and replaces a previous attempt's banner instead of stacking.
+- **Transient only**: once real answer text continues the status block is dropped, and a status-free answer is returned byte-for-byte unchanged.
+- **Verification**: frontend `bun run build` (tsc + vite) exits 0; `src/components/__tests__/superAgentStreamDedupe.test.ts` passes 20/20, including 5 new cases for countdown folding, attempt replacement, answer continuation, turn end and untouched plain text.
 ## [1.3.800] - 2026-12-01
 
 ### Full Plugin Management from the Desktop Panel
