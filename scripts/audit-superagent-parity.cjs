@@ -46,6 +46,44 @@ function findStrayLiteralFiles() {
   return offenders;
 }
 
+/**
+ * The catalog documents the shipped Core, which can be ahead of the source being
+ * compared (a local checkout carrying unpublished commands), so it must be a
+ * superset: every command in this source has to appear with the same description
+ * and handler mapping, while extra catalog entries are allowed. A command that
+ * only exists upstream therefore fails the run, which is the drift alarm.
+ */
+function compareCatalog(file, data) {
+  if (!fs.existsSync(file)) return ["catalog file is missing: " + path.relative(root, file)];
+  let existing;
+  try {
+    existing = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (err) {
+    return ["catalog is not valid JSON: " + err.message];
+  }
+  if (!Array.isArray(existing.commands)) return ["catalog has no commands array"];
+
+  const problems = [];
+  if (existing.generatedFrom !== data.generatedFrom) problems.push("generatedFrom changed");
+  if (existing.warning !== data.warning) problems.push("warning text changed");
+
+  const byCommand = new Map(existing.commands.map(entry => [entry.command, entry]));
+  for (const command of data.commands) {
+    const found = byCommand.get(command.command);
+    if (!found) {
+      problems.push("missing " + command.command + " (" + command.sourceFile + ")");
+      continue;
+    }
+    if (found.description !== command.description) {
+      problems.push("description changed for " + command.command);
+    }
+    if (found.tlineHandler !== command.tlineHandler) {
+      problems.push("handler mapping changed for " + command.command + " (" + found.tlineHandler + " -> " + command.tlineHandler + ")");
+    }
+  }
+  return problems;
+}
+
 if (!fs.existsSync(commandDir)) {
   console.error("SuperAgent command sources unavailable: " + commandDir);
   process.exitCode = 2;
@@ -95,8 +133,11 @@ if (!fs.existsSync(commandDir)) {
   };
   const json = JSON.stringify(data, null, 2) + "\n";
   if (process.argv.includes("--check")) {
-    if (!fs.existsSync(target) || fs.readFileSync(target, "utf8") !== json) {
-      console.error("T-Line command parity catalog is outdated; run node scripts/audit-superagent-parity.cjs");
+    const problems = compareCatalog(target, data);
+    if (problems.length > 0) {
+      console.error("T-Line command parity catalog is out of date:");
+      for (const problem of problems) console.error("  - " + problem);
+      console.error("Run node scripts/audit-superagent-parity.cjs to refresh it.");
       process.exitCode = 1;
     } else console.log("T-Line CLI command parity catalog is up to date.");
   } else {
