@@ -1,3 +1,11 @@
+## [1.3.798] - 2026-12-01
+
+### The Team Board Contract Is Pinned to the Real Core
+- **The gap being closed**: the panel was verified against a hand-written stub, which proves the client is self-consistent but not that it matches what Superagent sends. A field rename on the Core side would have emptied the panel with no failing test.
+- **How the fixture was made**: `buildTeamStatePayload()` from the Superagent source, driven by `createTeam` / `joinTeam` / `addTasks` / `claimTask` / `updateTask` against an isolated `SUPERAGENT_CONFIG_DIR`, so it carries the genuine shapes for a blocked in-progress task, a dependency-gated pending task, a completed task and the derived counts. The generator ran outside both repositories; no Core process was started, restarted or signalled and the operator profile was never opened.
+- **What it proves**: three pure tests pin acceptance, the numbers the panel derives (33% progress, one blocker, task order, a 10m lease) and rejection of a renamed `blockers` field; one render test drives the real panel from the same payload, which also caught that the status label reads `IN PROGRESS` rather than `IN_PROGRESS`.
+- **Verification**: `bun run verify:all` exit 0 - build (frontend exit 0, backend exit 0), tests (frontend 115 files / 669, node 7 files / 24, backend 3 files / 20), parity catalog up to date, Brain PASS, file-length ratchet up to date.
+
 ## [1.3.797] - 2026-12-01
 
 ### Shared Team Board in the SuperAgent Console
