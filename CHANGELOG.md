@@ -1,3 +1,12 @@
+## [1.3.793] - 2026-12-01
+
+### Docs Site Encoding, Parity Guard in CI, and Self-Checking Release Tooling
+- **Docs site build repaired**: `docs/plans/2026-11-27-embedded-real-browser-rebuild.md` carried two Windows-1252 bytes - `0xB7` inside `` `RSS x MiB · CPU y%` `` and `0x97` before "geometry" - so Jekyll aborted `pages-build-deployment` with "invalid byte sequence in UTF-8" and every push since that file landed went red. Both bytes are now valid UTF-8; a strict decode over all 73 `docs/` files reports zero offenders, and the site itself is unchanged because only the encoding of two characters moved.
+- **Parity guard in CI**: new `.github/workflows/parity-guard.yml` checks out the public `superagent` source beside the workspace and runs `bun scripts/audit-superagent-parity.cjs --check` on pushes and pull requests that touch the command modules or the catalog, plus a nightly `17 3 * * *` run against upstream `main`, so a new CLI command or a module move surfaces as a red run instead of drifting unnoticed.
+- **The audit can no longer go blind**: `scripts/audit-superagent-parity.cjs` now names `superAgentSlashCommandBuilder.ts` exactly - the earlier capital-`S` spelling only resolved because Windows paths are case-insensitive - exits 2 when that file is missing, exits 3 when the scan finds zero `command:` literals, and exits 3 when literals appear outside the documented builder/`slashCommands.ts` pair. Before this, a moved module made the scan empty, marked every CLI command as lacking a handler, and in write mode would have persisted that wrong catalog.
+- **`sync-version` covers `Cargo.lock`**: the script now rewrites the `app` package version in `desktop-tauri/src-tauri/Cargo.lock`, aborts when that block is missing instead of writing nothing, and reports unchanged targets honestly; the hand-edit step is gone from `docs/guides/release-flow.md`.
+- **Verification**: `bun run verify:all` exit 0 - build (`frontend build: ✓ built in 49.51s`, backend exit 0), test (frontend 112 files / 631 tests, node 7 files / 24 tests, backend 2 files / 13 tests), parity catalog up to date, Brain PASS, file-length ratchet up to date. Guard proofs: missing scan target exit 2, zero literals exit 3, stray literal file exit 3, real run exit 0. `bun scripts/sync-version.cjs 1.3.793` changed eight targets and a second run reported every one unchanged with an empty diff.
+
 ## [1.3.792] - 2026-12-01
 
 ### Split Release Flow and Transient Screenshot Hygiene
