@@ -5,7 +5,7 @@ import {
   type SlashCommand,
 } from './superAgentCommandData';
 
-interface CommandContext {
+export interface CommandContext {
   ws: WebSocket | null;
   workspace: string;
   agentMode: 'single' | 'multi';

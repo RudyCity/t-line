@@ -46,10 +46,20 @@ function scanOffenders() {
 }
 
 function readBaselines() {
+  let content;
   try {
-    return JSON.parse(fs.readFileSync(baselinesPath, 'utf8'));
-  } catch {
-    return {};
+    content = fs.readFileSync(baselinesPath, 'utf8');
+  } catch (error) {
+    // A missing baseline file is the first-run state, not corruption.
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  }
+  try {
+    return JSON.parse(content);
+  } catch (error) {
+    console.error(`Invalid baselines JSON at ${baselinesPath}`);
+    console.error(`  ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
   }
 }
 

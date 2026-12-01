@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Paperclip, Square, Send, ChevronDown, X, Cpu, Terminal, Search, ListTodo } from 'lucide-react';
-import { SlashCommand } from './superAgent/SuperAgentCommands';
+import type { SlashCommand } from './superAgent/SuperAgentCommands';
 
 interface SuperAgentInputContainerProps {
   input: string;

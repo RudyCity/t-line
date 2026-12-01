@@ -17,7 +17,12 @@ class FakeWebSocket {
   static readonly CLOSING = 2;
   static readonly CLOSED = 3;
 
+  /** Every socket the console opened in this test; the last one is the live bridge. */
+  static readonly instances: FakeWebSocket[] = [];
+
   readyState = FakeWebSocket.CONNECTING;
+  /** Frames the console actually dispatched through this socket. */
+  readonly sent: string[] = [];
   onopen: ((event: Event) => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onclose: ((event: CloseEvent) => void) | null = null;
@@ -26,9 +31,13 @@ class FakeWebSocket {
   constructor(
     public readonly url: string,
     public readonly protocols?: string | string[],
-  ) {}
+  ) {
+    FakeWebSocket.instances.push(this);
+  }
 
-  send(_data: string): void {}
+  send(data: string): void {
+    this.sent.push(data);
+  }
 
   close(): void {
     this.readyState = FakeWebSocket.CLOSED;
@@ -54,6 +63,53 @@ const offlineResponse = () => ({
   body: null,
 });
 
+/** Server-owned model config: the only read the composer needs to become sendable. */
+const presetConfig = {
+  presets: { single: [{ id: 'smoke-preset', name: 'Smoke Preset' }], multi: [] },
+  activePresetId: { single: 'smoke-preset', multi: '' },
+};
+
+const stubConfigFetch = () =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: unknown) => {
+      if (String(input).includes('/api/superagent/config')) {
+        return { ...offlineResponse(), ok: true, status: 200, json: async () => presetConfig };
+      }
+      return offlineResponse();
+    }),
+  );
+
+const SEEDED_SESSION_ID = 'sess-smoke-send';
+
+/** Seed one workspace session so a send targets an existing chat instead of a new one. */
+const seedExistingSession = () =>
+  localStorage.setItem(
+    'superagent_sessions_default',
+    JSON.stringify([{ id: SEEDED_SESSION_ID, title: 'Smoke session', createdAt: 1, updatedAt: 1 }]),
+  );
+
+const latestSocket = (): FakeWebSocket => {
+  const socket = FakeWebSocket.instances[FakeWebSocket.instances.length - 1];
+  if (!socket) throw new Error('the console never opened a bridge socket');
+  return socket;
+};
+
+/** Flip the fake socket to OPEN and run the console's real onopen handler. */
+const openBridge = async (socket: FakeWebSocket) => {
+  await act(async () => {
+    socket.readyState = FakeWebSocket.OPEN;
+    socket.onopen?.(new Event('open'));
+  });
+};
+
+/** Deliver one bridge frame to the console's real onmessage handler. */
+const deliverFrame = async (socket: FakeWebSocket, payload: unknown) => {
+  await act(async () => {
+    socket.onmessage?.(new MessageEvent('message', { data: JSON.stringify(payload) }));
+  });
+};
+
 const originalScrollIntoView = Element.prototype.scrollIntoView;
 
 /** Let the mount-time fetches settle inside act so late state updates stay hermetic. */
@@ -64,6 +120,7 @@ const flushMountEffects = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  FakeWebSocket.instances.length = 0;
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', vi.fn(async () => offlineResponse()));
   // jsdom has no layout engine; the chat thread scrolls on mount.
@@ -73,6 +130,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  FakeWebSocket.instances.length = 0;
   Element.prototype.scrollIntoView = originalScrollIntoView;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -127,5 +185,46 @@ describe('SuperAgentConsole composition', () => {
 
     fireEvent.click(toggle);
     expect(container.querySelector('.superagent-history-panel')).not.toBeNull();
+  });
+
+  it('dispatches the typed composer text as one bridge prompt frame', async () => {
+    seedExistingSession();
+    stubConfigFetch();
+    const { container } = render(<SuperAgentConsole />);
+    await flushMountEffects();
+
+    const socket = latestSocket();
+    await openBridge(socket);
+    // The bridge reports this session READY; a prompt is only dispatched to a ready socket.
+    await deliverFrame(socket, { type: 'session_lifecycle', sessionId: SEEDED_SESSION_ID, state: 'READY' });
+
+    const composerIsland = container.querySelector('.sa-input-floating-island');
+    expect(composerIsland).not.toBeNull();
+    const composer = within(composerIsland as HTMLElement).getByRole('textbox');
+    expect((composer as HTMLTextAreaElement).disabled).toBe(false);
+
+    fireEvent.change(composer, { target: { value: 'Summarize the failing build' } });
+    await act(async () => {
+      fireEvent.keyDown(composer, { key: 'Enter', code: 'Enter', shiftKey: false });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const sentPayloads = socket.sent.map((frame) => JSON.parse(frame));
+    const promptPayload = sentPayloads.find((payload) => payload.type === 'prompt');
+    expect(promptPayload).toBeDefined();
+    expect(promptPayload.text).toBe('Summarize the failing build');
+    expect(promptPayload.sessionId).toBe(SEEDED_SESSION_ID);
+  });
+
+  it('mounts the settings menu surface from the toolbar trigger and dismisses it on outside click', async () => {
+    render(<SuperAgentConsole />);
+    await flushMountEffects();
+
+    expect(screen.queryByTitle('Close menu')).toBeNull();
+    fireEvent.click(screen.getByTitle('SuperAgent Menu'));
+    expect(screen.getByTitle('Close menu')).toBeInTheDocument();
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByTitle('Close menu')).toBeNull();
   });
 });

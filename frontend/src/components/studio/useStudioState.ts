@@ -18,6 +18,7 @@ import { evaluateLayer, fpsOf } from '../../services/studioScene';
 import { motionPlaybackFrame } from '../../services/studioTimelineClock';
 import { DEFAULT_MOTION_VIEWPORT, type StudioViewport } from '../../services/studioViewport';
 import { useStudioLifecycle } from './useStudioLifecycle';
+import { useStudioHistory } from './useStudioHistory';
 
 type PropertyDraft = { field: StudioProperty; value: string };
 
@@ -53,8 +54,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
   const [visionReview, setVisionReview] = useState<StudioVisionReview | null>(null);
   const [supervisedRender, setSupervisedRender] = useState(false);
   const [renderWidth, setRenderWidth] = useState<640 | 1280 | 1920>(640);
-  const [undoStack, setUndoStack] = useState<StudioProject['composition'][]>([]);
-  const [redoStack, setRedoStack] = useState<StudioProject['composition'][]>([]);
+  const { undoStack, setUndoStack, redoStack, setRedoStack, record: recordHistory, reset: resetHistory, step: stepHistory } = useStudioHistory();
   const [draftText, setDraftText] = useState('');
   const [propertyDraft, setPropertyDraft] = useState<PropertyDraft>({ field: 'x', value: '0' });
   const [cornerDraft, setCornerDraft] = useState('0');
@@ -68,6 +68,12 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
   const [codeFormat, setCodeFormat] = useState<'html' | 'react' | 'react-jsx'>('html');
   const [resizeRatio, setResizeRatio] = useState<'16:9' | '1:1' | '9:16'>('9:16');
   const [upscaleTarget, setUpscaleTarget] = useState<'2x' | '4x' | '1080p' | '2k' | '4k'>('2x');
+
+  const clearScenePreviews = useCallback(() => {
+    setTemplatePreview(null);
+    setPresetPreview(null);
+    setEffectPreview(null);
+  }, []);
 
   const resetEditorStates = useCallback(() => {
     setFrame(0);
@@ -85,13 +91,10 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     setParticlePreview(null);
     setTypographyPreview(null);
     setBeatPreview(null);
-    setTemplatePreview(null);
-    setPresetPreview(null);
-    setEffectPreview(null);
+    clearScenePreviews();
     setViewport(DEFAULT_MOTION_VIEWPORT);
     setPanMode(false);
-    setUndoStack([]);
-    setRedoStack([]);
+    resetHistory();
   }, []);
 
   const resetPreviews = useCallback(() => {
@@ -99,9 +102,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     setParticlePreview(null);
     setTypographyPreview(null);
     setBeatPreview(null);
-    setTemplatePreview(null);
-    setPresetPreview(null);
-    setEffectPreview(null);
+    clearScenePreviews();
   }, []);
 
   const life = useStudioLifecycle(workspacePath, message, resetEditorStates, resetPreviews);
@@ -171,14 +172,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     if (!life.project || busy) return;
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = await studioApi.applyPreset(workspacePath, life.project!.id, life.project!.revision, input);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       setSuccess('Applied ' + input.presetId + ' · revision ' + next.revision);
     });
@@ -188,9 +186,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     if (!life.project || busy) return;
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = life.stackAvailable
         ? await studioApi.changeStack(workspacePath, life.project!.id, life.project!.revision, {
@@ -203,8 +199,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
           })
         : await studioApi.applyEffect(workspacePath, life.project!.id, life.project!.revision, input);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       setSuccess('Applied ' + input.effectId + ' · revision ' + next.revision);
     });
@@ -214,14 +209,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     if (!life.project || busy) return;
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = await studioApi.changeStack(workspacePath, life.project!.id, life.project!.revision, stackOperation);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       setSuccess('Updated Studio effect stack · revision ' + next.revision);
     });
@@ -231,14 +223,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     if (!life.project || busy) return;
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = await studioApi.resize(workspacePath, life.project!.id, life.project!.revision, resizeRatio);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       setSuccess('Resized to ' + resizeRatio + ' · revision ' + next.revision);
     });
@@ -248,9 +237,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     if (!life.project || busy) return;
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const opts =
         upscaleTarget === '2x'
@@ -260,8 +247,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
           : { target: upscaleTarget as '1080p' | '2k' | '4k' };
       const next = await studioApi.upscale(workspacePath, life.project!.id, life.project!.revision, opts);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       setSuccess('Upscaled to ' + next.composition.width + ' × ' + next.composition.height + ' · revision ' + next.revision);
     });
@@ -279,16 +265,13 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
 
   const applyEditorEdits = (edits: StudioEdit[], note: string, focus?: string | null) => {
     if (!life.project || busy) return;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
     void operation(async () => {
       const next = await studioApi.edit(workspacePath, life.project!.id, life.project!.revision, edits);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       if (focus !== undefined) life.setSelectedLayer(focus);
       setSuccess(note + ' · revision ' + next.revision);
@@ -302,14 +285,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     setTypographyPreview(null);
     setParticlePreview(null);
     setBeatPreview(null);
-    setTemplatePreview(null);
-    setPresetPreview(null);
-    setEffectPreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = await studioApi.typography(workspacePath, life.project!.id, life.project!.revision, input);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       life.setSelectedLayer(next.composition.layers.find(item => item.kind === 'text')?.id ?? null);
       setSuccess('Applied ' + input.style + ' typography · revision ' + next.revision);
@@ -322,14 +302,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     const selectedSequence = life.selectionSeq.current;
     setParticlePreview(null);
     setBeatPreview(null);
-    setTemplatePreview(null);
-    setPresetPreview(null);
-    setEffectPreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = await studioApi.particles(workspacePath, life.project!.id, life.project!.revision, input);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       setSuccess('Applied ' + input.kind + ' particle overlay · revision ' + next.revision);
     });
@@ -340,14 +317,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
     setBeatPreview(null);
-    setTemplatePreview(null);
-    setPresetPreview(null);
-    setEffectPreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const result = await studioApi.beatSync(workspacePath, life.project!.id, life.project!.revision, input);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(result.project);
       setSuccess('Beat sync applied · ' + result.onsetFrames.length + ' transients · revision ' + result.project.revision);
     });
@@ -357,14 +331,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     if (!life.project || busy) return;
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
-    setTemplatePreview(null);
-    setEffectPreview(null);
-    setPresetPreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = await studioApi.applyTemplate(workspacePath, life.project!.id, life.project!.revision, input);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       life.setSelectedLayer(
         next.composition.layers.find(item => item.kind === 'text')?.id ?? next.composition.layers[0]?.id ?? null
@@ -377,14 +348,11 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     if (!life.project || busy) return;
     const before = structuredClone(life.project.composition);
     const selectedSequence = life.selectionSeq.current;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     void operation(async () => {
       const next = await studioApi.restoreHistory(workspacePath, life.project!.id, life.project!.revision, revision);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), before]);
-      setRedoStack([]);
+      recordHistory(before);
       life.setProject(next);
       if (!next.composition.layers.some(item => item.id === life.selectedLayer)) {
         life.setSelectedLayer(next.composition.layers[0]?.id ?? null);
@@ -395,9 +363,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
 
   const restoreHistory = (direction: 'undo' | 'redo') => {
     if (!life.project || busy) return;
-    setPresetPreview(null);
-    setEffectPreview(null);
-    setTemplatePreview(null);
+    clearScenePreviews();
     const from = direction === 'undo' ? undoStack : redoStack;
     const target = from[from.length - 1];
     if (!target) return;
@@ -408,13 +374,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
         { type: 'replace-composition', composition: structuredClone(target) },
       ]);
       if (selectedSequence !== life.selectionSeq.current) return;
-      if (direction === 'undo') {
-        setUndoStack(prev => prev.slice(0, -1));
-        setRedoStack(prev => [...prev.slice(-19), before]);
-      } else {
-        setRedoStack(prev => prev.slice(0, -1));
-        setUndoStack(prev => [...prev.slice(-19), before]);
-      }
+      stepHistory(direction, before);
       life.setProject(next);
       if (!next.composition.layers.some(item => item.id === life.selectedLayer)) {
         life.setSelectedLayer(next.composition.layers[0]?.id ?? null);
@@ -446,8 +406,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
         },
       ]);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(previous => [...previous.slice(-19), structuredClone(current.composition)]);
-      setRedoStack([]);
+      recordHistory(structuredClone(current.composition));
       life.setProject(next);
       setSuccess('Audio imported · revision ' + next.revision);
     });
@@ -483,8 +442,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
       if (selectedSequence !== life.selectionSeq.current) return;
       const next = await studioApi.edit(workspacePath, current.id, current.revision, [{ type: 'add-layer', layer: newLayer }]);
       if (selectedSequence !== life.selectionSeq.current) return;
-      setUndoStack(prev => [...prev.slice(-19), structuredClone(current.composition)]);
-      setRedoStack([]);
+      recordHistory(structuredClone(current.composition));
       life.setProject(next);
       life.setSelectedLayer(layerId);
       setSuccess('Image imported · revision ' + next.revision);
@@ -718,8 +676,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
         throw new Error('Invalid visual repair revision');
       }
       const updated = repaired.result;
-      setUndoStack([]);
-      setRedoStack([]);
+      resetHistory();
       life.setProject(updated.project);
       life.setQuality(updated.quality ?? null);
       life.setJobs(prev => [updated.job, ...prev.filter(item => item.id !== updated.job.id)]);
@@ -858,8 +815,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
       life.setProject(generated.project);
       life.setSelectedLayer(null);
       if (generated.quality) life.setQuality(generated.quality);
-      setUndoStack([]);
-      setRedoStack([]);
+      resetHistory();
       life.setJobs(prev => [generated.job, ...prev.filter(item => item.id !== generated.job.id)]);
       life.setActiveJobId(generated.job.id);
       setPromptHistory(prev => [

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { getSubCommands, SlashCommand } from './SuperAgentCommands';
+import { getSubCommands, type SlashCommand } from './SuperAgentCommands';
 
 export interface ComposerEffectsDeps {
   consoleContainerRef: RefObject<HTMLDivElement | null>;

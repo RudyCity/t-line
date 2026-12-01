@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { getSlashCommands, getCliOnlySuggestions, SlashCommand } from './SuperAgentCommands';
+import { getSlashCommands, getCliOnlySuggestions, type SlashCommand } from './SuperAgentCommands';
 import type { SuperAgentMessage } from '../useSuperAgentSessions';
 import type { SendHandler } from './types';
 

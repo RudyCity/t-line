@@ -1,0 +1,22 @@
+name: File Length Guard
+
+# Repo-wide 1000-line ratchet. The checker is dependency-free CJS, so it needs no
+# install step: it scans the source trees and compares against the frozen
+# allowlist in frontend/src/components/__tests__/fileLengthBaselines.json.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  file-length:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Check file length baselines
+        run: bun scripts/ratchet-file-length.cjs --check

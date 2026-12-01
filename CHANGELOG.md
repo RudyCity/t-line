@@ -1,3 +1,14 @@
+## [1.3.790] - 2026-12-01
+
+### Ratchet in the Pipeline and Three Legacy Files Reduced
+- **Ratchet in `verify:all`**: the root `verify:all` script now ends with `bun run ratchet:file-length --check`, so a stale or regressed file-length baseline fails the standard verification run instead of only the dedicated guard.
+- **File-length guard workflow**: new `.github/workflows/file-length-guard.yml` runs the dependency-free `bun scripts/ratchet-file-length.cjs --check` on pushes and pull requests to `main` with checkout and Bun setup only, so the ratchet is enforced in CI without an install step.
+- **Honest baseline errors**: `scripts/ratchet-file-length.cjs` reports unparseable baselines JSON with the file path and the JSON parse error and exits 1, instead of falling back to a misleading "missing baseline"; every other message and exit code is unchanged.
+- **Three legacy files reduced**: `FileExplorer.tsx` went from 1016 to 682 lines with the extracted `fileExplorer/explorerApi.ts` (46), `fileVisuals.ts` (63) and `FileTreeNode.tsx` (233); `StudioEffectLibrary.tsx` from 1036 to 695 with `studio/effectVisualType.ts` (59) and `EffectLiveThumbnail.tsx` (286); and `studio/useStudioState.ts` from 1025 to 981 with `studio/useStudioHistory.ts` (48). Behaviour and UI are unchanged, existing exports are preserved, and the three entries were removed from the frozen baselines, which now list 5 files.
+- **Console smoke test at six cases**: `SuperAgentConsole.smoke.test.tsx` adds a case proving the typed composer text is dispatched as one bridge `prompt` frame with the exact text and session id, and a case proving the settings menu opens from its `title="SuperAgent Menu"` trigger and dismisses on an outside click; all six cases remain hermetic.
+- **Type-only command types**: the `SlashCommand` and `CommandContext` imports are type-only, and the barrel re-exports both with `export type`.
+- **Verification**: independent audit 10/10 PASS; full suite `Test Files 112 passed (112)` / `Tests 631 passed (631)` exit 0; `bun --bun x tsc --noEmit` exit 0; `bun run build:frontend` exit 0 (`✓ built in 1m 6s`); `bun scripts/ratchet-file-length.cjs --check` exit 0 with 5 offenders; `bun run ratchet:file-length --check` exit 0; the workflow YAML parses and its Bun version matches the local 1.4.2.
+
 ## [1.3.789] - 2026-12-01
 
 ### Console Follow-Ups: Command Module Split, Repo-Wide Length Guard and Ratchet Tooling

@@ -12,4 +12,5 @@ export {
 } from './superAgentCommandData';
 export type { SlashCommand } from './superAgentCommandData';
 export { getSlashCommands } from './superAgentSlashCommandBuilder';
+export type { CommandContext } from './superAgentSlashCommandBuilder';
 export { getSubCommands } from './superAgentSubCommandBuilder';
