@@ -98,7 +98,7 @@ React (trusted UI)                 Rust (Tauri)                        SuperAgen
   the owned profile (read-only, bounded, folders flattened, only HTTP(S) entries) and the toolbar lists
   them under "From the browser profile".
 - **Process telemetry**: `browser_telemetry` samples RSS and CPU of the exact owned browser PID via
-  `sysinfo`; the status rail shows `RSS x MiB · CPU y%`.
+  `sysinfo`; the status rail shows `RSS x MiB Â· CPU y%`.
 - **Cross-platform docking: documented, not implemented.** True embedding needs `SetParent` (Windows) or
   X11 reparenting (Linux); macOS has no equivalent. Non-Windows hosts keep a fully functional real
   browser in its own window ("Own window"), and the embedded command fails with an explicit message
@@ -152,7 +152,7 @@ React (trusted UI)                 Rust (Tauri)                        SuperAgen
   creates a real Win32 host window, launches the installed browser with production arguments, reparents it
   with `SetParent`, applies two different DPI-scaled bounds (asserting width/height and the x/y delta),
   toggles visibility (`IsWindowVisible`), and detaches it (`GetParent` becomes null). Result: **1 passed**.
-  Remaining manual surface is only human feel (font rendering, focus, real agent claim) — geometry,
+  Remaining manual surface is only human feel (font rendering, focus, real agent claim) â€” geometry,
   parenting, and visibility are now machine-checked.
 - **Core endpoint integration tests.** `tests/browserSessionsEndpoint.test.ts` calls
   `handleServerRoute` directly and asserts: loopback IPv4/IPv6 (incl. `::ffff:127.0.0.1`) returns 200 with
