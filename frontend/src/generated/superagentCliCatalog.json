@@ -45,6 +45,12 @@
       "tlineHandler": "cli-only"
     },
     {
+      "command": "/doctor",
+      "description": "Read-only diagnostics: process supervisor, terminal input and MCP tool catalog (/doctor processes|terminal|tools)",
+      "sourceFile": "src/core/commands/doctorCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
       "command": "/exit",
       "description": "Exit the app",
       "sourceFile": "src/core/commands/coreCommands.ts",
@@ -267,6 +273,12 @@
       "tlineHandler": "cli-only"
     },
     {
+      "command": "/setting-hide-mcp-activity",
+      "description": "Hide or show MCP tool-call activity in the chat (events always stay in the journal)",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
       "command": "/setting-hide-timeline",
       "description": "Hide or show the timeline lines connecting conversation turns",
       "sourceFile": "src/core/commands/settingsCommand.ts",
@@ -299,6 +311,12 @@
     {
       "command": "/setting-rpm",
       "description": "Set rate limit RPM",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/setting-startup-prompt",
+      "description": "Configure whether to show or skip the startup setup prompt when no providers are configured",
       "sourceFile": "src/core/commands/settingsCommand.ts",
       "tlineHandler": "cli-only"
     },
@@ -367,6 +385,12 @@
       "description": "Run a command or preset in a new window or background",
       "sourceFile": "src/core/commands/terminalCommand.ts",
       "tlineHandler": "local-ui-handler"
+    },
+    {
+      "command": "/tool-doctor",
+      "description": "Audit MCP tool catalog reliability, schema, dependencies, and readiness (/tool-doctor [all|fast|<tool_name>])",
+      "sourceFile": "src/core/commands/toolDoctorCommand.ts",
+      "tlineHandler": "cli-only"
     },
     {
       "command": "/tools",

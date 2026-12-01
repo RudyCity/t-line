@@ -16,7 +16,9 @@ const sourceRoot = path.resolve(
 );
 const commandDir = path.join(sourceRoot, "src", "core", "commands");
 const target = path.join(root, "frontend", "src", "generated", "superagentCliCatalog.json");
-const uiSource = path.join(root, "frontend", "src", "components", "SuperAgentCommands.ts");
+// The command literals live in the slash-command builder; `SuperAgentCommands.ts`
+// is a re-export barrel and carries no `command:` entries to scan.
+const uiSource = path.join(root, "frontend", "src", "components", "superAgent", "SuperAgentSlashCommandBuilder.ts");
 if (!fs.existsSync(commandDir)) {
   console.error("SuperAgent command sources unavailable: " + commandDir);
   process.exitCode = 2;
