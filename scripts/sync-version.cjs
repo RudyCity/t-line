@@ -17,6 +17,7 @@
  *   - desktop-tauri/backend/package.json
  *   - desktop-tauri/src-tauri/Cargo.toml
  *   - desktop-tauri/src-tauri/tauri.conf.json
+ *   - desktop-tauri/src-tauri/Cargo.lock   (the `app` package entry only)
  */
 
 const fs = require('fs');
@@ -38,6 +39,7 @@ const JSON_TARGETS = [
 
 const CARGO_TOML = path.join(REPO_ROOT, 'desktop-tauri', 'src-tauri', 'Cargo.toml');
 const TAURI_CONF = path.join(REPO_ROOT, 'desktop-tauri', 'src-tauri', 'tauri.conf.json');
+const CARGO_LOCK = path.join(REPO_ROOT, 'desktop-tauri', 'src-tauri', 'Cargo.lock');
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
@@ -88,6 +90,18 @@ function updateTauriConfVersion(file, version) {
   return { file, previous, current: version };
 }
 
+/** The lock file repeats the shipped version once, inside the `app` package. */
+function updateCargoLockVersion(file, version) {
+  const raw = fs.readFileSync(file, 'utf8');
+  const re = /(name = "app"\r?\nversion = ")[^"]*(")/;
+  const match = raw.match(re);
+  if (!match) throw new Error(`No "app" package block found in ${file}`);
+  const updated = raw.replace(re, `$1${version}$2`);
+  if (updated === raw) return { file, previous: version, current: version };
+  fs.writeFileSync(file, updated, 'utf8');
+  return { file, previous: match[0].split('"')[1], current: version };
+}
+
 function main() {
   const argVersion = process.argv[2];
   const sourceVersion = readVersionFromSource();
@@ -121,6 +135,12 @@ function main() {
     results.push(updateTauriConfVersion(TAURI_CONF, targetVersion));
   } else {
     console.warn(`[sync-version] SKIP (missing): ${path.relative(REPO_ROOT, TAURI_CONF)}`);
+  }
+
+  if (fs.existsSync(CARGO_LOCK)) {
+    results.push(updateCargoLockVersion(CARGO_LOCK, targetVersion));
+  } else {
+    console.warn(`[sync-version] SKIP (missing): ${path.relative(REPO_ROOT, CARGO_LOCK)}`);
   }
 
   // Skip the source itself in the "changed" report when no override was passed

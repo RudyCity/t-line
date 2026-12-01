@@ -17,10 +17,8 @@ manifest is a copy that `scripts/sync-version.cjs` writes from it:
 - `desktop-tauri/backend/package.json`
 - `desktop-tauri/src-tauri/Cargo.toml` — top-level `version`
 - `desktop-tauri/src-tauri/tauri.conf.json` — `version`
-
-`desktop-tauri/src-tauri/Cargo.lock` is **not** covered by the script. The `app` package entry must be
-bumped by hand (or refreshed by a real `cargo` invocation) in the same release commit, otherwise the
-lock disagrees with `Cargo.toml`.
+- `desktop-tauri/src-tauri/Cargo.lock` — the `app` package entry only; the script never touches the
+  dependency entries, and it fails loudly if that block is missing rather than writing nothing
 
 ## Steps
 
@@ -29,14 +27,12 @@ lock disagrees with `Cargo.toml`.
 
    ```powershell
    bun scripts/sync-version.cjs 1.3.792
-   git diff --stat   # expect the 5 package.json files, Cargo.toml and tauri.conf.json only
+   git diff --stat   # expect the 5 package.json files, Cargo.toml, tauri.conf.json and Cargo.lock
    ```
 
    The script rejects a non-semver argument and prints each manifest's `previous -> current`, so a
    silent no-op is visible instead of assumed.
-3. **Bump `Cargo.lock` by hand.** Change the `version` line inside the `[[package]]` block whose
-   `name = "app"` — not the other packages.
-4. **Write the CHANGELOG section**, newest first, matching the existing shape:
+3. **Write the CHANGELOG section**, newest first, matching the existing shape:
 
    ```markdown
    ## [1.3.792] - 2026-12-01
@@ -48,9 +44,9 @@ lock disagrees with `Cargo.toml`.
 
    The `Verification` bullet is not decoration: it is the evidence a release was actually run, and it
    is what later audits read instead of re-running everything.
-5. **Commit the metadata alone** — `chore(release): 1.3.792` with only `CHANGELOG.md`, the five
+4. **Commit the metadata alone** — `chore(release): 1.3.792` with only `CHANGELOG.md`, the five
    `package.json` files, `Cargo.toml`, `Cargo.lock` and `tauri.conf.json` staged.
-6. **Push and let the gates run**: `verify:all` locally, then the CI workflows on `main`.
+5. **Push and let the gates run**: `verify:all` locally, then the CI workflows on `main`.
 
 ## Guardrails
 
