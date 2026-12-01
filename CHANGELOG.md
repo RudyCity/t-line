@@ -1,3 +1,11 @@
+## [1.3.794] - 2026-12-01
+
+### Parity Catalog Compared as a Superset
+- **Why the first guard run failed, and why that was correct**: `--check` compared the catalog byte-for-byte with the checked-out source. The catalog is generated from a local checkout that can be ahead of the public CLI - `/setting-hide-mcp-activity` exists locally but not yet upstream - so exact equality can never be green for both sources at the same time.
+- **New rule**: every command in the compared source must appear in the catalog with the same description and handler mapping, and a command the catalog lacks still fails the run; extra catalog entries are allowed because they document the shipped Core. Proven against a copy of the real command sources: one command deleted (the upstream-lag case) exits 0 and says the catalog is up to date, a new command exits 1 with `missing /zzz-new (src/core/commands/zzzCommand.ts)`, and a changed description exits 1 with `description changed for /doctor`.
+- **Honest release report**: `sync-version` printed the `Cargo.lock` package name where the previous version belonged; it now reports the real previous value.
+- **Verification**: `bun run verify:all` exit 0 - build (`frontend build: ✓ built in 1m 6s`, backend exit 0), tests (112 files / 631, 7 / 24, 2 / 13), parity catalog up to date, Brain PASS, file-length ratchet up to date. `bun scripts/sync-version.cjs 1.3.794` changed eight targets, and the same command re-run reported zero changes.
+
 ## [1.3.793] - 2026-12-01
 
 ### Docs Site Encoding, Parity Guard in CI, and Self-Checking Release Tooling
