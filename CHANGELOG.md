@@ -1,3 +1,11 @@
+## [1.3.796] - 2026-12-01
+
+### Plugins Panel in SuperAgent Settings
+- **Read-only plugin panel**: Settings → Plugins lists every plugin the Core host discovered — id, trust level, status, contribution counts (`T/C/E/P`), declared permissions and quarantine reasons — so a broken manifest is visible without opening the SuperAgent console.
+- **One proxy route**: `GET /api/superagent/plugins` forwards to Core's `GET /api/plugins` for the active workspace, keeping the desktop on the same authenticated Core surface as skills and MCP.
+- **Honest states**: loading uses a static label (no ambient animation), an empty profile explains `/plugin init <name>`, a failed fetch shows an alert with a retry action, and a quarantined plugin renders its errors inline.
+- **Verification**: frontend and backend `tsc` clean, 4 new component tests plus the file-length and idle-motion guards green (11/11), parity catalog up to date.
+
 ## [1.3.795] - 2026-12-01
 
 ### Parity Catalog Compared as a Superset
