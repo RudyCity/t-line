@@ -65,6 +65,56 @@ describe('mergeStreamChunk', () => {
   });
 });
 
+describe('agent retry status streaming', () => {
+  const banner = (attempt: number, seconds: number) =>
+    `\n[SYS] Rate limit (429). Retrying in ${seconds}s (attempt ${attempt}/5)...\n`;
+  const tick = (seconds: number) => `\rRetrying in ${seconds}s... `;
+
+  it('updates one status line across countdown ticks', () => {
+    let text = mergeStreamChunk('', banner(1, 20));
+    text = mergeStreamChunk(text, tick(20));
+    text = mergeStreamChunk(text, tick(19));
+    text = mergeStreamChunk(text, tick(15));
+
+    expect(text).toBe('[SYS] Rate limit (429). Retrying in 15s...');
+    expect(text.match(/Retrying in/g)).toHaveLength(1);
+    expect(text).not.toContain('(429).Retrying');
+  });
+
+  it('replaces the previous attempt instead of stacking banners', () => {
+    let text = mergeStreamChunk('', banner(1, 20));
+    text = mergeStreamChunk(text, tick(19));
+    text = mergeStreamChunk(text, banner(2, 50));
+    text = mergeStreamChunk(text, tick(48));
+
+    expect(text).toBe('[SYS] Rate limit (429). Retrying in 48s...');
+    expect(text.match(/\[SYS\]/g)).toHaveLength(1);
+  });
+
+  it('drops the transient status once the answer continues', () => {
+    let text = mergeStreamChunk('', 'Answer start. ');
+    text = mergeStreamChunk(text, banner(1, 20));
+    text = mergeStreamChunk(text, tick(18));
+    text = mergeStreamChunk(text, 'The rest of the answer.');
+
+    expect(text).toBe('Answer start.\nThe rest of the answer.');
+    expect(text).not.toContain('Retrying');
+  });
+
+  it('clears the status when the retry countdown ends the turn', () => {
+    let text = mergeStreamChunk('', banner(1, 5));
+    text = mergeStreamChunk(text, tick(4));
+    text = mergeStreamChunk(text, '\r\n');
+
+    expect(text.trim()).toBe('');
+  });
+
+  it('keeps a status-free answer untouched', () => {
+    expect(mergeStreamChunk('', 'No retry here.')).toBe('No retry here.');
+    expect(mergeStreamChunk('No retry here.', ' Still fine.')).toBe('No retry here. Still fine.');
+  });
+});
+
 describe('dedupeRedundantThoughts', () => {
   const thought = (text: string): StreamLikeMessage => ({ role: 'thought', text });
 
