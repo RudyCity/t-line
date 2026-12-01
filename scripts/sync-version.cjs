@@ -99,7 +99,7 @@ function updateCargoLockVersion(file, version) {
   const updated = raw.replace(re, `$1${version}$2`);
   if (updated === raw) return { file, previous: version, current: version };
   fs.writeFileSync(file, updated, 'utf8');
-  return { file, previous: match[0].split('"')[1], current: version };
+  return { file, previous: match[0].split('"')[3], current: version };
 }
 
 function main() {
