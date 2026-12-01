@@ -1,3 +1,11 @@
+## [1.3.799] - 2026-12-01
+
+### Team Board Contract Runs in CI
+- **The gap**: the board suites only ran when someone remembered `verify:all`, so a pull request touching the bridge, the panel or the pinned Core fixture could land with the contract unverified.
+- **New workflow**: `.github/workflows/team-board-integrity.yml`, path-filtered and shaped like the existing integrity jobs (windows-2025 + ubuntu-24.04, bun 1.4.2, frozen lockfile), running the three suites that make the desktop half of the contract real - the parity allowlist, the Core route proxy (fixed path, server-side token, rejection pass-through) and the panel driven by the payload captured from the real Core builder.
+- **Why it is a contract guard, not just coverage**: the fixture comes from Superagent, so a publish-side drift now fails a run instead of emptying the panel silently.
+- **Verification**: the exact commands the job runs were executed locally - allowlist 4/4, proxy 7/7, panel 34/34 - and the workflow file carries no tabs, even indentation and no non-ASCII bytes. `bun run verify:all` was green on the previous revision and this change adds no runtime code.
+
 ## [1.3.798] - 2026-12-01
 
 ### The Team Board Contract Is Pinned to the Real Core
