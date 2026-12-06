@@ -13,6 +13,14 @@ SuperAgent runtime uses the existing local Core port 7888 and normal
 `~/.superagent-r` profile. Existing sessions remain on the primary runtime.
 No migration, endpoint change or process stop occurs by adding this feature.
 
+The primary Core is supervised. If the verified Core process exits
+unexpectedly, the backend restarts it with exponential backoff (2 s up to
+60 s, at most 8 attempts, then paused until the next prompt or app restart)
+and announces the attempt in the assistant console. A port occupied by an
+unverified listener is never adopted or killed, and testing/supervised-external
+targets are never auto-restarted. Set `TLINE_SKIP_SUPERAGENT_AUTOSTART=1` to
+disable eager start and this supervision together.
+
 ## Optional temporary testing
 
 The isolated SuperAgent Core must ALREADY be running on a separate nonlegacy

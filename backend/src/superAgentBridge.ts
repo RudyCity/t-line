@@ -25,11 +25,28 @@ import { withCoreEventId } from './superAgentCoreEventFrame';
 import {
   ensureSuperAgentServer,
   startSuperAgentEager,
+  stopSuperAgentWatchdog,
+  setSuperAgentCoreStatusListener,
 } from './superAgentProcessLifecycle';
 
 // The Core process lifecycle (spawn, readiness, exit cleanup) lives in its own
 // module; re-exported here because existing consumers import it from the bridge.
-export { startSuperAgentEager };
+export { startSuperAgentEager, stopSuperAgentWatchdog };
+
+// Open assistant transports, so an automatic Core restart can be announced in
+// the console instead of looking like an unexplained stream drop.
+const connectedAgentSockets = new Set<WebSocket>();
+setSuperAgentCoreStatusListener((text: string) => {
+  const frame = JSON.stringify({ type: 'status', text });
+  for (const socket of connectedAgentSockets) {
+    if (socket.readyState !== WebSocket.OPEN) continue;
+    try {
+      socket.send(frame);
+    } catch {
+      // A socket closing mid-broadcast must not block the remaining consoles.
+    }
+  }
+});
 
 // Kept exported from this module: existing consumers import these from
 // './superAgentBridge' and must keep working after the split.
@@ -55,6 +72,7 @@ export function forceKillPort7888(): never {
 
 export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMessage) {
   console.log('[WS-Agent] SuperAgent Client connected');
+  connectedAgentSockets.add(ws);
 
   const parsedUrl = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
   const workspacePath = parsedUrl.searchParams.get('workspace') || process.cwd();
@@ -512,6 +530,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
 
   ws.on('close', () => {
     console.log('[WS-Agent] Client disconnected');
+    connectedAgentSockets.delete(ws);
     isClosed = true;
     // Destroys every outstanding SSE request, including abandoned attempts.
     sseRelay.dispose();

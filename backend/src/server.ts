@@ -37,7 +37,7 @@ import gitRouter, { registerWorkspaceChangeCallback } from './gitRoutes';
 import fsRouter, { registerFileChangeCallback } from './fsRoutes';
 import { previewProxy, purgeTabProxyTarget } from './previewProxy';
 import { TLINE_HELPER_CODE } from './tline-helper-code';
-import { handleSuperAgentConnection, startSuperAgentEager } from './superAgentBridge';
+import { handleSuperAgentConnection, startSuperAgentEager, stopSuperAgentWatchdog } from './superAgentBridge';
 import superAgentRouter from './superAgentRoutes';
 import { createOrchestrationProxy } from './orchestrationProxy';
 import { closeSessionDb } from './sessionManager';
@@ -960,9 +960,10 @@ process.on('unhandledRejection', (reason) => {
   console.error('[FATAL] Unhandled Rejection (process kept alive):', reason);
 });
 
-// Graceful shutdown: close SQLite DB connection
-process.on('SIGINT', () => { closeSessionDb(); process.exit(0); });
-process.on('SIGTERM', () => { closeSessionDb(); process.exit(0); });
+// Graceful shutdown: stop Core auto-restart before the process exit hook kills
+// the child, then close the SQLite DB connection.
+process.on('SIGINT', () => { stopSuperAgentWatchdog(); closeSessionDb(); process.exit(0); });
+process.on('SIGTERM', () => { stopSuperAgentWatchdog(); closeSessionDb(); process.exit(0); });
 
 // Start Server
 server.listen(port, resolveBackendBindHost(process.env), () => {

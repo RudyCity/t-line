@@ -23,6 +23,8 @@ import path from 'path';
 import { resolveSuperAgentCorePort } from './superAgentCorePort';
 import { selectSuperAgentLaunch } from './superAgentRuntime';
 import { probeSuperAgentPort } from './superAgentPortProbe';
+import type { SuperAgentPortState } from './superAgentPortProbe';
+import { resolveRuntimeTarget } from './superAgentRuntimeTarget';
 import { getCachedBunEnv } from './superAgentBunRuntime';
 import { logSuperAgentEvent, logToSuperAgentFile } from './superAgentLog';
 
@@ -47,6 +49,264 @@ function drainPendingCallbacks(err?: Error) {
   for (const cb of cbs) {
     if (err) cb.reject(err);
     else cb.resolve();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Automatic Core restart
+//
+// A verified primary Core that T-Line spawned (or adopted on 7888) must not
+// stay dead until the user types again. The watchdog below observes the child
+// and, when it was adopted from another process, the authenticated port probe.
+// It reuses the exact spawn path, so every restart still passes the free-port
+// probe and ownership checks; testing / supervised-external targets never
+// restart, and no listener is adopted or killed without a verified ping.
+// ---------------------------------------------------------------------------
+
+const AUTO_RESTART_BASE_DELAY_MS = 2000;
+const AUTO_RESTART_MAX_DELAY_MS = 60000;
+const AUTO_RESTART_MAX_ATTEMPTS = 8;
+/** A Core that stayed up this long resets the crash-loop budget. */
+const CORE_STABLE_WINDOW_MS = 60000;
+const CORE_WATCHDOG_INTERVAL_MS = 15000;
+
+let shuttingDown = false;
+let watchdogArmed = false;
+let watchdogTimer: NodeJS.Timeout | null = null;
+let restartTimer: NodeJS.Timeout | null = null;
+let coreReadyAt = 0;
+let restartAttempt = 0;
+let restartPaused = false;
+let lastObservedPortState: SuperAgentPortState | null = null;
+let coreStatusListener: ((text: string) => void) | null = null;
+
+/** Console/bridge sink for human-visible auto-restart notices. */
+export function setSuperAgentCoreStatusListener(listener: ((text: string) => void) | null): void {
+  coreStatusListener = listener;
+}
+
+function notifyCoreStatus(text: string): void {
+  try {
+    coreStatusListener?.(text);
+  } catch {
+    // A broken socket must never break the restart loop.
+  }
+}
+
+/**
+ * Auto-restart is a primary-only capability. It also respects the existing
+ * eager-start opt-out and fails closed when the runtime target is invalid.
+ */
+export function resolveAutoRestartPolicy(
+  env: NodeJS.ProcessEnv = process.env,
+  stageRoot?: string,
+): { enabled: boolean; reason: string } {
+  if (env.TLINE_SKIP_SUPERAGENT_AUTOSTART === '1') {
+    return { enabled: false, reason: 'Automatic startup is disabled by TLINE_SKIP_SUPERAGENT_AUTOSTART.' };
+  }
+  try {
+    const target = resolveRuntimeTarget(env, stageRoot);
+    if (!target.autoStartCoreAllowed) {
+      return {
+        enabled: false,
+        reason: `Runtime target "${target.selected}" does not permit starting a Core.`,
+      };
+    }
+    return { enabled: true, reason: 'Primary Core may be started automatically.' };
+  } catch (error: any) {
+    return {
+      enabled: false,
+      reason: `Runtime target is not eligible for auto-start: ${String(error?.message || error)}`,
+    };
+  }
+}
+
+/** Exponential backoff: 2s, 4s, 8s … capped at 60s. */
+export function autoRestartDelayMs(attempt: number): number {
+  const normalized = Number.isFinite(attempt) ? Math.max(1, Math.floor(attempt)) : 1;
+  return Math.min(AUTO_RESTART_MAX_DELAY_MS, AUTO_RESTART_BASE_DELAY_MS * 2 ** (normalized - 1));
+}
+
+function observeHealthyCore(): void {
+  if (!coreReadyAt) {
+    coreReadyAt = Date.now();
+    return;
+  }
+  if (Date.now() - coreReadyAt < CORE_STABLE_WINDOW_MS) return;
+  coreReadyAt = Date.now();
+  if (restartAttempt === 0 && !restartPaused) return;
+  restartAttempt = 0;
+  restartPaused = false;
+  logToSuperAgentFile('[Core-AutoRestart] Core stayed healthy for 60s; restart budget reset.');
+  notifyCoreStatus('SuperAgent Core is healthy again; auto-restart budget reset.');
+}
+
+/** Full spawn lock is held, so the crash happened outside a startup attempt. */
+function scheduleCoreAutoRestart(trigger: string): void {
+  if (shuttingDown || restartTimer || isStartingSuperAgent) return;
+  if (autoSuperAgentProcess && !autoSuperAgentProcess.killed && autoSuperAgentProcess.exitCode === null) return;
+  const policy = resolveAutoRestartPolicy();
+  if (!policy.enabled) return;
+  if (restartPaused) return;
+  if (restartAttempt >= AUTO_RESTART_MAX_ATTEMPTS) {
+    restartPaused = true;
+    const message = `SuperAgent Core auto-restart paused after ${AUTO_RESTART_MAX_ATTEMPTS} failed attempts. Send a prompt or restart T-Line to try again.`;
+    console.error(`[WS-Agent][auto-restart] ${message}`);
+    logToSuperAgentFile(`[Core-AutoRestart] ${message}`);
+    notifyCoreStatus(message);
+    return;
+  }
+  restartAttempt += 1;
+  const delayMs = autoRestartDelayMs(restartAttempt);
+  const message = `SuperAgent Core stopped (${trigger}). Auto-restart attempt ${restartAttempt}/${AUTO_RESTART_MAX_ATTEMPTS} in ${Math.round(delayMs / 1000)}s.`;
+  console.log(`[WS-Agent][auto-restart] ${message}`);
+  logToSuperAgentFile(`[Core-AutoRestart] ${message}`);
+  notifyCoreStatus(message);
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    void runCoreAutoRestart();
+  }, delayMs);
+}
+
+/** A prompt-driven start is an explicit operator retry; clear crash-loop limits. */
+function resetCoreRestartBudget(): void {
+  restartAttempt = 0;
+  restartPaused = false;
+  coreReadyAt = Date.now();
+  if (restartTimer) {
+    clearTimeout(restartTimer);
+    restartTimer = null;
+  }
+}
+
+function resolveRestartCwd(): string {
+  const workspace = currentWorkspacePath;
+  if (!workspace || workspace.startsWith('ssh:') || workspace.startsWith('ssh://') || workspace.startsWith('chain:')) {
+    return process.cwd();
+  }
+  return workspace;
+}
+
+async function runCoreAutoRestart(): Promise<void> {
+  if (shuttingDown || isStartingSuperAgent) return;
+  if (autoSuperAgentProcess && !autoSuperAgentProcess.killed && autoSuperAgentProcess.exitCode === null) return;
+  const policy = resolveAutoRestartPolicy();
+  if (!policy.enabled) return;
+
+  // Same synchronous lock as the prompt path: a concurrent prompt now queues
+  // behind this restart instead of spawning a second Core.
+  isStartingSuperAgent = true;
+
+  let portState: SuperAgentPortState;
+  try {
+    portState = await probeSuperAgentPort(resolveSuperAgentCorePort());
+  } catch {
+    portState = 'occupied';
+  }
+
+  if (shuttingDown) {
+    isStartingSuperAgent = false;
+    drainPendingCallbacks(new Error('Backend is shutting down.'));
+    return;
+  }
+  if (portState === 'compatible') {
+    isStartingSuperAgent = false;
+    observeHealthyCore();
+    logToSuperAgentFile('[Core-AutoRestart] A verified Core answered during restart; no spawn needed.');
+    drainPendingCallbacks();
+    return;
+  }
+  if (portState === 'occupied') {
+    isStartingSuperAgent = false;
+    const message = 'Core port is occupied by an unverified listener. Automatic restart refused; no process will be terminated.';
+    logToSuperAgentFile(`[Core-AutoRestart] ${message}`);
+    drainPendingCallbacks(new Error(message));
+    return;
+  }
+
+  logToSuperAgentFile('[Core-AutoRestart] Port is free; respawning the primary Core.');
+  spawnSuperAgentProcess({
+    agentMode: currentAgentMode,
+    customArgs: currentCustomArgs,
+    cwd: resolveRestartCwd(),
+    label: 'WS-Agent-AutoRestart',
+    onReady: () => {
+      observeHealthyCore();
+      logToSuperAgentFile('[Core-AutoRestart] Core is ready after automatic restart.');
+      notifyCoreStatus('SuperAgent Core auto-restart succeeded and is ready.');
+    },
+    onFail: () => {
+      // resolveFailure already scheduled the next attempt; keep this silent.
+    },
+  });
+}
+
+async function runCoreWatchdogTick(): Promise<void> {
+  if (shuttingDown || !resolveAutoRestartPolicy().enabled) return;
+  if (restartTimer || isStartingSuperAgent) return;
+  // A live child is the cheapest health signal; probe only when it is gone or
+  // was never ours (a Core adopted on 7888).
+  if (autoSuperAgentProcess && !autoSuperAgentProcess.killed && autoSuperAgentProcess.exitCode === null) {
+    observeHealthyCore();
+    return;
+  }
+  let portState: SuperAgentPortState;
+  try {
+    portState = await probeSuperAgentPort(resolveSuperAgentCorePort());
+  } catch {
+    portState = 'occupied';
+  }
+  if (shuttingDown) return;
+  if (portState === 'compatible') {
+    observeHealthyCore();
+    if (lastObservedPortState !== 'compatible') {
+      logToSuperAgentFile('[Core-AutoRestart] Verified Core is running; watchdog standing by.');
+    }
+    lastObservedPortState = 'compatible';
+    return;
+  }
+  if (portState === 'occupied') {
+    if (lastObservedPortState !== 'occupied') {
+      logToSuperAgentFile('[Core-AutoRestart] Port is occupied by an unverified listener; not spawning.');
+    }
+    lastObservedPortState = 'occupied';
+    return;
+  }
+  if (lastObservedPortState !== 'free') {
+    logToSuperAgentFile('[Core-AutoRestart] Watchdog found the Core offline.');
+  }
+  lastObservedPortState = 'free';
+  scheduleCoreAutoRestart('watchdog found the Core offline');
+}
+
+/**
+ * Arms the primary-only Core watchdog. Idempotent; a no-op for testing,
+ * supervised-external, non-default ports and TLINE_SKIP_SUPERAGENT_AUTOSTART.
+ */
+export function startSuperAgentWatchdog(): void {
+  if (watchdogArmed) return;
+  watchdogArmed = true;
+  const policy = resolveAutoRestartPolicy();
+  if (!policy.enabled) {
+    logToSuperAgentFile(`[Core-AutoRestart] Watchdog not armed: ${policy.reason}`);
+    return;
+  }
+  watchdogTimer = setInterval(() => {
+    void runCoreWatchdogTick();
+  }, CORE_WATCHDOG_INTERVAL_MS);
+  logToSuperAgentFile('[Core-AutoRestart] Watchdog armed for the primary Core.');
+}
+
+/** Stops all timers and blocks further restart scheduling. */
+export function stopSuperAgentWatchdog(): void {
+  shuttingDown = true;
+  if (watchdogTimer) {
+    clearInterval(watchdogTimer);
+    watchdogTimer = null;
+  }
+  if (restartTimer) {
+    clearTimeout(restartTimer);
+    restartTimer = null;
   }
 }
 
@@ -117,11 +377,15 @@ function spawnSuperAgentProcess(opts: {
   // Sentinel: prevents double-resolve when both stdout marker and poll see ready
   let resolved = false;
   let stderrOutput = '';
+  // Identity of this attempt. A late exit/ready from a superseded child must
+  // never clear or drain the state of the newer one.
+  let child: any = null;
 
   function resolveReady() {
     if (resolved) return;
     resolved = true;
     isStartingSuperAgent = false;
+    observeHealthyCore();
     const msgReady = `SuperAgent server is ready on port 7888.`;
     console.log(`[${label}] ${msgReady}`);
     logToSuperAgentFile(`[${label}] ${msgReady}`);
@@ -133,32 +397,34 @@ function spawnSuperAgentProcess(opts: {
     if (resolved) return;
     resolved = true;
     isStartingSuperAgent = false;
-    autoSuperAgentProcess = null;
+    if (autoSuperAgentProcess === child) autoSuperAgentProcess = null;
     const msgFailed = `Startup failed: ${reason}`;
     console.error(`[${label}] ${msgFailed}`);
     logToSuperAgentFile(`[${label}] ${msgFailed}`);
     onFail(reason);
     drainPendingCallbacks(new Error(reason));
+    scheduleCoreAutoRestart('startup failed');
   }
 
   try {
-    autoSuperAgentProcess = spawn(bunCmd, spawnArgs, {
+    child = spawn(bunCmd, spawnArgs, {
       cwd,
       shell: false,
       detached: false,
       env: spawnEnv,
       stdio: ['ignore', 'pipe', 'pipe']  // capture stdout + stderr
     });
+    autoSuperAgentProcess = child;
 
-    const msgPid = `PID: ${autoSuperAgentProcess.pid}`;
+    const msgPid = `PID: ${child.pid}`;
     console.log(`[${label}][debug] ${msgPid}`);
     logToSuperAgentFile(`[${label}][debug] ${msgPid}`);
 
     // stdout: instant ready detection via server's startup banner
     const READY_MARKER = /running at http/i;
-    if (autoSuperAgentProcess.stdout) {
-      autoSuperAgentProcess.stdout.setEncoding('utf8');
-      autoSuperAgentProcess.stdout.on('data', (chunk: string) => {
+    if (child.stdout) {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
         chunk.split(/\r?\n/).filter(Boolean).forEach(l => {
           console.log(`[${label}][stdout] ${l}`);
           logToSuperAgentFile(`[${label}][stdout] ${l}`);
@@ -179,9 +445,9 @@ function spawnSuperAgentProcess(opts: {
     }
 
     // stderr: log live AND accumulate for error reporting on exit
-    if (autoSuperAgentProcess.stderr) {
-      autoSuperAgentProcess.stderr.setEncoding('utf8');
-      autoSuperAgentProcess.stderr.on('data', (chunk: string) => {
+    if (child.stderr) {
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (chunk: string) => {
         chunk.split(/\r?\n/).filter(Boolean).forEach(l => {
           console.log(`[${label}][stderr] ${l}`);
           logToSuperAgentFile(`[${label}][stderr] ${l}`);
@@ -192,13 +458,21 @@ function spawnSuperAgentProcess(opts: {
     }
 
     // exit: deferred ping to distinguish real crash vs shell-wrapper early exit
-    autoSuperAgentProcess.on('exit', (code: any, signal: any) => {
+    child.on('exit', (code: any, signal: any) => {
       const msgExit = `Process exited: code=${code}, signal=${signal}`;
       console.log(`[${label}] ${msgExit}`);
       logToSuperAgentFile(`[${label}] ${msgExit}`);
       if (resolved) {
-        // Post-startup crash — clear ref so next prompt triggers respawn
-        autoSuperAgentProcess = null;
+        // Post-startup crash: release only this attempt's reference, then let
+        // the watchdog bring the primary Core back without waiting for a prompt.
+        if (autoSuperAgentProcess === child) autoSuperAgentProcess = null;
+        const uptimeMs = coreReadyAt ? Date.now() - coreReadyAt : 0;
+        coreReadyAt = 0;
+        if (uptimeMs >= CORE_STABLE_WINDOW_MS) {
+          restartAttempt = 0;
+          restartPaused = false;
+        }
+        scheduleCoreAutoRestart(`process exited (code=${code}, signal=${signal})`);
         return;
       }
       setTimeout(() => {
@@ -218,7 +492,7 @@ function spawnSuperAgentProcess(opts: {
       }, 2000);
     });
 
-    autoSuperAgentProcess.on('error', (err: any) => {
+    child.on('error', (err: any) => {
       console.error(`[${label}] Spawn error:`, err);
       logToSuperAgentFile(`[${label}][error] Spawn error: ${err.message}`);
       resolveFailure(err.message);
@@ -239,6 +513,20 @@ function spawnSuperAgentProcess(opts: {
         if (ready) {
           resolveReady();
         } else if (Date.now() - startedAt >= MAX_WAIT_MS) {
+          // This child never passed the authenticated readiness probe. Stop the
+          // process we spawned before scheduling a retry, so a slow starter
+          // cannot overlap a second Core on the same port. This targets only
+          // our own unready child, never an adopted port owner.
+          try {
+            const pid = child?.pid;
+            if (pid && os.platform() === 'win32') {
+              execSync(`taskkill /pid ${pid} /T /F`, { stdio: 'ignore' });
+            } else if (child) {
+              child.kill('SIGKILL');
+            }
+          } catch {
+            // Already exited between the probe and the kill.
+          }
           resolveFailure('Timed out after 20 seconds. Run "bun x superagent --server" to diagnose.');
         } else {
           setTimeout(pollReady, POLL_INTERVAL_MS);
@@ -262,6 +550,7 @@ export function ensureSuperAgentServer(
   ws: WebSocket,
   callback: () => void
 ): void {
+  startSuperAgentWatchdog();
   // Execution mode belongs to the /api/init session, not this shared listener.
   // Never terminate the core process (or other sessions/agents) on mode changes.
   // Custom startup flags remain pinned until an explicit supervised restart.
@@ -325,6 +614,7 @@ export function ensureSuperAgentServer(
       currentWorkspacePath = workspacePath;
       currentAgentMode = agentMode;
       currentCustomArgs = customArgs;
+      observeHealthyCore();
       callback();
       drainPendingCallbacks();
       return;
@@ -346,6 +636,7 @@ export function ensureSuperAgentServer(
       cwd: resolvedCwd,
       label: 'WS-Agent',
       onReady: () => {
+        resetCoreRestartBudget();
         const workspaceLabel = workspacePath.startsWith('ssh:') || workspacePath.startsWith('chain:') 
           ? workspacePath 
           : path.basename(workspacePath);
@@ -366,6 +657,7 @@ export function ensureSuperAgentServer(
  * Subsequent calls from WS handlers will see the server is up and skip spawning.
  */
 export function startSuperAgentEager(agentMode: string = 'single', customArgs: string = ''): void {
+  startSuperAgentWatchdog();
   // Already running or starting → skip
   if (isStartingSuperAgent || autoSuperAgentProcess) return;
 
@@ -394,6 +686,7 @@ export function startSuperAgentEager(agentMode: string = 'single', customArgs: s
       isStartingSuperAgent = false;
       currentAgentMode = agentMode;
       currentCustomArgs = customArgs;
+      observeHealthyCore();
       drainPendingCallbacks();
       return;
     }
@@ -418,6 +711,7 @@ export function startSuperAgentEager(agentMode: string = 'single', customArgs: s
 
 // Clean up child process on exit
 process.on('exit', () => {
+  stopSuperAgentWatchdog();
   if (autoSuperAgentProcess) {
     const isWin = os.platform() === 'win32';
     const pid = autoSuperAgentProcess.pid;
