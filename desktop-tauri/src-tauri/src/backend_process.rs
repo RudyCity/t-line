@@ -18,6 +18,13 @@ use tauri::Manager;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
+/// Bun 1.4.x only accepts `--cwd` *after* the `run` subcommand. The space form
+/// `bun --cwd <dir> run <script>` makes Bun print its `bun run` usage text and
+/// exit 0, so the desktop attached to a backend that never started. Keep `run`
+/// first and cover the shape with the parser smoke check at the bottom.
+pub(crate) const BACKEND_DEV_ARGS: [&str; 4] = ["run", "--cwd", "backend", "dev"];
+pub(crate) const FRONTEND_DEV_ARGS: [&str; 4] = ["run", "--cwd", "frontend", "dev"];
+
 pub(crate) fn is_bun_installed() -> bool {
     let mut command = Command::new("bun");
     command.arg("--version").stdout(Stdio::null()).stderr(Stdio::null());
@@ -181,7 +188,7 @@ pub(crate) fn spawn_backend(app_handle: tauri::AppHandle) {
                     println!("[tauri] Dev mode: Spawning dev backend from workspace root: {:?}", ws_root);
                     if let Some(bun_runtime) = available_bun_runtime(&app_handle_clone) {
                         let mut command = Command::new(bun_runtime);
-                        command.args(["--cwd", "backend", "run", "dev"])
+                        command.args(BACKEND_DEV_ARGS)
                             .current_dir(&ws_root)
                             .stdout(Stdio::piped())
                             .stderr(Stdio::piped());
@@ -321,7 +328,7 @@ pub(crate) fn spawn_backend(app_handle: tauri::AppHandle) {
                     println!("[tauri] Dev mode: Spawning Vite dev server from workspace root: {:?}", ws_root);
                     if let Some(bun_runtime) = available_bun_runtime(&app_handle_clone) {
                         let mut command = Command::new(bun_runtime);
-                        command.args(["--cwd", "frontend", "run", "dev"])
+                        command.args(FRONTEND_DEV_ARGS)
                             .current_dir(&ws_root)
                             .stdout(Stdio::null())
                             .stderr(Stdio::null());
@@ -651,5 +658,56 @@ pub(crate) fn poll_backend(app_handle: tauri::AppHandle) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BACKEND_DEV_ARGS, FRONTEND_DEV_ARGS};
+    use std::process::Command;
+
+    #[test]
+    fn dev_spawn_args_place_run_before_cwd() {
+        for args in [BACKEND_DEV_ARGS, FRONTEND_DEV_ARGS] {
+            assert_eq!(args[0], "run", "Bun parses `--cwd <dir> run` as usage text: {args:?}");
+            assert_eq!(args[1], "--cwd", "`--cwd` must follow the `run` subcommand: {args:?}");
+            assert_eq!(args.len(), 4);
+        }
+        assert_eq!(BACKEND_DEV_ARGS[2], "backend");
+        assert_eq!(FRONTEND_DEV_ARGS[2], "frontend");
+    }
+
+    /// Live parser check: a missing script keeps this offline and fast while
+    /// proving Bun still resolves the spawn shape instead of printing usage.
+    #[test]
+    fn bun_accepts_dev_spawn_argument_shape() {
+        let bun = std::env::var("BUN_BINARY").unwrap_or_else(|_| "bun".to_owned());
+        let mut args = BACKEND_DEV_ARGS;
+        args[2] = "../backend";
+        args[3] = "__tline_spawn_smoke__";
+        let output = match Command::new(&bun)
+            .args(args)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+        {
+            Ok(output) => output,
+            Err(err) => {
+                eprintln!("skipping Bun parser smoke check: {bun} not runnable ({err})");
+                return;
+            }
+        };
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            !text.contains("Usage: bun run"),
+            "Bun rejected the `run --cwd <dir> <script>` shape:\n{text}"
+        );
+        assert!(
+            text.contains("Script not found"),
+            "unexpected Bun output for the spawn shape:\n{text}"
+        );
+    }
 }
 
