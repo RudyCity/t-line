@@ -1,3 +1,11 @@
+## [1.3.802] - 2026-12-06
+
+### Dev Desktop Relaunches With a Live Backend
+- **Root cause**: the Rust supervisor spawned the dev backend as `bun --cwd backend run dev`. Bun 1.4.2 treats that order as `bun run` usage text and exits 0, so the webview attached to a port nobody served and every `/api/*` proxy call failed with ECONNREFUSED. The argument arrays now live in `BACKEND_DEV_ARGS` / `FRONTEND_DEV_ARGS` with `run` first.
+- **Guard**: two Rust tests - one asserts `run` precedes `--cwd` for both arrays, and one drives the real Bun parser against a missing script, failing if it prints `Usage: bun run` instead of `Script not found`.
+- **Install unblocked**: a partially extracted `bunx` node-gyp cache made `better-sqlite3` fail to rebuild during `bun install`. Clearing `%TEMP%\bunx-*-node-gyp@latest` and reinstalling from cold exits 0 (3 packages, 13.78s). Bun cannot load V8 addons, and `r-memory` already falls back to `bun:sqlite` under it, so the CLI path is unaffected.
+- **Verification**: `bun run tauri dev` logs `Verified backend ready; loading authenticated desktop view`; ports 5773 (Vite) and 5779 (backend) listen, the `t-line Workspace Manager` window responds, and `cargo test --lib` finishes 35 passed / 2 ignored. `bun install --frozen-lockfile` exits 0 and `bun.lock` is unchanged.
+
 ## [1.3.801] - 2026-12-02
 
 ### Provider retry status stays on one line in the console
