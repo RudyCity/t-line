@@ -1,3 +1,12 @@
+## [1.3.803] - 2026-12-06
+
+### Primary Core Is Supervised and Restarts After a Crash
+- **The gap**: eager start ran once and `ensureSuperAgentServer` respawned the Core only on the next prompt, so an unexpected exit left the assistant dead until the operator typed again.
+- **What changed**: `superAgentProcessLifecycle.ts` keeps a primary-only watchdog. A post-readiness child exit schedules a retry immediately; every 15 s the watchdog probes the authenticated port when T-Line owns no child (an adopted 7888 Core). Restarts reuse the same free-port probe and spawn path, with exponential backoff from 2 s to 60 s, at most 8 consecutive attempts, and a 60 s stability window that clears the crash-loop budget. A prompt-driven start clears the budget immediately.
+- **Fail closed**: testing/supervised-external targets, non-default ports, `TLINE_SKIP_SUPERAGENT_AUTOSTART=1` and invalid runtime targets never restart. An occupied or unverified listener is never adopted or killed; a startup timeout now stops T-Line's own unready child before retrying, so two Cores cannot overlap.
+- **Visible**: attempt, success, paused and budget-reset notices go to `~/.tline-superagent.log` and are broadcast to every open assistant transport, so the console shows the restart instead of an unexplained stream drop.
+- **Verification**: backend `bun run build` exit 0; `backend/tests/superAgentCoreAutoRestart.test.ts` 6/6; focused reconnect/runtime suites 31/31; `bun run test` passes 677 frontend, 24 root and 20 backend tests; file-length ratchet clean. The shared live Core was not killed, so the crash path is covered by unit policy tests and code review instead of a destructive E2E.
+
 ## [1.3.802] - 2026-12-06
 
 ### Dev Desktop Relaunches With a Live Backend
