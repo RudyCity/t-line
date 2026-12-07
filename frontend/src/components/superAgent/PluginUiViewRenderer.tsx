@@ -9,19 +9,95 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function stringList(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  return value.map((item) => (typeof item === 'string' ? item : String(item)));
+/** Cell/entry text for inert data: strings pass through, primitives are
+ * stringified, structured values fall back to compact JSON rather than
+ * "[object Object]". Never throws. */
+function cellText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return String(value);
+  }
 }
 
-function stringRows(value: unknown): string[][] | null {
+function stringList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.map((item) => cellText(item));
+}
+
+interface NormalizedColumn {
+  key: string;
+  label: string;
+}
+
+/** Columns arrive either as plain strings (documented shape) or as
+ * `{ key, label }` descriptors (live Core shape; label defaults to key). */
+function tableColumns(value: unknown): NormalizedColumn[] | null {
+  if (!Array.isArray(value)) return null;
+  const columns: NormalizedColumn[] = [];
+  for (const column of value) {
+    if (typeof column === 'string') {
+      columns.push({ key: column, label: column });
+      continue;
+    }
+    if (isRecord(column) && typeof column.key === 'string') {
+      const label = typeof column.label === 'string' && column.label.trim() !== '' ? column.label : column.key;
+      columns.push({ key: column.key, label });
+      continue;
+    }
+    return null;
+  }
+  return columns;
+}
+
+/** Rows arrive positionally (`string[][]`) or keyed by column key
+ * (`Record<string, unknown>[]`). Both are normalised to one cell per column. */
+function tableRows(value: unknown, columns: NormalizedColumn[]): string[][] | null {
   if (!Array.isArray(value)) return null;
   const rows: string[][] = [];
   for (const row of value) {
-    if (!Array.isArray(row)) return null;
-    rows.push(row.map((cell) => (typeof cell === 'string' ? cell : String(cell))));
+    if (Array.isArray(row)) {
+      rows.push(columns.map((_, index) => cellText(row[index])));
+      continue;
+    }
+    if (isRecord(row)) {
+      rows.push(columns.map((column) => cellText(row[column.key])));
+      continue;
+    }
+    return null;
   }
   return rows;
+}
+
+interface NormalizedPair {
+  key: string;
+  value: string;
+}
+
+/** Key/value fields arrive as `pairs` (documented shape) or as `entries`
+ * (live Core shape). String-valued pairs win; entries are used otherwise. */
+function keyValuePairs(body: Record<string, unknown>): NormalizedPair[] | null {
+  const fromPairs: NormalizedPair[] = [];
+  if (isRecord(body.pairs)) {
+    for (const [key, value] of Object.entries(body.pairs)) {
+      if (typeof value === 'string') fromPairs.push({ key, value });
+    }
+    if (fromPairs.length > 0) return fromPairs;
+  }
+  if (!Array.isArray(body.entries)) return isRecord(body.pairs) ? fromPairs : null;
+  const fromEntries: NormalizedPair[] = [];
+  const seen = new Set<string>();
+  for (const entry of body.entries) {
+    if (!isRecord(entry) || typeof entry.key !== 'string' || seen.has(entry.key)) continue;
+    seen.add(entry.key);
+    fromEntries.push({ key: entry.key, value: cellText(entry.value) });
+  }
+  return fromEntries;
 }
 
 function formatJson(value: unknown): string {
@@ -63,8 +139,8 @@ const ViewBody: React.FC<{ body: Record<string, unknown> }> = ({ body }) => {
       );
     }
     case 'table': {
-      const columns = stringList(body.columns);
-      const rows = stringRows(body.rows);
+      const columns = tableColumns(body.columns);
+      const rows = columns ? tableRows(body.rows, columns) : null;
       if (!columns || !rows) return <JsonBody value={body} label="Unrecognised table view" />;
       if (columns.length === 0) return <Quiet>This table has no columns yet.</Quiet>;
       return (
@@ -74,11 +150,11 @@ const ViewBody: React.FC<{ body: Record<string, unknown> }> = ({ body }) => {
               <tr>
                 {columns.map((column, index) => (
                   <th
-                    key={`${index}-${column}`}
+                    key={`${index}-${column.key}`}
                     scope="col"
                     className="border-b border-[var(--border-color)] px-2 py-1 font-medium text-[var(--text-muted)] whitespace-nowrap"
                   >
-                    {column}
+                    {column.label}
                   </th>
                 ))}
               </tr>
@@ -95,7 +171,7 @@ const ViewBody: React.FC<{ body: Record<string, unknown> }> = ({ body }) => {
                 <tr key={rowIndex} className="align-top">
                   {columns.map((column, columnIndex) => (
                     <td
-                      key={`${columnIndex}-${column}`}
+                      key={`${columnIndex}-${column.key}`}
                       className="border-b border-[var(--border-subtle)] px-2 py-1 text-[var(--text-main)] break-words"
                     >
                       {row[columnIndex] ?? ''}
@@ -109,18 +185,15 @@ const ViewBody: React.FC<{ body: Record<string, unknown> }> = ({ body }) => {
       );
     }
     case 'keyvalue': {
-      const pairs = isRecord(body.pairs) ? body.pairs : null;
+      const pairs = keyValuePairs(body);
       if (!pairs) return <JsonBody value={body} label="Unrecognised key/value view" />;
-      const entries = Object.entries(pairs).filter(
-        (entry): entry is [string, string] => typeof entry[1] === 'string',
-      );
-      if (entries.length === 0) return <Quiet>This panel has no fields yet.</Quiet>;
+      if (pairs.length === 0) return <Quiet>This panel has no fields yet.</Quiet>;
       return (
         <dl className="grid grid-cols-[minmax(72px,auto)_1fr] gap-x-3 gap-y-1 text-[10px]">
-          {entries.map(([key, value]) => (
-            <React.Fragment key={key}>
-              <dt className="text-[var(--text-muted)] font-mono break-words">{key}</dt>
-              <dd className="text-[var(--text-main)] break-words">{value}</dd>
+          {pairs.map((pair) => (
+            <React.Fragment key={pair.key}>
+              <dt className="text-[var(--text-muted)] font-mono break-words">{pair.key}</dt>
+              <dd className="text-[var(--text-main)] break-words">{pair.value}</dd>
             </React.Fragment>
           ))}
         </dl>

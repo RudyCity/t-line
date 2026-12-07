@@ -36,8 +36,21 @@ export interface PluginDiagnostic {
   message: string;
 }
 
+/** A table column sent by Core as a descriptor instead of a bare label. */
+export interface PluginUiTableColumn {
+  key: string;
+  label?: string;
+}
+
+export interface PluginUiKeyValueEntry {
+  key: string;
+  value: string;
+}
+
 /** Declarative panel bodies a plugin may contribute. Nothing is executed in the
- * renderer: Core sends inert data and T-Line renders it with the settings tokens. */
+ * renderer: Core sends inert data and T-Line renders it with the settings tokens.
+ * Both the documented shapes (string columns/positional rows/pairs) and the live
+ * Core shapes (column descriptors/keyed rows/entries) are accepted. */
 export interface PluginUiListViewBody {
   kind: 'list';
   items: string[];
@@ -45,13 +58,14 @@ export interface PluginUiListViewBody {
 
 export interface PluginUiTableViewBody {
   kind: 'table';
-  columns: string[];
-  rows: string[][];
+  columns: Array<string | PluginUiTableColumn>;
+  rows: Array<string[] | Record<string, unknown>>;
 }
 
 export interface PluginUiKeyValueBody {
   kind: 'keyvalue';
-  pairs: Record<string, string>;
+  pairs?: Record<string, string>;
+  entries?: PluginUiKeyValueEntry[];
 }
 
 export interface PluginUiTextBody {

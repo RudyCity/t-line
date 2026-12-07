@@ -50,6 +50,88 @@ const UI_VIEWS = [
   },
 ];
 
+/** Shapes the live Core smoke actually returned: column descriptors, keyed
+ * rows and key/value entries instead of the documented string/positional ones. */
+const LIVE_UI_VIEWS = [
+  {
+    pluginId: 'demo',
+    id: 'live-table',
+    slot: 'settings',
+    title: 'Live Core table',
+    view: {
+      kind: 'table',
+      columns: [
+        { key: 'k', label: 'Key' },
+        { key: 'v', label: 'Value' },
+      ],
+      rows: [{ k: 'a', v: '1' }],
+    },
+  },
+  {
+    pluginId: 'demo',
+    id: 'live-keyvalue',
+    slot: 'sidebar',
+    title: 'Live Core key/value',
+    view: {
+      kind: 'keyvalue',
+      entries: [
+        { key: 'status', value: 'ok' },
+        { key: 'count', value: 3 },
+      ],
+    },
+  },
+  {
+    pluginId: 'demo',
+    id: 'mixed-table',
+    slot: 'settings',
+    title: 'Mixed table',
+    view: {
+      kind: 'table',
+      columns: ['Metric', 'Value', { key: 'unit' }],
+      rows: [
+        ['latency', '42 ms', 'ms'],
+        { Metric: 'throughput', Value: '7 rps', unit: 'rps/k' },
+      ],
+    },
+  },
+  {
+    pluginId: 'demo',
+    id: 'mixed-list',
+    slot: 'sidebar',
+    title: 'Mixed list',
+    view: { kind: 'list', items: ['plain entry', { name: 'structured entry' }] },
+  },
+];
+
+/** No recognised shape: each panel must stay inert and show the JSON fallback. */
+const MALFORMED_UI_VIEWS = [
+  {
+    pluginId: 'demo',
+    id: 'bad-columns',
+    slot: 'settings',
+    title: 'Malformed columns',
+    view: {
+      kind: 'table',
+      columns: [{ label: 'Key without key' }],
+      rows: [{ k: 'a' }],
+    },
+  },
+  {
+    pluginId: 'demo',
+    id: 'bad-rows',
+    slot: 'settings',
+    title: 'Malformed rows',
+    view: { kind: 'table', columns: ['A'], rows: ['not-a-row'] },
+  },
+  {
+    pluginId: 'demo',
+    id: 'bad-keyvalue',
+    slot: 'sidebar',
+    title: 'Malformed key/value',
+    view: { kind: 'keyvalue', entries: 'not-an-array' },
+  },
+];
+
 function plugin(overrides: Record<string, unknown> = {}) {
   return {
     id: 'demo',
@@ -179,6 +261,46 @@ describe('SuperAgentPluginManager', () => {
     expect(screen.getByText('Rendered from inert declarative data.')).toBeTruthy();
     expect(screen.getByText(/Unrecognised view format/)).toBeTruthy();
     expect(document.body.textContent).toContain('"series"');
+  });
+
+  it('renders the live Core table, key-value, mixed and list shapes', async () => {
+    stubFetch(() => listResponse([plugin()]));
+    fetchUiViewsMock.mockResolvedValue(LIVE_UI_VIEWS);
+    render(<SuperAgentPluginManager getAuthHeader={authHeader} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Toggle details for demo' }));
+
+    expect(await screen.findByText('Key')).toBeTruthy();
+    expect(screen.getAllByText('Value').length).toBe(2);
+    expect(screen.getByText('a')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByText('status')).toBeTruthy();
+    expect(screen.getByText('ok')).toBeTruthy();
+    expect(screen.getByText('count')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('latency')).toBeTruthy();
+    expect(screen.getByText('42 ms')).toBeTruthy();
+    expect(screen.getByText('unit')).toBeTruthy();
+    expect(screen.getByText('rps/k')).toBeTruthy();
+    expect(screen.getByText('throughput')).toBeTruthy();
+    expect(screen.getByText('7 rps')).toBeTruthy();
+    expect(screen.getByText('plain entry')).toBeTruthy();
+    expect(screen.getByText('{"name":"structured entry"}')).toBeTruthy();
+    expect(screen.queryByText(/Unrecognised/)).toBeNull();
+  });
+
+  it('keeps malformed panel shapes inert with a JSON fallback', async () => {
+    stubFetch(() => listResponse([plugin()]));
+    fetchUiViewsMock.mockResolvedValue(MALFORMED_UI_VIEWS);
+    render(<SuperAgentPluginManager getAuthHeader={authHeader} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Toggle details for demo' }));
+
+    expect(await screen.findByText('Unrecognised key/value view')).toBeTruthy();
+    expect(screen.getAllByText('Unrecognised table view').length).toBe(2);
+    expect(document.body.textContent).toContain('Key without key');
+    expect(document.body.textContent).toContain('not-a-row');
+    expect(document.body.textContent).toContain('not-an-array');
   });
 
   it('shows a quiet no-panels state when the plugin declares none', async () => {
