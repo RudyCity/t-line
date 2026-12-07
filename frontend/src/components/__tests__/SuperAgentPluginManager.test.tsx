@@ -2,7 +2,53 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SuperAgentPluginManager } from '../superAgent/SuperAgentPluginManager';
 
+/** Only the UI-view read is mocked: logs and actions keep exercising their real
+ * fetch paths, while panel loading is scripted per test (no live Core). */
+const fetchUiViewsMock = vi.hoisted(() => vi.fn());
+vi.mock('../superAgent/pluginApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../superAgent/pluginApi')>();
+  return { ...actual, fetchPluginUiViews: fetchUiViewsMock };
+});
+
 const authHeader = () => ({ Authorization: 'Bearer test' });
+
+const UI_VIEWS = [
+  {
+    pluginId: 'demo',
+    id: 'summary',
+    slot: 'settings',
+    title: 'Demo summary',
+    view: { kind: 'list', items: ['alpha capability', 'beta capability'] },
+  },
+  {
+    pluginId: 'demo',
+    id: 'stats',
+    slot: 'settings',
+    title: 'Demo stats',
+    view: { kind: 'table', columns: ['Metric', 'Value'], rows: [['latency', '42 ms']] },
+  },
+  {
+    pluginId: 'demo',
+    id: 'meta',
+    slot: 'sidebar',
+    title: 'Demo metadata',
+    view: { kind: 'keyvalue', pairs: { owner: 'quality-team', region: 'eu-west' } },
+  },
+  {
+    pluginId: 'demo',
+    id: 'note',
+    slot: 'sidebar',
+    title: 'Demo note',
+    view: { kind: 'text', text: 'Rendered from inert declarative data.' },
+  },
+  {
+    pluginId: 'demo',
+    id: 'raw',
+    slot: 'settings',
+    title: 'Demo raw',
+    view: { kind: 'chart', series: [1, 2, 3] },
+  },
+];
 
 function plugin(overrides: Record<string, unknown> = {}) {
   return {
@@ -45,6 +91,8 @@ function listResponse(plugins: unknown[], staged: unknown[] = []): JsonResponder
 describe('SuperAgentPluginManager', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
+    fetchUiViewsMock.mockReset();
+    fetchUiViewsMock.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -95,6 +143,66 @@ describe('SuperAgentPluginManager', () => {
     await waitFor(() => expect(screen.getByText('broken')).toBeTruthy());
     expect(screen.getByText(/id_invalid/)).toBeTruthy();
     expect(screen.getByText(/Plugin id must be lowercase/)).toBeTruthy();
+  });
+
+  it('loads the plugin panels once per expansion and caches them', async () => {
+    stubFetch(() => listResponse([plugin()]));
+    fetchUiViewsMock.mockResolvedValue(UI_VIEWS);
+    render(<SuperAgentPluginManager getAuthHeader={authHeader} />);
+
+    const toggle = await screen.findByRole('button', { name: 'Toggle details for demo' });
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(fetchUiViewsMock).toHaveBeenCalledTimes(1));
+    expect(fetchUiViewsMock).toHaveBeenCalledWith('demo', authHeader, undefined);
+    expect(await screen.findByText('alpha capability')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle details for demo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle details for demo' }));
+    expect(fetchUiViewsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders list, table, key-value, text and fallback panels', async () => {
+    stubFetch(() => listResponse([plugin()]));
+    fetchUiViewsMock.mockResolvedValue(UI_VIEWS);
+    render(<SuperAgentPluginManager getAuthHeader={authHeader} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Toggle details for demo' }));
+
+    expect(await screen.findByText('alpha capability')).toBeTruthy();
+    expect(screen.getByText('beta capability')).toBeTruthy();
+    expect(screen.getByText('Metric')).toBeTruthy();
+    expect(screen.getByText('latency')).toBeTruthy();
+    expect(screen.getByText('42 ms')).toBeTruthy();
+    expect(screen.getByText('owner')).toBeTruthy();
+    expect(screen.getByText('quality-team')).toBeTruthy();
+    expect(screen.getByText('Rendered from inert declarative data.')).toBeTruthy();
+    expect(screen.getByText(/Unrecognised view format/)).toBeTruthy();
+    expect(document.body.textContent).toContain('"series"');
+  });
+
+  it('shows a quiet no-panels state when the plugin declares none', async () => {
+    stubFetch(() => listResponse([plugin()]));
+    fetchUiViewsMock.mockResolvedValue([]);
+    render(<SuperAgentPluginManager getAuthHeader={authHeader} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Toggle details for demo' }));
+    expect(await screen.findByText(/No panels declared by this plugin/)).toBeTruthy();
+  });
+
+  it('keeps the rest of the panel working when the view read fails', async () => {
+    stubFetch(() => listResponse([plugin()]));
+    fetchUiViewsMock.mockRejectedValue(new Error('HTTP 503'));
+    render(<SuperAgentPluginManager getAuthHeader={authHeader} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Toggle details for demo' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not load panels: HTTP 503');
+    expect(screen.getByText('retry')).toBeTruthy();
+    expect(screen.getByText(/plugins\/demo\/plugin.json/)).toBeTruthy();
+    expect(screen.getByText('demo_tool')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Refresh plugins' })).toBeTruthy();
   });
 
   it('enables an inactive plugin after a two-step confirmation', async () => {

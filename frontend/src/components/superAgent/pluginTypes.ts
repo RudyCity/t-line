@@ -36,6 +36,46 @@ export interface PluginDiagnostic {
   message: string;
 }
 
+/** Declarative panel bodies a plugin may contribute. Nothing is executed in the
+ * renderer: Core sends inert data and T-Line renders it with the settings tokens. */
+export interface PluginUiListViewBody {
+  kind: 'list';
+  items: string[];
+}
+
+export interface PluginUiTableViewBody {
+  kind: 'table';
+  columns: string[];
+  rows: string[][];
+}
+
+export interface PluginUiKeyValueBody {
+  kind: 'keyvalue';
+  pairs: Record<string, string>;
+}
+
+export interface PluginUiTextBody {
+  kind: 'text';
+  text: string;
+}
+
+/** Unknown kinds stay inert and render as a JSON fallback instead of failing. */
+export type PluginUiViewBody =
+  | PluginUiListViewBody
+  | PluginUiTableViewBody
+  | PluginUiKeyValueBody
+  | PluginUiTextBody
+  | { kind: string; [key: string]: unknown }
+  | Record<string, unknown>;
+
+export interface PluginUiView {
+  pluginId: string;
+  id: string;
+  slot: string;
+  title: string;
+  view: PluginUiViewBody;
+}
+
 export interface PluginSnapshot {
   plugins: PluginStatus[];
   staged: PluginStatus[];

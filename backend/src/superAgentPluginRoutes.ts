@@ -113,6 +113,22 @@ export function createSuperAgentPluginRouter(): Router {
     res.status(result.status).json(result.payload);
   });
 
+  router.get('/plugins/:id/ui', async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Plugin id is required.' });
+      return;
+    }
+    const result = await callCorePluginApi(
+      `/api/plugins/${encodeURIComponent(id)}/ui`,
+      'GET',
+      undefined,
+      workspaceOf(req),
+      4000,
+    );
+    res.status(result.status).json(result.payload);
+  });
+
   router.get('/plugins/:id', async (req, res) => {
     const result = await callCorePluginApi(
       `/api/plugins/${encodeURIComponent(req.params.id)}`,

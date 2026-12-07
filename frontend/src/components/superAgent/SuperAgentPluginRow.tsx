@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, FileText, ShieldAlert, Terminal } from 'lucide-react';
-import type { PluginStatus } from './pluginTypes';
+import type { PluginStatus, PluginUiView } from './pluginTypes';
 import { statusStyle } from './pluginTypes';
-import { fetchPluginLogs, runPluginAction, type AuthHeaders } from './pluginApi';
+import { fetchPluginLogs, fetchPluginUiViews, runPluginAction, type AuthHeaders } from './pluginApi';
+import { PluginUiViewRenderer } from './PluginUiViewRenderer';
 
 interface SuperAgentPluginRowProps {
   plugin: PluginStatus;
@@ -39,6 +40,9 @@ export const SuperAgentPluginRow: React.FC<SuperAgentPluginRowProps> = ({
   const [logsMatched, setLogsMatched] = useState(false);
   const [logsLoading, setLogsLoading] = useState(false);
   const [logsError, setLogsError] = useState<string | null>(null);
+  const [uiViews, setUiViews] = useState<PluginUiView[] | null>(null);
+  const [uiViewsLoading, setUiViewsLoading] = useState(false);
+  const [uiViewsError, setUiViewsError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState<PendingAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -100,6 +104,25 @@ export const SuperAgentPluginRow: React.FC<SuperAgentPluginRowProps> = ({
       setLogsLoading(false);
     }
   }, [getAuthHeader, logs.length, logsLoading, logsOpen, plugin.id, workspace]);
+
+  const loadUiViews = useCallback(async () => {
+    if (uiViewsLoading) return;
+    setUiViewsLoading(true);
+    setUiViewsError(null);
+    try {
+      setUiViews(await fetchPluginUiViews(plugin.id, getAuthHeader, workspace));
+    } catch (error: any) {
+      setUiViewsError(error?.message || String(error));
+    } finally {
+      setUiViewsLoading(false);
+    }
+  }, [getAuthHeader, plugin.id, uiViewsLoading, workspace]);
+
+  const toggleDetails = useCallback(() => {
+    const next = !detailsOpen;
+    setDetailsOpen(next);
+    if (next && uiViews === null) void loadUiViews();
+  }, [detailsOpen, loadUiViews, uiViews]);
 
   const actions: PendingAction[] = plugin.status === 'staged'
     ? ['promote', 'discard']
@@ -168,7 +191,7 @@ export const SuperAgentPluginRow: React.FC<SuperAgentPluginRowProps> = ({
 
           <button
             type="button"
-            onClick={() => setDetailsOpen((open) => !open)}
+            onClick={toggleDetails}
             aria-expanded={detailsOpen}
             aria-label={`Toggle details for ${plugin.id}`}
             className="px-2 py-1 rounded-md border border-[var(--border-color)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-overlay-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60 inline-flex items-center gap-1"
@@ -240,6 +263,31 @@ export const SuperAgentPluginRow: React.FC<SuperAgentPluginRowProps> = ({
               ))}
             </ul>
           )}
+
+          <div className="mt-2 border-t border-[var(--border-color)] pt-2 space-y-1.5">
+            <div className="text-[10px] font-medium text-[var(--text-muted)]">Panels</div>
+            {uiViewsLoading && (
+              <div role="status" className="text-[10px] text-[var(--text-muted)]">Loading panels…</div>
+            )}
+            {!uiViewsLoading && uiViewsError && (
+              <div role="alert" className="text-[10px] text-rose-500">
+                Could not load panels: {uiViewsError}
+                <button
+                  type="button"
+                  onClick={() => void loadUiViews()}
+                  className="ml-2 underline underline-offset-2 hover:text-[var(--text-main)]"
+                >
+                  retry
+                </button>
+              </div>
+            )}
+            {!uiViewsLoading && !uiViewsError && uiViews !== null && uiViews.length === 0 && (
+              <div className="text-[10px] text-[var(--text-muted)]">No panels declared by this plugin.</div>
+            )}
+            {!uiViewsLoading && !uiViewsError && uiViews !== null && uiViews.map((view) => (
+              <PluginUiViewRenderer key={`${plugin.id}-${view.id}`} view={view} />
+            ))}
+          </div>
         </div>
       )}
 
