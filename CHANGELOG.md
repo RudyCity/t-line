@@ -1,3 +1,12 @@
+## [1.3.804] - 2026-12-07
+
+### Plugin Panels Render From Declarative Data
+- **The gap**: Core already served each plugin's declarative UI views at `GET /api/plugins/<id>/ui`, but the desktop panel only showed the manifest, so a plugin that contributed settings or sidebar panels stayed invisible.
+- **One proxy, same contract**: `backend/src/superAgentPluginRoutes.ts` adds `GET /api/superagent/plugins/:id/ui` through the existing `callCorePluginApi` helper, so the service token stays server-side, the workspace header is forwarded and Core's status/error body passes through unchanged. A blank id is rejected with 400 before Core is called; unreachable or unauthenticated Core keeps the existing offline shapes.
+- **Inert data, rendered not executed**: `PluginUiView`/`fetchPluginUiViews` join the existing plugin API module, and a new `PluginUiViewRenderer` switches on `kind` to draw list, table, key/value and text bodies with the settings tokens, falling back to JSON for an unknown kind. The renderer never runs plugin code.
+- **Expanded row owns the states**: Details loads that plugin's panels once (retry on failure), shows loading and a quiet "No panels declared by this plugin." empty state, and a failed read stays inline so the manifest, logs and actions keep working.
+- **Verification**: backend `tsc --noEmit` exit 0; frontend `tsc --noEmit` exit 0; `backend/tests/superAgentPluginRoutes.test.ts` 7/7 (forwarding, encoded id, 400, 404 pass-through, offline, unauthenticated, no token in browser response); `SuperAgentPluginManager.test.tsx` 11/11 plus `IdleMotionGuard.test.tsx` 5/5. Covered against a fake loopback Core and mocked api module only - no live Core and no desktop/Tauri build was run.
+
 ## [1.3.803] - 2026-12-06
 
 ### Primary Core Is Supervised and Restarts After a Crash
