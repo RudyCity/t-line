@@ -97,7 +97,7 @@ export default function BrowserSurface({
         {ready && <span>tabs {runtime.targets.length}</span>}
         {runtime.telemetry && (
           <span className="tabular-nums">
-            RSS {Math.round(runtime.telemetry.rssBytes / 1_048_576)} MiB · CPU {runtime.telemetry.cpuPercent.toFixed(0)}%
+            RSS {Math.round(runtime.telemetry.rssBytes / 1_048_576)} MiB Â· CPU {runtime.telemetry.cpuPercent.toFixed(0)}%
           </span>
         )}
         <span className="flex-1" />

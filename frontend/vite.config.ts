@@ -26,14 +26,22 @@ export default defineConfig(({ mode }) => {
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          monaco: ['@monaco-editor/react'],
-          vendor: ['react', 'react-dom', 'lucide-react', '@visx/shape'],
-          'terminal-vendor': [
-            '@xterm/xterm', '@xterm/addon-canvas', '@xterm/addon-fit',
-            '@xterm/addon-webgl', '@xterm/addon-image', '@xterm/addon-search',
-            '@xterm/addon-unicode11', '@xterm/addon-web-links'
-          ]
+        // Function form keeps this config portable across Rollup (Vite 5/6) and
+        // Rolldown (Vite 8), which rejects the object form of manualChunks.
+        manualChunks(id: string) {
+          if (id.includes('node_modules')) {
+            if (id.includes('@monaco-editor')) return 'monaco';
+            if (id.includes('@xterm/')) return 'terminal-vendor';
+            if (
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('lucide-react') ||
+              id.includes('@visx/')
+            ) {
+              return 'vendor';
+            }
+          }
+          return undefined;
         }
       }
     }

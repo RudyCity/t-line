@@ -10,6 +10,7 @@ import {probeSuperAgentPort} from './superAgentPortProbe';
 import { fetchParityReadAction, PARITY_READ_ACTIONS, type ParityReadAction } from './superAgentParityBridge';
 import { streamTlineTaskEvents } from './superAgentTaskEvents';
 import { forwardTaskCancel } from './superAgentTaskCancel';
+import { registerSuperAgentPolicyRoutes } from './superAgentPolicyRoutes';
 import { forwardTlineRetry } from './superAgentTaskRetry';
 import studioProxyRouter from './studioProxy';
 import brainExplorerRouter from './brainExplorerRoutes';
@@ -923,5 +924,9 @@ router.get('/workspace/chains/status', async (req, res) => {
   const data = await proxyToSuperAgent('/api/workspace/chains/status', { success: false, status: [], activeNodeId: null }, workspace, 3000);
   res.json(data);
 });
+
+// Operator YOLO execution policy and manual context compaction.
+// Registered from a separate module to keep this file under the source-length guard.
+registerSuperAgentPolicyRoutes(router);
 
 export default router;
