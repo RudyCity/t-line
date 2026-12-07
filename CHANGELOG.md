@@ -1,3 +1,11 @@
+## [1.3.805] - 2026-12-08
+
+### Plugin Panels Accept Live Core Shapes
+
+- The declarative plugin panel renderer now normalises both the documented shapes (`columns: string[]`, `rows: string[][]`, `pairs`) and the shapes a live Core returns (`columns: [{ key, label }]`, keyed `rows`, `entries`) instead of falling back to raw JSON.
+- Cells stringify primitives and compact-JSON structured values; malformed shapes stay inert behind the JSON fallback, and no render path throws.
+- Verification: backend/frontend `tsc --noEmit` exit 0; `SuperAgentPluginManager` 13/13 and `IdleMotionGuard` 5/5 pass; a live Core smoke returned all four views through the T-Line proxy unchanged.
+
 ## [1.3.804] - 2026-12-07
 
 ### Plugin Panels Render From Declarative Data
