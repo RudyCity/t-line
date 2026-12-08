@@ -43,6 +43,8 @@ export interface SendHandlerDeps {
   sessionReadyRef: MutableRefObject<boolean>;
   pendingSendRef: MutableRefObject<PendingSend | null>;
   isAbortedRef: MutableRefObject<boolean>;
+  /** Arms the console's bounded recovery for a prompt that is now queued. */
+  onPendingSendQueued?: () => void;
 }
 
 export function createSendHandler({
@@ -73,6 +75,7 @@ export function createSendHandler({
   sessionReadyRef,
   pendingSendRef,
   isAbortedRef,
+  onPendingSendQueued,
 }: SendHandlerDeps): SendHandler {
   return async function handleSend(customPrompt?: string, options?: SendOptions) {
     const prompt = (customPrompt !== undefined ? customPrompt : input).trim();
@@ -224,6 +227,9 @@ export function createSendHandler({
         skipHistory: options?.skipHistory,
       };
       setToolProgressMsg('Waiting for agent session to become ready...');
+      // The prompt now depends on a READY frame that may never arrive; let the
+      // console bound that wait and recover instead of queueing forever.
+      onPendingSendQueued?.();
     }
   };
 }

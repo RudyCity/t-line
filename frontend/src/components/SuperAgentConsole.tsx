@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { WorkspaceInfo } from '../hooks/useTerminals';
 
 import { type CoreReconnectNotice } from '../services/coreReconnectNotice';
@@ -24,6 +24,10 @@ import { canPollChecklist, reconcileSubagentSnapshot, selectSessionScopedAgents 
 import { resolveAgentChatModeSwitch, type AgentChatMode, type LegacyAgentChatMode } from './agentModeSession';
 import { buildSlashCommands } from './superAgent/slashCommands';
 import { createSendHandler, type PendingSend } from './superAgent/createSendHandler';
+import {
+  createPendingSendWatchdog,
+  PENDING_SEND_MAX_RECOVERY_ATTEMPTS,
+} from './superAgent/pendingSendWatchdog';
 import { createComposerHandlers } from './superAgent/createComposerHandlers';
 import { useComposerEffects } from './superAgent/useComposerEffects';
 import { useApprovalActions } from './superAgent/useApprovalActions';
@@ -397,6 +401,31 @@ export function SuperAgentConsole({
     handlePlanApproval,
   } = useApprovalActions({ ws, wsRef, workspace, activeSessionId });
 
+  // A prompt queued while the session is not READY depends on a lifecycle frame
+  // that may never arrive. Bound that wait: reconnect, then report honestly.
+  const setConnectTriggerRef = useRef(setConnectTrigger);
+  setConnectTriggerRef.current = setConnectTrigger;
+  const pendingSendWatchdog = useMemo(() => createPendingSendWatchdog({
+    isPending: () => pendingSendRef.current !== null,
+    onRecovery: (attempt) => {
+      if (attempt < PENDING_SEND_MAX_RECOVERY_ATTEMPTS) {
+        setToolProgressMsg(
+          `Agent session is not ready yet — reconnecting (${attempt}/${PENDING_SEND_MAX_RECOVERY_ATTEMPTS})...`
+        );
+        setConnectTriggerRef.current((previous) => previous + 1);
+        return;
+      }
+      pendingSendRef.current = null;
+      setLoading(false);
+      setToolProgressMsg('');
+      setMessages((prev) => [...prev, {
+        role: 'system',
+        text: '⚠️ Agent session never became ready after 3 reconnect attempts. The prompt was not sent — check the SuperAgent Core and send it again.',
+      }]);
+    },
+  }), []);
+  useEffect(() => () => pendingSendWatchdog.cancel(), [pendingSendWatchdog]);
+
   useEffect(() => {
     if (pendingPermission) {
       setShowSidebar(true);
@@ -578,6 +607,7 @@ export function SuperAgentConsole({
     sessionReadyRef,
     pendingSendRef,
     isAbortedRef,
+    onPendingSendQueued: () => pendingSendWatchdog.arm(),
   });
   // One-shot browser/PDF handoffs ride the existing authorized chat channel.
   useHandoffDispatch({

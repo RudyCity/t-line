@@ -12,8 +12,20 @@ import type { CoreInitResponse } from './superAgentSessionLifecycle';
  * Every call targets the selected Core port and never retries a write.
  */
 
-export async function initializeSuperAgentSession(workspacePath: string, mode: string, sessionId?: string): Promise<CoreInitResponse> {
+export async function initializeSuperAgentSession(
+  workspacePath: string,
+  mode: string,
+  sessionId?: string,
+  timeoutMs: number = 15000,
+): Promise<CoreInitResponse> {
   return new Promise((resolve) => {
+    let settled = false;
+    const settle = (response: CoreInitResponse): void => {
+      if (settled) return;
+      settled = true;
+      resolve(response);
+    };
+
     const initPayload: any = {
       workspace: workspacePath,
       mode: resolveSuperAgentAgentMode(mode),
@@ -42,14 +54,27 @@ export async function initializeSuperAgentSession(workspacePath: string, mode: s
       res.on('end', () => {
         try {
           const parsed = JSON.parse(data);
-          resolve({ ...parsed, statusCode: res.statusCode });
+          settle({ ...parsed, statusCode: res.statusCode });
         } catch {
-          resolve({ success: false, statusCode: res.statusCode, error: 'Malformed init response' });
+          settle({ success: false, statusCode: res.statusCode, error: 'Malformed init response' });
         }
       });
     });
 
-    req.on('error', (err) => resolve({ success: false, error: err?.message || String(err) }));
+    // A Core that accepts the socket but never answers used to leave the
+    // session in INIT_IN_PROGRESS forever: no READY, no error, no retry, and
+    // the console waited behind "agent session not ready" with no explanation.
+    // Report a retryable failure instead so the bridge's backoff can recover.
+    req.setTimeout(Math.max(1, timeoutMs), () => {
+      req.destroy();
+      settle({
+        success: false,
+        statusCode: 503,
+        error: `SuperAgent Core did not answer /api/init within ${timeoutMs}ms`,
+      });
+    });
+
+    req.on('error', (err) => settle({ success: false, error: err?.message || String(err) }));
     req.write(postData);
     req.end();
   });

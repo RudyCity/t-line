@@ -113,6 +113,20 @@ export function handleSocketPayload(payload: any, deps: SocketPayloadDeps): bool
           socket.send(JSON.stringify(toSend.payload));
           setToolProgressMsg('');
         }
+      } else if (payload.state === 'ERROR') {
+        // A terminal init failure used to look exactly like a slow init: the
+        // composer stayed on "Waiting for agent session to become ready..."
+        // with no error and no way to retry. Surface the Core's reason once.
+        sessionReadyRef.current = false;
+        sessionRegisteredRef.current = false;
+        const reason = typeof payload.metadata?.error === 'string' && payload.metadata.error
+          ? payload.metadata.error
+          : 'SuperAgent Core rejected the session';
+        setMessages((prev) => {
+          const text = `⚠️ Agent session could not be initialised: ${reason}. Reconnecting will retry it.`;
+          if (prev.some((message) => message.role === 'system' && message.text === text)) return prev;
+          return [...prev, { role: 'system', text }];
+        });
       } else {
         sessionReadyRef.current = false;
       }
