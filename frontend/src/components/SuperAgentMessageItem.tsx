@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Brain, ChevronDown, ChevronRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Brain, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { SuperAgentToolItem } from './SuperAgentToolItem';
 import { AdvisorResultCard, AdvisorResultCardProps } from './SuperAgentInteractiveCards';
 
@@ -397,6 +397,67 @@ export function renderMessageContent(
   return <div className="space-y-0.5 font-sans select-text">{blocks}</div>;
 }
 
+/**
+ * The operator's own prompt. One bubble shape is shared by the transcript
+ * (sticky turn anchor) and the standalone message list so both read the same.
+ */
+export const SuperAgentUserPrompt: React.FC<{
+  text: string;
+  sticky?: boolean;
+  onOpenFile?: (filePath: string, fileName?: string) => void;
+}> = ({ text, sticky = false, onOpenFile }) => {
+  const [copied, setCopied] = useState(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+  }, []);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopied(true);
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div className={`sa-user-turn${sticky ? ' sa-user-turn--sticky' : ' sa-user-turn--inline'}`}>
+      <div className="sa-user-message">
+        <div className="sa-user-message-meta">
+          <span className="sa-user-message-author">
+            <span className="sa-user-message-chevron" aria-hidden="true">❯</span>
+            <span>You</span>
+          </span>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="sa-user-message-copy"
+            aria-label={copied ? 'Prompt copied' : 'Copy prompt'}
+            title={copied ? 'Copied to clipboard' : 'Copy prompt'}
+            data-copied={copied ? 'true' : 'false'}
+          >
+            {copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}
+          </button>
+        </div>
+        <div className="sa-user-message-body">
+          {renderMessageContent(text, onOpenFile)}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const SuperAgentMessageItem: React.FC<{
   msg: ConsoleMessage;
   index: number;
@@ -452,16 +513,7 @@ export const SuperAgentMessageItem: React.FC<{
   }
 
   if (msg.role === 'user') {
-    return (
-      <div key={index} className="sa-user-message my-2 py-2 px-3 bg-[var(--color-primary-glow)] text-xs font-sans text-[var(--text-main)] select-text rounded-lg border border-[var(--color-primary)]/40 ">
-        <div className="flex items-center gap-1.5 mb-1 select-none text-[10px] font-bold font-mono text-[var(--color-primary)] uppercase">
-          <span>❯ USER</span>
-        </div>
-        <div className="leading-relaxed">
-          {renderMessageContent(msg.text, onOpenFile)}
-        </div>
-      </div>
-    );
+    return <SuperAgentUserPrompt key={index} text={msg.text} onOpenFile={onOpenFile} />;
   }
 
   if (msg.role === 'thought') {

@@ -77,6 +77,15 @@ html.theme-calm body {
   font-size: 14px;
   line-height: 1.65;
 }
+.theme-calm .sa-user-message-author {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.theme-calm .sa-user-message-body,
+.theme-calm .sa-user-message-body .text-xs {
+  font-size: 14px;
+  line-height: 1.65;
+}
 .theme-calm .sa-assistant-message {
   padding: 14px 2px;
   font-size: 14px;

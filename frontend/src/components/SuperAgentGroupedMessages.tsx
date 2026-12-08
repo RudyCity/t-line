@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Cpu, Sparkles } from 'lucide-react';
-import { ConsoleMessage, SuperAgentMessageItem, renderMessageContent } from './SuperAgentMessageItem';
+import { ConsoleMessage, SuperAgentMessageItem, SuperAgentUserPrompt } from './SuperAgentMessageItem';
 import { dedupeRedundantThoughts } from './superAgentStreamDedupe';
 
 interface SuperAgentGroupedMessagesProps {
@@ -175,18 +175,13 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
         const isLastTurn = turnIdx === turns.length - 1;
         return (
           <div key={turn.id || turnIdx} className="relative space-y-2">
-            {/* Sticky Floating User Prompt Header */}
+            {/* Pinned user prompt: the turn anchor stays visible while the reply scrolls. */}
             {turn.userMsg && (
-              <div className="sticky -top-4 z-30 -mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[var(--bg-card)]/95 backdrop-blur-md transition-all border-b border-[var(--border-color)]">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-[10px] uppercase font-bold font-mono text-[var(--color-primary)] shrink-0 select-none bg-[var(--color-primary-glow)] border border-[var(--color-primary)]/60 px-1.5 py-0.2 rounded">
-                    ❯ USER
-                  </span>
-                  <div className="text-xs text-[var(--text-main)] font-sans leading-relaxed flex-1 select-text">
-                    {renderMessageContent(turn.userMsg.text, onOpenFile)}
-                  </div>
-                </div>
-              </div>
+              <SuperAgentUserPrompt
+                text={turn.userMsg.text}
+                sticky
+                onOpenFile={onOpenFile}
+              />
             )}
 
             {/* Turn blocks in exact chronological usage order */}

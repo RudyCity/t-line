@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { SuperAgentMessageItem } from '../SuperAgentMessageItem';
 
 describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => {
+  beforeEach(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+  });
+
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   it('renders thought accordion with collapsible toggle', () => {
@@ -54,7 +62,7 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
     expect(screen.getByText('Here is the completed implementation plan.')).toBeDefined();
   });
 
-  it('renders standard user message', () => {
+  it('renders standard user message as a sent bubble with a copy action', async () => {
     render(
       <SuperAgentMessageItem
         index={2}
@@ -65,8 +73,16 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
       />
     );
 
-    expect(screen.getByText('❯ USER')).toBeDefined();
+    expect(screen.getByText('You')).toBeDefined();
+    expect(screen.queryByText('❯ USER')).toBeNull();
     expect(screen.getByText('Please start the server.')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Prompt copied' })).toBeDefined();
+    });
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Please start the server.');
   });
 
   it('intercepts file:/// markdown links and triggers onOpenFile', () => {
