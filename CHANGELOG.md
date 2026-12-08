@@ -1,3 +1,13 @@
+## [1.3.809] - 2026-12-08
+
+### The Operator's Prompt Reads as a Sent Message
+
+- **The gap**: a prompt rendered as a full-width sticky log header with a `❯ USER` chip, a primary glow border and `backdrop-blur-md`, so it read like a tool banner instead of something the operator wrote, and the 12px glass band competed with the reply text scrolling underneath it.
+- **One bubble, two places**: `SuperAgentUserPrompt` in `SuperAgentMessageItem.tsx` now owns the prompt rendering. The grouped transcript and the standalone message list both consume it, so the two paths can no longer drift; the sticky turn anchor stays, but only the right-aligned bubble carries a surface.
+- **Shape**: a right-aligned card that mirrors the composer - `--bg-card` surface, one crisp `--border-color` hairline, `--r-ui-radius-lg` corners with a 6px top-right taper, `--r-ui-shadow-xs` micro-elevation, no glow and no blur. A mono `❯ You` label in `--color-primary` and a compact copy button (morphs to a check for 1.8s) occupy the meta row; hover and focus lift the hairline to `color-mix(--color-primary 36%, --border-color)`.
+- **Tokens and themes**: every colour resolves from `--bg-main`, `--bg-card`, `--border-color`, `--text-main`, `--text-muted`, `--color-primary`, `--color-success` and the `--r-ui-*` radius/motion tokens in the new `frontend/src/styles/chat.css`; Calm keeps its 12px/14px reading profile through `calm.css`. No hardcoded hex was added.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0 with the new classes present in the shipped CSS; full frontend suite 692/692 across 117 files, including the updated prompt/copy test. Live dev-server geometry at 1440x1000 puts both prompts flush against the thread's right padding (Dark Nebula: bubble 611-1142 against thread 258-1158, `rgb(17,20,29)` surface, 16px/6px corners; Calm Light: 561-1130, `rgb(255,255,255)` surface, 12px corners), and post-edit screenshots were captured for both themes.
+
 ## [1.3.808] - 2026-12-08
 
 ### Activity Panel Follows Light Themes
