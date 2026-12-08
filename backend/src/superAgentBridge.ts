@@ -490,6 +490,12 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
           const chatPayload: any = { message: messageContent, sessionId: initialSessionId };
           if (parsed.clientMessageId) chatPayload.clientMessageId = parsed.clientMessageId;
           if (parsed.engine) chatPayload.engine = parsed.engine;
+          // Forward the renderer's IANA zone only when it is a non-empty string.
+          // Core re-validates it and falls back to the host zone, so this
+          // transport never guesses a time zone on the user's behalf.
+          if (typeof parsed.browserTimeZone === 'string' && parsed.browserTimeZone.trim()) {
+            chatPayload.browserTimeZone = parsed.browserTimeZone.trim();
+          }
           // A transport failure after a POST is an unknown outcome. Never
           // call /api/chat again, regardless of whether the connection refused,
           // timed out, or closed after Core accepted the request.

@@ -8,6 +8,11 @@ import type { ChatSession } from '../SuperAgentHistorySidebar';
 import type { SuperAgentMessage } from '../useSuperAgentSessions';
 import type { ComposerAttachment, ModelPreset, SendHandler, SendOptions } from './types';
 
+/** The zone this window renders timestamps in; Core labels "now" with it. */
+const BROWSER_TIME_ZONE: string | undefined = (() => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
+})();
+
 export interface PendingSend {
   sessionId: string;
   payload: any;
@@ -197,6 +202,9 @@ export function createSendHandler({
       text: promptText,
       sessionId: targetSessionId,
       clientMessageId: crypto.randomUUID(),
+      // Core renders the per-step time context in this zone; it validates the
+      // value and falls back to the host zone when the field is absent.
+      browserTimeZone: BROWSER_TIME_ZONE,
       parts: parts.length > 0 ? parts : undefined,
       engine: acpEngine,
       model: acpEngine !== 'superagent' ? acpModel : undefined,
