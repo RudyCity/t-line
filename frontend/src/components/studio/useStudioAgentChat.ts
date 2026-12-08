@@ -63,6 +63,10 @@ export function useStudioAgentChat(workspace: string, project?: StudioAgentProje
   const mountedRef = useRef(false);
   const projectRef = useRef(project);
   projectRef.current = project;
+  const messagesRef = useRef<StudioAgentMessage[]>([]);
+  messagesRef.current = messages;
+  /** In-memory conversation per project session; the Core keeps the durable thread. */
+  const historyRef = useRef(new Map<string, StudioAgentMessage[]>());
 
   const push = useCallback((message: Omit<StudioAgentMessage, 'id'>) => {
     setMessages(prev => [...prev, { ...message, id: nextId() }].slice(-MAX_MESSAGES));
@@ -82,9 +86,19 @@ export function useStudioAgentChat(workspace: string, project?: StudioAgentProje
       setConnection('idle');
       return;
     }
+    let sessionId = '';
+    try {
+      sessionId = studioAgentSessionIdFor(workspace, project?.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setConnection('closed');
+      return;
+    }
+    sessionRef.current = sessionId;
     mountedRef.current = true;
     const generation = ++generationRef.current;
-    setMessages([]);
+    // Switching projects switches the conversation; the Core keeps each thread.
+    setMessages(historyRef.current.get(sessionId) ?? []);
     setError('');
     setRunning(false);
     setPermission(null);
@@ -172,7 +186,6 @@ export function useStudioAgentChat(workspace: string, project?: StudioAgentProje
       if (!mountedRef.current || generation !== generationRef.current) return;
       let target: { url: string; token: string };
       try {
-        sessionRef.current = studioAgentSessionIdFor(workspace);
         target = buildStudioAgentSocketTarget(workspace, sessionRef.current);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -206,6 +219,7 @@ export function useStudioAgentChat(workspace: string, project?: StudioAgentProje
       mountedRef.current = false;
       generationRef.current += 1;
       if (retryRef.current) window.clearTimeout(retryRef.current);
+      historyRef.current.set(sessionId, messagesRef.current);
       readyRef.current = false;
       const socket = socketRef.current;
       socketRef.current = null;
@@ -215,7 +229,7 @@ export function useStudioAgentChat(workspace: string, project?: StudioAgentProje
         /* already closed */
       }
     };
-  }, [workspace, flushPending, push]);
+  }, [workspace, project?.id, flushPending, push]);
 
   const send = useCallback(
     (raw: string) => {

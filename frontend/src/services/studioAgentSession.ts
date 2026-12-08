@@ -10,14 +10,19 @@ import { getAuthToken } from '../utils/tokenStorage';
 
 export const STUDIO_AGENT_PROFILE = 'studio';
 export const STUDIO_AGENT_SESSION_PREFIX = 'studio-';
-const STORAGE_PREFIX = 'tline.studioAgentSession.v1.';
+const STORAGE_PREFIX = 'tline.studioAgentSession.v2.';
 
-/** Stable per-workspace Studio conversation id. Survives reloads, never collides
- *  with a normal chat because the bridge requires the `studio-` prefix. */
-export function studioAgentSessionIdFor(workspace: string, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): string {
+/** Stable per-project Studio conversation id. Survives reloads, never collides
+ *  with a normal chat because the bridge requires the `studio-` prefix. A
+ *  workspace-wide conversation is used only when no project is open. */
+export function studioAgentSessionIdFor(
+  workspace: string,
+  projectId?: string,
+  storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage
+): string {
   const trimmed = workspace.trim();
   if (!trimmed) throw new Error('Select a local workspace before opening the Studio agent');
-  const key = STORAGE_PREFIX + trimmed;
+  const key = STORAGE_PREFIX + trimmed + '::' + (projectId?.trim() || '@workspace');
   const existing = storage.getItem(key);
   if (existing && existing.startsWith(STUDIO_AGENT_SESSION_PREFIX)) return existing;
   const created = STUDIO_AGENT_SESSION_PREFIX + crypto.randomUUID();

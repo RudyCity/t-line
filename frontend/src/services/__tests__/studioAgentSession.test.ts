@@ -15,22 +15,34 @@ function memoryStorage() {
 }
 
 describe('studioAgentSession', () => {
-  it('keeps one stable studio-prefixed id per workspace', () => {
+  it('keeps one stable studio-prefixed id per workspace when no project is open', () => {
     const storage = memoryStorage();
-    const first = studioAgentSessionIdFor('C:/work/demo', storage);
-    const second = studioAgentSessionIdFor('C:/work/demo', storage);
+    const first = studioAgentSessionIdFor('C:/work/demo', undefined, storage);
+    const second = studioAgentSessionIdFor('C:/work/demo', undefined, storage);
     expect(first).toMatch(/^studio-[0-9a-f-]{36}$/);
     expect(second).toBe(first);
-    expect(studioAgentSessionIdFor('C:/work/other', storage)).not.toBe(first);
+    expect(studioAgentSessionIdFor('C:/work/other', undefined, storage)).not.toBe(first);
+  });
+
+  it('opens a separate conversation per project and returns to it later', () => {
+    const storage = memoryStorage();
+    const intro = studioAgentSessionIdFor('C:/work/demo', 'studio-intro', storage);
+    const outro = studioAgentSessionIdFor('C:/work/demo', 'studio-outro', storage);
+
+    expect(intro).not.toBe(outro);
+    expect(studioAgentSessionIdFor('C:/work/demo', 'studio-intro', storage)).toBe(intro);
+    expect(studioAgentSessionIdFor('C:/work/demo', 'studio-outro', storage)).toBe(outro);
+    // A workspace-wide thread is not reused for a project, and vice versa.
+    expect(studioAgentSessionIdFor('C:/work/demo', undefined, storage)).not.toBe(intro);
   });
 
   it('reuses a stored id and replaces a non-studio value', () => {
     const storage = memoryStorage();
-    storage.setItem('tline.studioAgentSession.v1.C:/work/demo', 'studio-stored-id');
-    expect(studioAgentSessionIdFor('C:/work/demo', storage)).toBe('studio-stored-id');
+    storage.setItem('tline.studioAgentSession.v2.C:/work/demo::@workspace', 'studio-stored-id');
+    expect(studioAgentSessionIdFor('C:/work/demo', undefined, storage)).toBe('studio-stored-id');
 
-    storage.setItem('tline.studioAgentSession.v1.C:/work/demo', 'sess_wrong');
-    expect(studioAgentSessionIdFor('C:/work/demo', storage)).toMatch(/^studio-/);
+    storage.setItem('tline.studioAgentSession.v2.C:/work/demo::@workspace', 'sess_wrong');
+    expect(studioAgentSessionIdFor('C:/work/demo', undefined, storage)).toMatch(/^studio-/);
   });
 
   it('builds an authenticated bridge URL with the studio profile', () => {
