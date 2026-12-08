@@ -1,3 +1,15 @@
+## [1.3.825] - 2026-12-08
+
+### Dedicated Studio Agent Chat on Its Own Session
+
+- **Separate editor chat**: the Studio rail now opens an **Agent** panel that owns a `studio-` Core session and the `studio` agent profile. It runs on its own queue and socket, so a long editor turn never blocks the general SuperAgent chat; both still edit the same canonical project through typed, revision-guarded operations.
+- **Focused prompt and toolset**: the Core profile uses a Studio-only system prompt (inspect → plan → smallest revisioned edit → verify → receipt) and only the nine Studio tools (`generate`, `revise`, `status`, `upscale`, `list_projects`, `inspect_project`, `edit_project`, `clip_edit`, `desktop_focus`). No shell, filesystem, browser, MCP or delegate tools, which also cuts the per-turn schema cost.
+- **Profile isolation**: `/api/init` accepts `agentProfile: "studio"` only with a `studio-` session id, pins the profile to the session and returns `409 SESSION_PROFILE_MISMATCH` if another profile tries to adopt it. The bridge refuses a mismatched pair before any Core call and forwards the profile on initial init and reconnect init.
+- **Panel**: streamed assistant text, tool activity rows, a permission card, stop, and project/revision context; the per-workspace session id is stable in `localStorage`, so the conversation survives reloads without colliding with normal chats.
+- **Docs**: `AGENTS.md` and the Studio master plan are amended — one Core runtime and one project state remain mandatory, but a scoped Studio editor chat is now explicitly allowed.
+- **Verification**: frontend `tsc -b` and full suite **785/785 across 133 files** (new `StudioAgentPanel` 4/4, `studioAgentSession` 4/4); backend Studio suites **8/8** including the profile/session guard; Core `tsc --noEmit` clean, `server.test` 67/67 plus the new profile test 4/4 and clip edits 6/6. `StudioTab.tsx` baseline re-ratcheted to 1224 lines.
+- **Visual**: the Agent tab gains the panel; no other Studio surface changed.
+
 ## [1.3.824] - 2026-12-08
 
 ### Studio Timeline Integrity and Truthful Desktop Control
