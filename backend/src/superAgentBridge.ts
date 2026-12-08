@@ -7,6 +7,7 @@ import { loadMergedPresets } from './presetUtils';
 import { getSuperAgentServiceHeaders } from './superAgentAuth';
 import { resolveSuperAgentAgentMode } from './superAgentAgentMode';
 import { classifyCoreReconnect, isExplicitResumeRequest } from './coreReconnectSafety';
+import { shouldNoticeInitFailure } from './superAgentInitRetryPolicy';
 import { CoreSseRelay } from './superAgentSseRelay';
 import {
   SessionLifecycleManager,
@@ -71,7 +72,6 @@ export function forceKillPort7888(): never {
 }
 
 export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMessage) {
-  console.log('[WS-Agent] SuperAgent Client connected');
   connectedAgentSockets.add(ws);
 
   const parsedUrl = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
@@ -80,6 +80,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
   const agentMode = resolveSuperAgentAgentMode(parsedUrl.searchParams.get('agentMode'));
   const customArgs = parsedUrl.searchParams.get('customArgs') || '';
   const initialSessionId = parsedUrl.searchParams.get('sessionId') || undefined;
+  console.log(`[WS-Agent] SuperAgent Client connected session=${initialSessionId || 'default'}`);
 
   const lifecycleManager = new SessionLifecycleManager(
     initialSessionId || 'default',
@@ -94,6 +95,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
   let isClosed = false;
   let sseReconnectAttempts = 0;
   let sseReconnectTimeout: NodeJS.Timeout | null = null;
+  let consecutiveInitFailures = 0;
 
   function scheduleSseRetry() {
     if (isClosed || ws.readyState !== WebSocket.OPEN) return;
@@ -200,19 +202,35 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
     try {
       const initRes = await initializeSuperAgentSession(workspacePath, agentMode, initialSessionId);
       if (initRes.success) {
+        consecutiveInitFailures = 0;
         lifecycleManager.markInitAck(initRes);
         connectToSuperAgentSSE();
       } else {
         console.warn('[WS-Agent] Initial session init not successful:', initRes.error || initRes.statusCode);
         if (initRes.statusCode === 503 || initRes.statusCode === 400 || initRes.statusCode === 404) {
+          noteInitFailure(initRes.error || `Core returned HTTP ${initRes.statusCode ?? 'unknown'}`);
           scheduleInitRetry();
         } else {
           lifecycleManager.markError(initRes.error || 'Session initialization rejected by Core', initRes.statusCode);
         }
       }
     } catch (err: any) {
-      console.warn('[WS-Agent] Session init exception:', err?.message || err);
+      const reason = err?.message || String(err);
+      console.warn('[WS-Agent] Session init exception:', reason);
+      noteInitFailure(`Session init exception: ${reason}`);
       scheduleInitRetry();
+    }
+  }
+
+  function noteInitFailure(reason: string) {
+    consecutiveInitFailures += 1;
+    // Silent retries are correct for a cold Core, not for a permanent failure:
+    // the client used to wait forever with no error and no way to retry.
+    if (shouldNoticeInitFailure(consecutiveInitFailures)) {
+      lifecycleManager.markError(
+        `${reason} (${consecutiveInitFailures} consecutive attempts)`,
+        503
+      );
     }
   }
 
@@ -528,8 +546,12 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
     }
   });
 
-  ws.on('close', () => {
-    console.log('[WS-Agent] Client disconnected');
+  ws.on('close', (code: number, reason: Buffer) => {
+    // The close code is the only evidence that separates a client effect re-run
+    // (1000/1005) from a transport loss (1006); without it every disconnect
+    // looked identical and the reconnect source could not be traced.
+    const reasonText = reason && reason.length > 0 ? ` reason=${String(reason).slice(0, 80)}` : '';
+    console.log(`[WS-Agent] Client disconnected code=${code} session=${initialSessionId || 'default'}${reasonText}`);
     connectedAgentSockets.delete(ws);
     isClosed = true;
     // Destroys every outstanding SSE request, including abandoned attempts.
