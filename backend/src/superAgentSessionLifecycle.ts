@@ -12,6 +12,8 @@
  * 5. Surfaces history restore warnings and metadata rather than reducing init to a boolean.
  */
 
+import { debugLog } from './debugLog';
+
 export type SessionLifecycleState =
   | 'DISCONNECTED'
   | 'WS_CONNECTED'
@@ -219,12 +221,14 @@ export class SessionLifecycleManager {
   }
 
   private broadcastLifecycleEvent(state: SessionLifecycleState): void {
-    // Only the two states that decide whether a prompt can move are logged:
-    // READY unblocks the composer, ERROR is the only terminal init failure.
-    // Without this a stalled session left no trace at all in the backend log.
-    if (state === 'READY' || state === 'ERROR') {
-      const reason = state === 'ERROR' && this.metadata.error ? ` error="${this.metadata.error}"` : '';
-      console.log(`[WS-Agent] lifecycle ${state} session=${this.sessionId}${reason}`);
+    // READY repeats on every connect and reconnect, so it is a debug line.
+    // ERROR is rare and is the only post-mortem evidence of a rejected session,
+    // so it stays in the default log and carries the Core's reason.
+    if (state === 'READY') {
+      debugLog('WS-Agent', `lifecycle READY session=${this.sessionId}`);
+    } else if (state === 'ERROR') {
+      const reason = this.metadata.error ? ` error="${this.metadata.error}"` : '';
+      console.log(`[WS-Agent] lifecycle ERROR session=${this.sessionId}${reason}`);
     }
     try {
       const payload: SessionLifecycleEvent = {

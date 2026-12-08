@@ -164,29 +164,44 @@ describe('superAgentSessionLifecycle', () => {
     expect(readyEvent?.metadata?.historyRestoreWarning).toBe('Turn 3 partial history restored from Core snapshot');
   });
 
-  it('logs only READY and ERROR transitions for post-mortem triage', () => {
-    const lines: string[] = [];
-    const originalLog = console.log;
-    console.log = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
-    try {
+  it('keeps READY behind TLINE_DEBUG but always records a terminal ERROR', () => {
+    const capture = (run: () => void): string[] => {
+      const lines: string[] = [];
+      const originalLog = console.log;
+      console.log = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+      try {
+        run();
+      } finally {
+        console.log = originalLog;
+      }
+      return lines;
+    };
+    const fullCycle = () => {
       const manager = new SessionLifecycleManager('sess_log', '/workspace/demo', () => {});
       manager.markWsConnected();
       manager.markInitAck({ success: true, sessionId: 'sess_log' });
       manager.markSseSubscribed(200);
       manager.markError('Core rejected the init', 500);
+    };
+
+    const previousDebug = process.env.TLINE_DEBUG;
+    try {
+      delete process.env.TLINE_DEBUG;
+      const quiet = capture(fullCycle);
+      expect(quiet.some((line) => line.includes('lifecycle READY'))).toBe(false);
+      expect(quiet.some((line) => line.includes('lifecycle ERROR') && line.includes('error="Core rejected the init"'))).toBe(true);
+
+      process.env.TLINE_DEBUG = '1';
+      const verbose = capture(fullCycle);
+      const readyLines = verbose.filter((line) => line.includes('[WS-Agent][debug] lifecycle READY'));
+      expect(readyLines).toHaveLength(1);
+      expect(readyLines[0]).toContain('session=sess_log');
+      // Intermediate transitions stay silent so the log remains readable.
+      expect(verbose.some((line) => line.includes('INIT_ACK'))).toBe(false);
+      expect(verbose.some((line) => line.includes('WS_CONNECTED'))).toBe(false);
     } finally {
-      console.log = originalLog;
+      if (previousDebug === undefined) delete process.env.TLINE_DEBUG;
+      else process.env.TLINE_DEBUG = previousDebug;
     }
-
-    const readyLines = lines.filter((line) => line.includes('lifecycle READY'));
-    const errorLines = lines.filter((line) => line.includes('lifecycle ERROR'));
-
-    expect(readyLines).toHaveLength(1);
-    expect(readyLines[0]).toContain('session=sess_log');
-    expect(errorLines).toHaveLength(1);
-    expect(errorLines[0]).toContain('error="Core rejected the init"');
-    // Intermediate transitions stay silent so the log remains readable.
-    expect(lines.some((line) => line.includes('INIT_ACK'))).toBe(false);
-    expect(lines.some((line) => line.includes('WS_CONNECTED'))).toBe(false);
   });
 });
