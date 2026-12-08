@@ -1,3 +1,12 @@
+## [1.3.828] - 2026-12-09
+
+### The renderer time zone is stored at session init, not only per prompt
+
+- **The gap**: the prompt payload already carried `browserTimeZone`, but Core's `/api/init` ran before the first prompt. A session therefore started on the Core host clock, and the very first turn - or any turn from an older client - could only correct it after the fact.
+- **Zone on the handshake**: `SuperAgentConsole` appends `browserTimeZone` to the `/api/superagent` WebSocket query, filled from the new `getBrowserTimeZone()` helper (the single source also used by the send handler). Empty string means "unknown" and is treated as absent.
+- **Validated before use**: new `resolveBrowserTimeZoneQuery` accepts a trimmed IANA id up to 64 characters and drops anything else, so a malformed query can never reach Core. `initializeSuperAgentSession` and the explicit `resume_session` init forward the value only when it survived validation; Core re-validates and falls back to its host zone.
+- **Result**: a session's per-step `time-context` block renders "now" in the user's zone from the first step, and a reconnect or resume keeps it.
+- **Verification**: backend `tsc --noEmit` exits 0 and the new `superAgentTimeZone` suite 2/2; frontend `tsc --noEmit` exits 0 and `SuperAgentConsole.smoke` + `superAgentSessionReady` + `superAgentLifecycleError` + `pendingSendWatchdog` 19/19; `ratchet:file-length --check` clean.
 ## [1.3.826] - 2026-12-08
 
 ### Renderer time zone reaches Core's per-step time context
