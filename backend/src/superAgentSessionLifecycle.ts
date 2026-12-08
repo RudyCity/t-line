@@ -33,6 +33,10 @@ export interface SessionLifecycleMetadata {
   lastCoreEventId?: string;
   resumed?: boolean;
   error?: string;
+  /** Structured Core reason, e.g. SESSION_BOUND_ELSEWHERE. */
+  code?: string;
+  /** Workspace that already owns the session ID, when Core says so. */
+  boundWorkspace?: string;
   upstreamStatusCode?: number;
 }
 
@@ -91,6 +95,10 @@ export interface CoreInitResponse {
   historyWarnings?: string[];
   warnings?: string[];
   error?: string;
+  /** Structured rejection reason from Core, e.g. SESSION_BOUND_ELSEWHERE. */
+  code?: string;
+  /** Workspace that already owns this session ID (401/409 responses). */
+  boundWorkspace?: string;
   statusCode?: number;
 }
 
@@ -192,10 +200,16 @@ export class SessionLifecycleManager {
     this.broadcastLifecycleEvent('READY');
   }
 
-  public markError(error: string, statusCode?: number): void {
+  public markError(
+    error: string,
+    statusCode?: number,
+    details?: { code?: string; boundWorkspace?: string }
+  ): void {
     this.state = 'ERROR';
     this.metadata.error = error;
     if (statusCode) this.metadata.upstreamStatusCode = statusCode;
+    if (details?.code) this.metadata.code = details.code;
+    if (details?.boundWorkspace) this.metadata.boundWorkspace = details.boundWorkspace;
     this.broadcastLifecycleEvent('ERROR');
   }
 

@@ -216,7 +216,22 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
           scheduleInitRetry();
         } else {
           reportCoreInitState('failed', Math.max(1, consecutiveInitFailures));
-          lifecycleManager.markError(initRes.error || 'Session initialization rejected by Core', initRes.statusCode);
+          // A binding conflict is permanent for this workspace/session pair:
+          // name the owning workspace so the console can recover by starting a
+          // new chat instead of promising a retry that cannot succeed.
+          lifecycleManager.markError(
+            initRes.error || 'Session initialization rejected by Core',
+            initRes.statusCode,
+            { code: initRes.code, boundWorkspace: initRes.boundWorkspace }
+          );
+          if (initialSessionId && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(classifyCoreReconnect({
+              sessionId: initialSessionId,
+              statusCode: initRes.statusCode,
+              upstreamCode: initRes.code,
+              boundWorkspace: initRes.boundWorkspace,
+            })));
+          }
         }
       }
     } catch (err: any) {
@@ -325,7 +340,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
         } else {
           const notice = classifyCoreReconnect({
             sessionId: initialSessionId, statusCode: result?.statusCode || 409,
-            upstreamCode: result?.code,
+            upstreamCode: result?.code, boundWorkspace: result?.boundWorkspace,
           });
           // The explicit resume was denied by Core; do not retry it.
           ws.send(JSON.stringify(notice));

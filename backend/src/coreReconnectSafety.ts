@@ -5,10 +5,11 @@
  */
 export type CoreReconnectCode =
   "CORE_SUPERVISOR_UNAVAILABLE" | "SESSION_WORKER_DEAD" |
-  "SESSION_OWNER_UNAVAILABLE" | "UNCONFIRMED_CHAT_OUTCOME" |
-  "REVIEW_REQUIRED" | "CONNECTED";
+  "SESSION_OWNER_UNAVAILABLE" | "SESSION_BOUND_ELSEWHERE" |
+  "UNCONFIRMED_CHAT_OUTCOME" | "REVIEW_REQUIRED" | "CONNECTED";
 export type CoreReconnectPhase =
-  "offline" | "explicit_resume_required" | "review_required" | "connected";
+  "offline" | "explicit_resume_required" | "workspace_conflict" |
+  "review_required" | "connected";
 export interface CoreReconnectNotice {
   type: "core_reconnect_state";
   sessionId: string;
@@ -19,9 +20,9 @@ export interface CoreReconnectNotice {
 }
 export function classifyCoreReconnect(input: {
   sessionId: string; upstreamCode?: string; statusCode?: number;
-  uncertainWrite?: boolean;
+  uncertainWrite?: boolean; boundWorkspace?: string;
 }): CoreReconnectNotice {
-  const { sessionId, upstreamCode, statusCode, uncertainWrite } = input;
+  const { sessionId, upstreamCode, statusCode, uncertainWrite, boundWorkspace } = input;
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(sessionId)) throw new Error("Invalid bound session");
   let phase: CoreReconnectPhase = "review_required";
   let code: CoreReconnectCode = "REVIEW_REQUIRED";
@@ -33,6 +34,13 @@ export function classifyCoreReconnect(input: {
     code = upstreamCode;
     phase = "explicit_resume_required";
     message = "The session's previous worker is unavailable. Resume the saved session explicitly; no chat or tools will replay.";
+  } else if (upstreamCode === "SESSION_BOUND_ELSEWHERE" || (statusCode === 409 && boundWorkspace)) {
+    // One session ID belongs to one workspace. This is not a transient outage:
+    // retrying the same pair can never succeed, so the notice names the owner.
+    code = "SESSION_BOUND_ELSEWHERE";
+    phase = "workspace_conflict";
+    const owned = boundWorkspace ? ` (${boundWorkspace})` : "";
+    message = `This chat belongs to another workspace${owned}. Open it there, or start a new chat here. Nothing was resent.`;
   } else if (upstreamCode === "CORE_SUPERVISOR_UNAVAILABLE" || statusCode === 503) {
     code = "CORE_SUPERVISOR_UNAVAILABLE";
     phase = "offline";

@@ -166,12 +166,30 @@ async function apiGetSessions(
   return null;
 }
 
+/**
+ * Ask the Core to drop an idle binding for a chat this console is leaving.
+ * History is untouched; Core refuses running sessions and pending decisions, so
+ * this only frees the one-workspace ownership. Best effort by design: the idle
+ * harvester remains the backstop if the Core is unreachable.
+ */
+async function apiReleaseSessionBinding(workspace: string, sessionId: string): Promise<void> {
+  if (!workspace || !sessionId) return;
+  try {
+    await fetch(`/api/superagent/session/release?workspace=${encodeURIComponent(workspace)}`, {
+      method: 'POST',
+      headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspace, sessionId }),
+    });
+  } catch (e) {
+    // Leave the binding to Core's idle harvesting.
+  }
+}
+
 interface PaginatedMessagesResponse {
   messages: SuperAgentMessage[];
   totalCount: number;
   hasMore: boolean;
 }
-
 const PAGE_SIZE = 50;
 
 async function apiGetSessionMessages(
@@ -378,6 +396,35 @@ export function useSuperAgentSessions(workspace: string, isTurnActiveRef?: { rea
   const lastSeenMessageCountRef = useRef<Record<string, number>>({});
   const selectSessionAbortControllerRef = useRef<AbortController | null>(null);
   const saveDebounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // A workspace switch must not carry the previous workspace's active chat into
+  // the new connection. Core binds one session ID to one workspace for its
+  // lifetime, so reusing that ID here is rejected (409) and retried forever.
+  // Repoint to a session that belongs to the new workspace before the console
+  // opens its socket. Derived-state-on-render keeps this synchronous with the
+  // prop change; an effect would let one wrong connection slip through first.
+  const [renderedWorkspace, setRenderedWorkspace] = useState(workspace);
+  if (renderedWorkspace !== workspace) {
+    const previousWorkspace = renderedWorkspace;
+    const previousSessionId = activeSessionIdRef.current;
+    setRenderedWorkspace(workspace);
+    const workspaceSessions = loadWorkspaceSessions(workspace);
+    setSessions(workspaceSessions);
+    const nextActiveId = workspaceSessions[0]?.id || '';
+    setActiveSessionId(nextActiveId);
+    activeSessionIdRef.current = nextActiveId;
+    loadedSessionIdRef.current = nextActiveId;
+    loadedMessagesSessionIdRef.current = nextActiveId;
+    setMessages([]);
+    setHasMore(false);
+    currentOffsetRef.current = 0;
+    // Free the chat we are leaving so it can be reopened in its own workspace
+    // (or by a CLI/MCP client) without waiting for Core's idle harvester. Only
+    // when nothing is streaming; Core re-checks idleness and refuses otherwise.
+    if (previousWorkspace && previousSessionId && !isTurnActiveRef?.current) {
+      void apiReleaseSessionBinding(previousWorkspace, previousSessionId);
+    }
+  }
 
   // Keep activeSessionIdRef up to date
   useEffect(() => {

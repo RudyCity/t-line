@@ -76,6 +76,30 @@ describe('session lifecycle payload handling', () => {
     expect(messages).toHaveLength(1);
   });
 
+  it('recovers from a workspace-owned session instead of promising a retry', () => {
+    const onSessionBindingConflict = vi.fn();
+    const { deps, messages } = createDeps({ onSessionBindingConflict });
+
+    handleSocketPayload({
+      type: 'session_lifecycle',
+      sessionId: 'sess_active',
+      state: 'ERROR',
+      metadata: {
+        error: 'Chat history belongs to a different workspace.',
+        code: 'SESSION_BOUND_ELSEWHERE',
+        boundWorkspace: 'G:\\project\\cika',
+      },
+    }, deps);
+
+    expect(onSessionBindingConflict).toHaveBeenCalledWith('sess_active', 'G:\\project\\cika');
+    expect(messages).toHaveLength(1);
+    expect(messages[0].role).toBe('system');
+    expect(messages[0].text).toContain('belongs to another workspace');
+    expect(messages[0].text).toContain('G:\\project\\cika');
+    // The old copy promised a retry that can never succeed for this pair.
+    expect(messages[0].text).not.toContain('Reconnecting will retry it');
+  });
+
   it('still dispatches a queued prompt exactly once on READY', () => {
     const pendingPayload = { type: 'prompt', text: 'halo', sessionId: 'sess_active', clientMessageId: 'c1' };
     const { deps, socket, setToolProgressMsg } = createDeps();

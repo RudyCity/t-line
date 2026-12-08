@@ -54,7 +54,19 @@ export async function initializeSuperAgentSession(
       res.on('end', () => {
         try {
           const parsed = JSON.parse(data);
-          settle({ ...parsed, statusCode: res.statusCode });
+          // Core reports the owning workspace in `workspace` on a 409 binding
+          // rejection. Normalize it once so callers never have to guess which
+          // field carries the owner.
+          const boundWorkspace = typeof parsed?.boundWorkspace === 'string'
+            ? parsed.boundWorkspace
+            : (parsed?.code === 'SESSION_BOUND_ELSEWHERE' && typeof parsed?.workspace === 'string'
+                ? parsed.workspace
+                : undefined);
+          settle({
+            ...parsed,
+            ...(boundWorkspace ? { boundWorkspace } : {}),
+            statusCode: res.statusCode,
+          });
         } catch {
           settle({ success: false, statusCode: res.statusCode, error: 'Malformed init response' });
         }
@@ -113,8 +125,14 @@ export function sendSuperAgentRequest(pathName: string, payload: any, workspaceP
         if (statusCode < 200 || statusCode >= 300) {
           try {
             const parsed = JSON.parse(body);
+            const boundWorkspace = typeof parsed.boundWorkspace === 'string'
+              ? parsed.boundWorkspace
+              : (parsed.code === 'SESSION_BOUND_ELSEWHERE' && typeof parsed.workspace === 'string'
+                  ? parsed.workspace
+                  : undefined);
             resolve({ error: parsed.error || parsed.message || `SuperAgent server returned HTTP ${statusCode}`,
               statusCode, code: typeof parsed.code === 'string' ? parsed.code : undefined,
+              ...(boundWorkspace ? { boundWorkspace } : {}),
               requiresExplicitResume: parsed.requiresExplicitResume === true,
               automaticChatReplayAllowed: false });
           } catch {

@@ -27,6 +27,12 @@ export interface SocketPayloadDeps {
   setMessages: Dispatch<SetStateAction<SuperAgentMessage[]>>;
   setToolProgressMsg: Dispatch<SetStateAction<string>>;
   setTimelineSubagents: Dispatch<SetStateAction<SubAgentItem[]>>;
+  /**
+   * Called once when Core rejects a session because another workspace owns the
+   * ID. The console must open a new chat here; retrying the same pair cannot
+   * succeed while the owner still holds the binding.
+   */
+  onSessionBindingConflict?: (sessionId: string, boundWorkspace?: string) => void;
 }
 
 /**
@@ -122,6 +128,22 @@ export function handleSocketPayload(payload: any, deps: SocketPayloadDeps): bool
         const reason = typeof payload.metadata?.error === 'string' && payload.metadata.error
           ? payload.metadata.error
           : 'SuperAgent Core rejected the session';
+        const code = typeof payload.metadata?.code === 'string' ? payload.metadata.code : undefined;
+        const boundWorkspace = typeof payload.metadata?.boundWorkspace === 'string'
+          ? payload.metadata.boundWorkspace : undefined;
+        if (code === 'SESSION_BOUND_ELSEWHERE') {
+          // One ID, one workspace: no reconnect can succeed. Explain the owner
+          // and move this console to a fresh chat for the current workspace.
+          const owner = boundWorkspace ? ` (${boundWorkspace})` : '';
+          setMessages((prev) => {
+            const text = `⚠️ This chat belongs to another workspace${owner}. `
+              + 'A new chat was opened here; nothing was resent.';
+            if (prev.some((message) => message.role === 'system' && message.text === text)) return prev;
+            return [...prev, { role: 'system', text }];
+          });
+          deps.onSessionBindingConflict?.(payload.sessionId, boundWorkspace);
+          return true;
+        }
         setMessages((prev) => {
           const text = `⚠️ Agent session could not be initialised: ${reason}. Reconnecting will retry it.`;
           if (prev.some((message) => message.role === 'system' && message.text === text)) return prev;

@@ -37,6 +37,21 @@ describe('T-Line Core recovery is user-driven and never replays side effects', (
     expect(source).not.toContain('sseReconnectAttempts >= 8');
     expect(source).toContain('sseReconnectAttempts = Math.min(sseReconnectAttempts + 1, 32)');
   });
+  it('stops a workspace-bound session with an actionable owner instead of a retry', () => {
+    const result = classifyCoreReconnect({
+      sessionId: 'sess_123456', statusCode: 409,
+      upstreamCode: 'SESSION_BOUND_ELSEWHERE', boundWorkspace: 'G:\\project\\cika',
+    });
+    expect(result.phase).toBe('workspace_conflict');
+    expect(result.code).toBe('SESSION_BOUND_ELSEWHERE');
+    expect(result.message).toContain('G:\\project\\cika');
+    expect(result.message.length).toBeLessThanOrEqual(450);
+    expect(result.automaticChatReplayAllowed).toBe(false);
+  });
+  it('does not mislabel an uninitialized-chat 409 as a workspace conflict', () => {
+    const result = classifyCoreReconnect({ sessionId: 'sess_123456', statusCode: 409 });
+    expect(result.phase).toBe('review_required');
+  });
   it('refuses cross-session or implicit resume', () => {
     expect(isExplicitResumeRequest({
       channelSessionId: 'sess_123456', requestedSessionId: 'sess_123456', approval: true,

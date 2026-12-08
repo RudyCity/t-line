@@ -436,7 +436,20 @@ export function SuperAgentConsole({
       handleSelectRightSidebarTab('activity');
     }
   }, [delegateHandoff, workspace, activeSessionId]);
+  const bindingConflictHandledRef = useRef<Set<string>>(new Set());
+  // Core rejected this chat because another workspace owns the ID. Retrying the
+  // same pair cannot succeed, so recover once by opening a workspace-local chat.
+  const handleSessionBindingConflict = (conflictSessionId: string, boundWorkspace?: string) => {
+    if (!conflictSessionId || bindingConflictHandledRef.current.has(conflictSessionId)) return;
+    bindingConflictHandledRef.current.add(conflictSessionId);
+    console.warn('[SuperAgent] session bound elsewhere', conflictSessionId, boundWorkspace || '(workspace unknown)');
+    handleNewChat();
+  };
+
   useEffect(() => {
+    // An empty ID means the workspace's session list is still loading. Opening a
+    // socket with `sessionId=` would only be rejected by the bridge.
+    if (!activeSessionId) return;
     const params = getRuntimeSearchParams();
     const isWinPort = params.get('port') || window.location.port || '8080';
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -496,6 +509,7 @@ export function SuperAgentConsole({
           pendingSendRef, activeWsUrlRef,
           setApprovalDispatch, setApprovalFeedback, setPendingPermission,
           setCoreReconnectNotice, setMessages, setToolProgressMsg, setTimelineSubagents,
+          onSessionBindingConflict: handleSessionBindingConflict,
         });
         if (consumed) return;
 

@@ -3,7 +3,8 @@
  * local T-Line backend. Nothing in this module resends pending chat/tool POSTs.
  */
 export type CoreReconnectPhase =
-  'offline' | 'explicit_resume_required' | 'review_required' | 'connected';
+  'offline' | 'explicit_resume_required' | 'workspace_conflict' |
+  'review_required' | 'connected';
 export interface CoreReconnectNotice {
   type: 'core_reconnect_state';
   sessionId: string;
@@ -12,7 +13,7 @@ export interface CoreReconnectNotice {
   message: string;
   automaticChatReplayAllowed: false;
 }
-const phases = ['offline', 'explicit_resume_required', 'review_required', 'connected'];
+const phases = ['offline', 'explicit_resume_required', 'workspace_conflict', 'review_required', 'connected'];
 export function parseCoreReconnectNotice(value: unknown, currentSessionId: string): CoreReconnectNotice | null {
   if (!value || typeof value !== 'object') return null;
   const m = value as Record<string, unknown>;

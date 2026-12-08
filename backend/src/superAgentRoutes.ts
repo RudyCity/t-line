@@ -650,6 +650,16 @@ router.post('/sessions', async (req, res) => {
   res.json(data);
 });
 
+// Drop an idle Core session binding after T-Line leaves a workspace. History is
+// never touched; Core refuses a running session or one awaiting a decision, so
+// this can only free an idle chat for its owner. Without it the previous chat
+// stayed pinned to the old workspace until the idle harvester or a Core restart.
+router.post('/session/release', async (req, res) => {
+  const workspace = (req.query.workspace as string) || '';
+  const data = await proxyToSuperAgent('/api/session/release', { success: false }, workspace, 3000, 'POST', req.body);
+  res.json(data);
+});
+
 router.delete('/sessions/:id', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
   const data = await proxyToSuperAgent(`/api/history/session/${encodeURIComponent(req.params.id)}`, { success: false }, workspace, 3000, 'DELETE');
