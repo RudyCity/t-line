@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useId, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Check, Search } from 'lucide-react';
 
 export interface SelectOption {
@@ -24,6 +25,22 @@ export interface CustomSelectProps {
   ariaLabel?: string;
 }
 
+interface PopoverLayout {
+  top: number;
+  left: number;
+  width: number;
+  placement: 'top' | 'bottom';
+  maxHeight: number;
+}
+
+/** The floating listbox lives in a portal on `document.body`, so a scrolling
+ * dialog can never clip it; these bounds keep it inside the viewport. */
+const POPOVER_GAP = 6;
+const POPOVER_MAX_HEIGHT = 240;
+const POPOVER_MIN_HEIGHT = 120;
+const VIEWPORT_MARGIN = 8;
+const POPOVER_Z_INDEX = 10050;
+
 export const CustomSelect: React.FC<CustomSelectProps> = ({
   value,
   onChange,
@@ -41,24 +58,70 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isKeyboardNavRef = useRef(false);
+  const [popoverLayout, setPopoverLayout] = useState<PopoverLayout | null>(null);
   const baseId = useId();
   const accessible = Boolean(ariaLabel);
   const triggerId = `${baseId}-trigger`;
   const listboxId = `${baseId}-listbox`;
   const valueDescriptionId = `${baseId}-value`;
 
-  // Close when clicking outside
+  // Close when clicking outside the trigger or the portalled listbox
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const insideTrigger = containerRef.current?.contains(target) ?? false;
+      const insidePopover = popoverRef.current?.contains(target) ?? false;
+      if (!insideTrigger && !insidePopover) {
         setIsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const updatePopoverLayout = useCallback(() => {
+    const trigger = containerRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - POPOVER_GAP - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - POPOVER_GAP - VIEWPORT_MARGIN;
+    const fitsBelow = spaceBelow >= POPOVER_MIN_HEIGHT;
+    const fitsAbove = spaceAbove >= POPOVER_MIN_HEIGHT;
+    // Honour the requested side unless it cannot host the menu at all.
+    const placement: 'top' | 'bottom' = align === 'top'
+      ? (fitsAbove || !fitsBelow ? 'top' : 'bottom')
+      : (fitsBelow || !fitsAbove ? 'bottom' : 'top');
+    const available = placement === 'top' ? spaceAbove : spaceBelow;
+    const width = Math.max(rect.width, variant === 'minimal' ? 120 : 0);
+    const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN);
+
+    setPopoverLayout({
+      top: placement === 'top' ? rect.top - POPOVER_GAP : rect.bottom + POPOVER_GAP,
+      left: Math.min(Math.max(VIEWPORT_MARGIN, rect.left), maxLeft),
+      width,
+      placement,
+      maxHeight: Math.max(POPOVER_MIN_HEIGHT, Math.min(POPOVER_MAX_HEIGHT, available)),
+    });
+  }, [align, variant]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setPopoverLayout(null);
+      return;
+    }
+    updatePopoverLayout();
+    // A scrolling dialog moves the trigger underneath the portalled menu.
+    window.addEventListener('resize', updatePopoverLayout);
+    window.addEventListener('scroll', updatePopoverLayout, true);
+    return () => {
+      window.removeEventListener('resize', updatePopoverLayout);
+      window.removeEventListener('scroll', updatePopoverLayout, true);
+    };
+  }, [isOpen, updatePopoverLayout]);
 
   // Filter options based on search query
   const filteredOptions = useMemo(() => {
@@ -228,10 +291,19 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         </span>
       )}
 
-      {isOpen && (
+      {isOpen && popoverLayout && createPortal(
         <div
-          className={`absolute left-0 rounded-lg border border-[var(--border-color)] overflow-hidden z-50 flex flex-col max-h-60 ${variant === 'minimal' ? 'min-w-[120px]' : 'right-0'} ${align === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+          ref={popoverRef}
+          onKeyDown={handleKeyDown}
+          className={`rounded-lg border border-[var(--border-color)] overflow-hidden flex flex-col ${variant === 'minimal' ? 'min-w-[120px]' : ''}`}
           style={{
+            position: 'fixed',
+            top: popoverLayout.top,
+            left: popoverLayout.left,
+            width: popoverLayout.width,
+            maxHeight: popoverLayout.maxHeight,
+            transform: popoverLayout.placement === 'top' ? 'translateY(-100%)' : undefined,
+            zIndex: POPOVER_Z_INDEX,
             background: 'color-mix(in srgb, var(--bg-card) 96%, transparent)',
             backdropFilter: 'blur(var(--blur-amount, 8px))',
             WebkitBackdropFilter: 'blur(var(--blur-amount, 8px))',
@@ -261,7 +333,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
             id={accessible ? listboxId : undefined}
             role={accessible ? 'listbox' : undefined}
             aria-label={accessible ? ariaLabel : undefined}
-            className="overflow-y-auto py-1 max-h-48"
+            className="overflow-y-auto py-1"
+            style={{ flex: 1, minHeight: 0 }}
           >
             {filteredOptions.length === 0 ? (
               <div className="px-3 py-3 text-xs text-[var(--text-dark)] text-center">
@@ -312,7 +385,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
