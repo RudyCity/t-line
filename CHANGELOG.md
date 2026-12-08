@@ -1,3 +1,11 @@
+## [1.3.810] - 2026-12-08
+
+### Readiness Transitions Leave a Trace
+
+- **The gap**: the bridge broadcast `session_lifecycle` frames but wrote nothing to the log, so a session that never reached READY left no evidence at all - the console simply sat on "Waiting for agent session to become ready..." with nothing to inspect afterwards.
+- **Two lines, only where it matters**: `SessionLifecycleManager` now logs `READY` (the state that unblocks a queued prompt) and `ERROR` (the only terminal init failure, including the Core's reason) with the session id. Intermediate transitions stay silent so the log remains readable.
+- **Verification**: `backend/tests/superAgentSessionLifecycle.test.ts` 8/8 including a new assertion that only READY/ERROR are logged; backend build exit 0; a live WebSocket probe wrote `[WS-Agent] lifecycle READY session=...` to `~/.tline-backend.log`.
+
 ## [1.3.809] - 2026-12-08
 
 ### The Operator's Prompt Reads as a Sent Message
