@@ -1,3 +1,13 @@
+## [1.3.818] - 2026-12-08
+
+### Right-Click Menus Across the Main Surfaces
+
+- **The gap**: right-click already had an app menu in the terminal, tab strip, file tree and Studio, but the assistant transcript, chat history, project list and source control fell through to the embedded browser's native menu (Back, Reload, Save as, Print).
+- **One primitive**: `frontend/src/components/ui/ContextMenu.tsx` renders through a portal, clamps to the viewport, tracks a single active row, supports ArrowUp/ArrowDown/Home/End/Enter/Space/Escape/Tab, restores the previously focused element, and stays token-driven (`--bg-card`, `--border-color`, `--color-danger`) with an 8px blur cap and a reduced-motion gate.
+- **Surfaces**: transcript messages offer copy plus "Quote in composer", which appends a quoted block through the `tline-composer-quote` bridge in `SuperAgentInputContainer`; chat history rows offer pin/unpin, rename, export JSON/Markdown, copy session ID and delete; project cards offer terminal, file explorer, Git changes, worktrees, path copy, edit and remove; source-control rows offer open diff, stage/unstage, path copy and discard.
+- **Guardrail**: `useContextMenu` never opens over an input, textarea or contenteditable target, so native text-editing menus keep working.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite **738/738 across 126 files**, including new `ContextMenu` 6/6, transcript menu 3/3, composer quote bridge 3/3, history sidebar menu 5/5, project list menu additions 2/2 and Git file menu additions 3/3. Headless Chrome measured the built CSS: four menus at 208px min-width, 1px border, 10px radius, `rgb(239, 68, 68)` danger token and zero label overflow. Post-edit captures were saved for the operator (`context-menu-dark.png`, `context-menu-light.png`); this model has no image input, so the visual check is the captured geometry plus the component tests.
+
 ## [1.3.817] - 2026-12-08
 
 ### One Run Indicator, With a Stopwatch
