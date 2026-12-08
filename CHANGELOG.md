@@ -1,3 +1,12 @@
+## [1.3.817] - 2026-12-08
+
+### One Run Indicator, With a Stopwatch
+
+- **The duplicate**: a live turn rendered two stacked indicators - the runtime progress notice ("Thinking...") and a static "SuperAgent is thinking..." row with a sparkle icon and three bouncing dots. The second surface carried no extra information and doubled the motion.
+- **One line**: the static row is gone. `SuperAgentConsoleChatThread` renders the single `SuperAgentProgressNotice` whenever the run is active or a runtime message is pending - the runtime message when there is one, and a bare stopwatch when there is not, so a run is never silent before its first progress frame.
+- **Stopwatch semantics**: `useRunElapsedSeconds` counts whole seconds from the active transition and resets on idle. The value is `aria-hidden` so the polite live region does not announce every tick, while a message-less notice keeps `aria-label="SuperAgent is working"`; `mm:ss` with tabular numerals keeps the digits from jittering.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite **716/716 across 122 files**, with new `SuperAgentConsoleChatThread` 4/4 and extended `SuperAgentProgressNotice` 4/4 asserting exactly one `role=status`, no "SuperAgent is thinking..." row, the bare `0:00` fallback and `0:03` after three fake seconds. The dev server on port 5773 had stopped before capture, so no post-edit screenshot this turn; the behavior is covered by the component tests.
+
 ## [1.3.816] - 2026-12-08
 
 ### A Readable Assistant Canvas and a Quieter Project List
