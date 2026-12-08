@@ -1,3 +1,13 @@
+## [1.3.816] - 2026-12-08
+
+### A Readable Assistant Canvas and a Quieter Project List
+
+- **The gap**: the assistant transcript was sized by two fixed side panels (256px history + 360px activity), so on a 1264px window it collapsed to 324px, at 1024px to 84px and at 900px to 32px; the composer footer overflowed its capsule (357px of content in a 324px box), and every project row carried a tinted card, a blur pass, a border, a glow when selected and up to six colored process badges.
+- **The transcript follows its canvas**: `useConsolePanelLayout` measures the workspace with a `ResizeObserver`. Below 1200px the activity panel becomes a 340px overlay drawer and collapses once; below 880px the history panel does the same (280px), and both re-arm when the canvas widens while an unmeasured host keeps the side-by-side composition. The transcript gutter, sticky prompt offsets and user bubble (`min(48rem, 100%)`) derive from CSS variables, long tokens wrap, and the composer footer wraps with secondary hints hidden instead of overflowing.
+- **A flat project list**: rows are 31px instead of 60px, with no card background, border, blur or shadow. The selected project is a 2px accent rail plus accent ink; dirty and running states are one 6px dot each (details stay in `title`/`aria-label`) instead of six badges; the absolute path and branch list render only for the selected project; row actions appear on hover/focus and stay visible on touch; branch rows use indentation instead of dashed connectors. The header shows the project count, and a `N of M` line appears while filtering.
+- **Composer maintenance**: the context-compaction action surfaces the Core's committed `POST /api/superagent/context/compact` with in-flight feedback.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite **710/710 across 121 files**, including `SuperAgentConsoleLayout` 5/5 and `WorkspaceList` 5/5; file-length ratchet exit 0 (`WorkspaceList` 918→672 lines, `SuperAgentConsole` 999). Live DOM measurements: transcript 324→686px at a 1264px window, 84→704px at 1024px and 32→580px at 900px; composer `scrollWidth == clientWidth` at every width; project rows 60→31px. Measured contrast: 9.23:1 active ink and 7.71:1 secondary ink on the dark canvas, 4.94:1 and 7.24:1 on Clean Light. Post-edit screenshots were captured for both canvases; the active model could not read images, so the visual check was DOM-geometry based and the captures are for operator review.
+
 ## [1.3.815] - 2026-12-08
 
 ### Readiness Notice, Reduced to a Line
