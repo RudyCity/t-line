@@ -1,3 +1,13 @@
+## [1.3.829] - 2026-12-09
+
+### Studio Agent Pipeline Proven Separate from General Chat
+
+- **Root causes fixed in Core**: a custom provider's one-time tool-support probe was answered without a tool call, so the editor ran in prompt-based mode with no `tools`; and request-category narrowing emptied the Studio schema even in native mode. The Studio profile now pins `implement` mode, keeping exactly its nine Studio tools visible while general chat keeps its own classified toolset.
+- **Deterministic E2E**: new `scripts/e2e-studio-agent-isolation.ts` runs a stub OpenAI endpoint plus an isolated Core, then drives a Studio session and a general session concurrently. It asserts inspect → edit → desktop-focus, revision 1 → 2, title `Halo E2E`, general `OK`, exactly nine `studio_*` schemas for Studio with no shell, no Studio schema for the general request, and overlapping model calls.
+- **Result**: **14/14 checks, exit 0**; raw evidence in `docs/audits/2026-12-09-studio-agent-isolation-e2e.json` and the write-up in `docs/audits/2026-12-09-studio-agent-isolation-e2e.md`.
+- **Concurrency**: active Core config now has `concurrencyLimit: 2` (timestamped backup kept), so the Studio turn and general chat can overlap; the isolated Core proves the overlap. The shared Core on 7888 was offline when this was applied and was not restarted by this change.
+- **Core tests**: `server.test.ts` 70/70 including the mode-override regression; Core `tsc --noEmit` clean. Frontend remains 786/786 from `1.3.827`.
+
 ## [1.3.828] - 2026-12-09
 
 ### The renderer time zone is stored at session init, not only per prompt
