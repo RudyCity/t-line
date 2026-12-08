@@ -1,3 +1,13 @@
+## [1.3.812] - 2026-12-08
+
+### Readiness Notice Follows the Active Theme
+
+- **The gap**: `toolProgressMsg` ("Waiting for agent session to become ready...", "Queued...", the reconnect attempts) rendered as a hardcoded amber alert - `bg-amber-950/30`, `border-amber-900/50`, `text-amber-300` and `animate-pulse`. On Clean Light, Warm Sepia and every calibrated accent that produced a muddy dark slab whose amber ink fought the canvas instead of belonging to it.
+- **One themed status strip**: `SuperAgentProgressNotice` now renders it in the same transcript slot. The surface is `color-mix(--color-primary 7%, --bg-card)`, the hairline `color-mix(--color-primary 24%, --border-color)`, the 24px icon tile `color-mix(--color-primary 14%, transparent)`, and the message ink is `--text-main`; radius, padding, icon and the transient spinner are unchanged behaviourally. The permanent `animate-pulse` on the container is gone, so the only motion left is the spinner that exists solely while the notice is mounted.
+- **Semantics**: the strip is a `role="status"` / `aria-live="polite"` / `aria-atomic="true"` live region, and the decorative spinner is hidden from assistive technology, so a readiness change is announced once instead of being a visual-only clue.
+- **Measured contrast**: message ink on the strip computes 15.8:1 (Dark Nebula), 12.9:1 (Hybrid Calm Light) and 15.6:1 (Warm Sepia); the spinner glyph on its tile stays at 5.9:1 / 4.1:1 / 6.4:1, above the 3:1 non-text floor everywhere. Calm keeps a 13px reading size through `calm.css`.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0 with the new classes in the shipped CSS; full frontend suite 694/694 across 118 files, including new `SuperAgentProgressNotice` 2/2 plus `IdleMotionGuard` 5/5 and `SuperAgentConsole.smoke` 6/6. Live dev-server measurements rendered both notices at 34px tall on every theme (285-332px wide), and post-edit screenshots were captured for Dark Nebula, Hybrid Calm Light and Warm Sepia.
+
 ## [1.3.811] - 2026-12-08
 
 ### Readiness Logging Is Opt-In
