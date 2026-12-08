@@ -1,3 +1,12 @@
+## [1.3.822] - 2026-12-08
+
+### Keyboard Parity for Right-Click, and a Slimmer Console
+
+- **Shift+F10**: `useContextMenu` now exposes `openContextMenuFromKeyboard`; pressing Shift+F10 (or the ContextMenu key) on a focused chat-history row, project card, source-control row, Activity timeline step or tool line opens the same menu, anchored under the row. Those rows join the tab order through `.app-context-target` and advertise a token-colored `:focus-visible` ring.
+- **Console split**: `SuperAgentConsole.tsx` moved its runtime banners to `superAgent/ConsoleRuntimeHeader.tsx` and its resizable history column to `superAgent/ConsoleHistoryPanel.tsx`, taking the file from 1013 to 999 lines so the file-length guard is green again.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite **764/764 across 130 files**, including `FileLengthGuard` 2/2. New keyboard coverage: hook helpers 3/3, project card 1/1, chat-history row 1/1, Git row 1/1, timeline step 1/1, tool line 1/1.
+- **Visual**: the menu surface is unchanged; the only new visual is the focus ring, which uses `--color-primary`. No new capture this round, so the 1.3.818 screenshots still represent the menu itself.
+
 ## [1.3.821] - 2026-12-08
 
 ### One Right-Click Language for Every Surface
