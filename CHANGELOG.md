@@ -1,3 +1,12 @@
+## [1.3.813] - 2026-12-08
+
+### A Failing Session Init Can No Longer Retry in Silence
+
+- **The gap**: a thrown or rejected `/api/init` was retried with exponential backoff indefinitely and never reported. Observed live: five consecutive `Session init exception` entries over 16s while the console showed only "Waiting for agent session to become ready..." with nothing to act on.
+- **The rule**: `superAgentInitRetryPolicy.ts` keeps the silent retries a cold Core needs and reports the **fourth** consecutive failure once as a `session_lifecycle ERROR` carrying the reason and the attempt count. Retrying continues, so a value that recovers late still reaches READY.
+- **Readable disconnects**: the agent socket now logs its session id on connect and the close code with the session on disconnect, separating a client effect re-run (1000/1005) from a transport loss (1006) instead of leaving every disconnect identical.
+- **Verification**: `superAgentInitRetryPolicy.test.ts` 3/3; `superAgentSessionLifecycle.test.ts` 8/8; backend build exit 0; 60s and 75s idle WebSocket probes survived, so the bridge has no idle socket timeout, and codes are recorded as `Client disconnected code=1006 session=default`.
+
 ## [1.3.812] - 2026-12-08
 
 ### Readiness Notice Follows the Active Theme
