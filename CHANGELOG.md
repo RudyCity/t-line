@@ -1,3 +1,13 @@
+## [1.3.821] - 2026-12-08
+
+### One Right-Click Language for Every Surface
+
+- **Migrated**: the terminal, file explorer, tab strip and Studio menus now render through `frontend/src/components/ui/ContextMenu.tsx`, so all four share viewport clamping, keyboard navigation, focus restore and the token palette instead of maintaining bespoke implementations. The `.terminal-ctx-*` stylesheet block is deleted.
+- **New surfaces**: tool cards in the transcript offer Copy tool call, Copy tool result and a details toggle; Activity → Agent timeline steps offer Copy step, Copy step details and Copy timestamp. Both use the same primitive and clipboard helper.
+- **Desktop guard**: `frontend/src/main.tsx` installs `installNativeContextMenuSuppression()`, so right-click outside covered surfaces no longer shows the embedded browser's Back/Reload/Print menu. Inputs, textareas, contenteditable hosts and `[data-native-context-menu]` keep their native menus, and surfaces that already call `preventDefault` (terminal, Monaco) are left alone.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite **754/754 across 128 files** with `FileLengthGuard` excluded because a concurrently edited `SuperAgentConsole.tsx` (not part of this change) measures 1013 lines against the 1000 limit. New coverage: terminal 3/3, tab strip 4/4, tool card 3/3, timeline step 1/1, native suppression 6/6; the existing Studio wrapper suite stays 5/5.
+- **Visual**: the shared menu surface is unchanged from the 1.3.818 capture (`.preview/context-menu-dark.png`, `.preview/context-menu-light.png`); no new screenshot this round.
+
 ## [1.3.820] - 2026-12-08
 
 ### T-Line and the CLI Can Share One Machine
