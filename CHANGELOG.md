@@ -1,3 +1,16 @@
+## [1.3.819] - 2026-12-08
+
+### One Chat Belongs to One Workspace, Even With Concurrent Clients
+
+- **The failure**: a console that switched project kept its previous chat's session ID and reconnected with the new workspace. Core answered `409 Session ID is already bound to a different workspace or mode`, the old copy promised "Reconnecting will retry it", and every reconnect resent the same impossible pair — so the error never cleared. The chat's stored workspace (`G:\project\cika`) and the console's new workspace (`...\superagent`) was the real mismatch; `mode` is always `single` now, so only the workspace half of that message can trigger.
+- **Durable ownership** (`superagent/src/core/runtime/sessionBinding.ts`): one module now decides binding, idle harvesting and release. The live `activeSessions` entry is checked first, then the workspace recorded in SQLite history — so a Core restart can no longer silently adopt an existing chat into whichever workspace initialises first. `allowWorkspaceMove` is the explicit opt-in for a project genuinely renamed on disk.
+- **Actionable rejection**: the 409 body carries `code: SESSION_BOUND_ELSEWHERE` and the owning `workspace`, and T-Line threads it through `superAgentCoreHttp` → `classifyCoreReconnect` (`workspace_conflict` phase) → `session_lifecycle` metadata instead of flattening it into an opaque string.
+- **Recovery, once**: `handleSocketPayload` detects the conflict, explains which workspace owns the chat, and opens a new chat here; `SuperAgentConsole` de-duplicates the recovery per rejected ID so a reconnect loop cannot open a chat per retry.
+- **No wrong pair on switch** (`useSuperAgentSessions`): a workspace change repoints the active session synchronously during render to a session that belongs to the new workspace, releases the chat it is leaving (`POST /api/superagent/session/release`, idle-only, owner-matched), and the console refuses to open a socket with an empty ID.
+- **Release API** (`POST /api/session/release` in Core, proxied by the backend): drops an idle binding without touching history; refuses running sessions and pending approvals/questions with `SESSION_BUSY`. The idle harvester now also refuses pending work, removes only the exact binding it started with, and logs each reap.
+- **Concurrency contract**: sessions are independent (one turn queue per session, no global agent lock), so T-Line, a CLI and an MCP agent can run turns simultaneously in different workspaces. `docs/guides/session-ownership-concurrency.md` records the rule, the 409 body and the client matrix.
+- **Verification**: Core `tests/sessionBinding.test.ts` 11/11 and `tests/server.test.ts` 64/64 (three concurrent workspaces init 200, release owner-only/once, 409 carries the owner); T-Line `backend/tests/coreReconnectSafety.test.ts` 8/8, frontend `superAgentLifecycleError` + `superAgentSessionReady` + `coreReconnectNotice` 10/10; `tsc --noEmit` exit 0 in both backends and the frontend.
+
 ## [1.3.818] - 2026-12-08
 
 ### Right-Click Menus Across the Main Surfaces
