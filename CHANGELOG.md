@@ -1,3 +1,12 @@
+## [1.3.815] - 2026-12-08
+
+### Readiness Notice, Reduced to a Line
+
+- **The gap**: after the palette fix, the readiness strip still carried a card surface, a 24px accent tile and a rounded border for a one-line transient message - three layers of chrome for content that exists for a few seconds.
+- **One line on the canvas**: `SuperAgentProgressNotice` now renders a single 12px muted line with its spinner inline (`--color-primary`), with no background, border, radius or icon tile. The polite `role="status"` live region and the transient spinner stay; Calm reads it at 13px.
+- **Contrast without a surface**: muted ink directly on the canvas measures 7.7:1 (Dark Nebula), 5.6:1 (Hybrid Calm Light) and 7.2:1 (Warm Sepia); the spinner is 9.2:1 / 5.1:1 / 8.6:1, so dropping the card did not cost legibility.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite 699/699 across 119 files (`SuperAgentProgressNotice` 2/2, `IdleMotionGuard` 5/5, `SuperAgentConsole.smoke` 6/6). Live dev-server measurement reported `background: rgba(0,0,0,0)`, `border-width: 0px`, a 26px line (28px in Calm) and 255-274px width versus the previous 34px/285-332px card; screenshots were captured for Dark Nebula, Hybrid Calm Light and Warm Sepia.
+
 ## [1.3.814] - 2026-12-08
 
 ### One Readiness Surface for the Core
