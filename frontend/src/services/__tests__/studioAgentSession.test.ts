@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildStudioAgentSocketTarget,
+  studioAgentSessionIdFor,
+} from '../studioAgentSession';
+
+function memoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+  };
+}
+
+describe('studioAgentSession', () => {
+  it('keeps one stable studio-prefixed id per workspace', () => {
+    const storage = memoryStorage();
+    const first = studioAgentSessionIdFor('C:/work/demo', storage);
+    const second = studioAgentSessionIdFor('C:/work/demo', storage);
+    expect(first).toMatch(/^studio-[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+    expect(studioAgentSessionIdFor('C:/work/other', storage)).not.toBe(first);
+  });
+
+  it('reuses a stored id and replaces a non-studio value', () => {
+    const storage = memoryStorage();
+    storage.setItem('tline.studioAgentSession.v1.C:/work/demo', 'studio-stored-id');
+    expect(studioAgentSessionIdFor('C:/work/demo', storage)).toBe('studio-stored-id');
+
+    storage.setItem('tline.studioAgentSession.v1.C:/work/demo', 'sess_wrong');
+    expect(studioAgentSessionIdFor('C:/work/demo', storage)).toMatch(/^studio-/);
+  });
+
+  it('builds an authenticated bridge URL with the studio profile', () => {
+    const target = buildStudioAgentSocketTarget('C:/work/demo', 'studio-abc', {
+      protocol: 'http:',
+      host: '127.0.0.1:5773',
+    });
+    expect(target.url.startsWith('ws://127.0.0.1:5779/api/superagent?')).toBe(true);
+    const query = new URL(target.url).searchParams;
+    expect(query.get('workspace')).toBe('C:/work/demo');
+    expect(query.get('agentProfile')).toBe('studio');
+    expect(query.get('sessionId')).toBe('studio-abc');
+    expect(query.get('agentMode')).toBe('single');
+  });
+
+  it('uses wss for https hosts without rewriting other ports', () => {
+    const target = buildStudioAgentSocketTarget('C:/work/demo', 'studio-abc', {
+      protocol: 'https:',
+      host: 'desktop.example:8443',
+    });
+    expect(target.url.startsWith('wss://desktop.example:8443/api/superagent?')).toBe(true);
+  });
+});

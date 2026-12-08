@@ -17,6 +17,7 @@ export async function initializeSuperAgentSession(
   mode: string,
   sessionId?: string,
   timeoutMs: number = 15000,
+  agentProfile?: 'studio',
 ): Promise<CoreInitResponse> {
   return new Promise((resolve) => {
     let settled = false;
@@ -33,6 +34,9 @@ export async function initializeSuperAgentSession(
     };
     if (sessionId) {
       initPayload.sessionId = sessionId;
+    }
+    if (agentProfile) {
+      initPayload.agentProfile = agentProfile;
     }
     const postData = JSON.stringify(initPayload);
 

@@ -6,7 +6,7 @@ Workspace: T-Line desktop and the canonical SuperAgent runtime
 ## Decision
 - T-Line is a **desktop application**, not a separately published MCP/tool server.
 - SuperAgent Core/CLI remains an independently usable agent runtime and tool provider.
-- The **existing T-Line SuperAgent Assistant is the only AI Director for Studio**. Remove the stand-alone Director chat interface inside the Studio tab; keep supported editing services.
+- The **existing T-Line SuperAgent Assistant is the general conversational surface**. Studio additionally exposes a dedicated Studio Agent panel backed by its own Core session (`studio-` prefix, `studio` profile) and a Studio-only prompt/toolset, so editor work does not queue behind general chats. Both surfaces edit the same canonical project through typed operations; there is still exactly one backend, one project store and one Core runtime. (Amended 2026-12-08: the earlier "remove every Studio chat" decision was reversed; the handoff/approval/revision rules below are unchanged.)
 - The Studio tab becomes a **timeline-first desktop video editor** with media thumbnails and categories on the left, large player center, property inspector right, full-width multitrack timeline bottom, and compact global toolbar/export.
 - Both human and agent edit the **same canonical Studio project**; no parallel document store, second model conversation, or secondary editor state.
 

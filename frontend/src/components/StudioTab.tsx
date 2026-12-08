@@ -20,6 +20,7 @@ import { StudioTypographyPanel } from './StudioTypographyPanel';
 import { StudioTimeline } from './StudioTimeline';
 import { StudioMultiTrackTimeline } from './studio/StudioMultiTrackTimeline';
 import { StudioMediaBin } from './studio/StudioMediaBin';
+import { StudioAgentPanel } from './studio/StudioAgentPanel';
 import { StudioAudioPanel } from './StudioAudioPanel';
 import { StudioInteractionPanel } from './StudioInteractionPanel';
 import { StudioVideoToCodePanel } from './StudioVideoToCodePanel';
@@ -440,7 +441,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
     { id: 'audio', label: 'Audio', icon: Music },
     { id: 'effects', label: 'Effects', icon: Sparkles },
     { id: 'templates', label: 'Templates', icon: LayoutTemplate },
-    { id: 'ai', label: 'AI Suite', icon: Wand2 },
+    { id: 'ai', label: 'Agent', icon: Wand2 },
   ];
 
   return (
@@ -999,8 +1000,16 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                   )}
                 </div>
 
-                {/* AI & Revision History Suite */}
+                {/* Agent & Revision History Suite */}
                 <div style={{ display: activeRailTab === 'all' || activeRailTab === 'ai' ? 'block' : 'none' }} className="p-3 space-y-3">
+                  {activeRailTab === 'ai' && (
+                    <div className="h-[440px] min-h-[320px]">
+                      <StudioAgentPanel
+                        workspacePath={workspacePath}
+                        project={{ id: s.project.id, name: s.project.name, revision: s.project.revision }}
+                      />
+                    </div>
+                  )}
                   {s.historyAvailable && (
                     <StudioRecoveryPanel
                       workspacePath={workspacePath}

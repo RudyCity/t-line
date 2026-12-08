@@ -32,6 +32,10 @@ import {
 import { reportCoreInitState } from './superAgentCoreStatusService';
 import { resolveRuntimeTarget } from './superAgentRuntimeTarget';
 import { INIT_FAILURE_NOTICE_THRESHOLD } from './superAgentInitRetryPolicy';
+import {
+  resolveStudioAgentProfile,
+  validateStudioAgentProfileQuery,
+} from './studioAgentSession';
 
 // The Core process lifecycle (spawn, readiness, exit cleanup) lives in its own
 // module; re-exported here because existing consumers import it from the bridge.
@@ -83,7 +87,18 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
   const agentMode = resolveSuperAgentAgentMode(parsedUrl.searchParams.get('agentMode'));
   const customArgs = parsedUrl.searchParams.get('customArgs') || '';
   const initialSessionId = parsedUrl.searchParams.get('sessionId') || undefined;
-  console.log(`[WS-Agent] SuperAgent Client connected session=${initialSessionId || 'default'}`);
+  const agentProfile = resolveStudioAgentProfile(parsedUrl.searchParams.get('agentProfile'));
+  const profileError = validateStudioAgentProfileQuery(agentProfile, initialSessionId);
+  if (profileError) {
+    // Refuse before any Core call: a Studio socket must never touch a normal chat.
+    try {
+      ws.send(JSON.stringify({ type: 'status', text: profileError }));
+      ws.close(1008, profileError);
+    } catch { /* socket already gone */ }
+    connectedAgentSockets.delete(ws);
+    return;
+  }
+  console.log(`[WS-Agent] SuperAgent Client connected session=${initialSessionId || 'default'}${agentProfile ? ` profile=${agentProfile}` : ''}`);
 
   const lifecycleManager = new SessionLifecycleManager(
     initialSessionId || 'default',
@@ -203,7 +218,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
 
   async function performSessionInitAndSubscribe() {
     try {
-      const initRes = await initializeSuperAgentSession(workspacePath, agentMode, initialSessionId);
+      const initRes = await initializeSuperAgentSession(workspacePath, agentMode, initialSessionId, undefined, agentProfile);
       if (initRes.success) {
         consecutiveInitFailures = 0;
         reportCoreInitState('ready', 0);
@@ -331,6 +346,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
         const result = await sendSuperAgentRequest('/api/init', {
           workspace: workspacePath, mode: resolveSuperAgentAgentMode(agentMode),
           clientMode: 'tline', sessionId: initialSessionId, resume: initialSessionId,
+          ...(agentProfile ? { agentProfile } : {}),
         }, workspacePath);
         if (result?.success === true && result.sessionId === initialSessionId) {
           ws.send(JSON.stringify(classifyCoreReconnect({
