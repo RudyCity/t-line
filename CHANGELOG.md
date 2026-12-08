@@ -7,6 +7,17 @@
 - **Forwarded verbatim, validated by Core**: superAgentBridge.ts copies a non-empty string rowserTimeZone into the /api/chat body. Core re-validates it as an IANA zone and falls back to the host zone, so an empty or unknown value is omitted rather than guessed - the bridge never invents a zone.
 - **Result**: the block reads Browser time zone for this request: Asia/Jakarta. Interpret otherwise-unqualified dates and times in this zone. and the timestamp is rendered in that zone.
 - **Verification**: backend 	sc --noEmit exits 0; frontend superAgentSessionReady + pendingSendWatchdog + superAgentLifecycleError 13/13 and SuperAgentConsole.smoke 6/6; atchet:file-length --check clean.
+
+## [1.3.827] - 2026-12-08
+
+### Studio Agent Remembers Each Project
+
+- **Per-project conversations**: the Studio agent session id is now derived from workspace **+ project**, not the workspace alone. Switching projects switches to that project's thread; switching back restores the same session and transcript, and the Core keeps each thread durable. With no project open the panel falls back to one workspace-wide thread.
+- **Session migration**: the storage key moves to `tline.studioAgentSession.v2.*`; existing `v1` workspace sessions are left untouched rather than reused for a project conversation.
+- **Evidence**: deterministic HTTP integration coverage added in the Core (`tests/server.test.ts`) — studio init requires a `studio-` id, echoes and pins `agentProfile`, exposes exactly the nine Studio tools with no shell tool, rejects profile adoption with `409 SESSION_PROFILE_MISMATCH`, and leaves the general chat's full toolset unchanged. Frontend `StudioAgentSession` tests now cover per-project ids and restore. Full frontend suite **786/786 across 133 files**; Core `tsc --noEmit` and `server.test` 70/70.
+- **E2E status**: a live model-driven panel run was attempted against an isolated test Core; the profile reached the session (`200`, `agentProfile: studio`) but the configured provider returned no tool call, so the edit/highlight chain is not yet live-proven. Details and the two safe follow-up options are in `docs/audits/2026-12-08-studio-agent-e2e-evidence.md`. The shared Core was not restarted.
+- **Visual**: no change.
+
 ## [1.3.825] - 2026-12-08
 
 ### Dedicated Studio Agent Chat on Its Own Session
