@@ -1,3 +1,11 @@
+## [1.3.808] - 2026-12-08
+
+### Activity Panel Follows Light Themes
+
+- **The gap**: the SuperAgent right sidebar and its Activity Center painted a fixed dark palette (`#090a0f` panel, `#0c0e14` header, `#1a1d28` chips, `#f8fafc`/`#94a3b8` text, white-alpha borders). Under Clean Light and Warm Sepia the rest of the shell turned light while this panel stayed dark.
+- **Tokens instead of hex**: the sidebar shell, the Activity Center sidebar branch and the cross-channel task monitor now consume `--bg-sidebar`, `--bg-card`, `--bg-card-hover`, `--bg-main`, `--text-main`/`--text-muted`/`--text-dark`, `--border-color`/`--border-subtle` and `--color-info`, so every canvas theme resolves them and no hardcoded colour remains in the activity subtree. Structure, ARIA wiring and behaviour are unchanged.
+- **Verification**: frontend `tsc --noEmit` exit 0; `AssistantActivityCenter` 9/9. Computed styles from the real sidebar in the dev server: Clean Light gives panel `rgb(255,255,255)` with `rgb(15,23,42)` text, tab strip `rgb(248,250,252)`, active chip `rgb(241,245,249)`; Warm Sepia gives `rgb(244,239,230)` / `rgb(28,25,23)`; Dark Nebula still resolves to `rgb(9,10,15)` / `rgb(248,250,252)` with `rgb(24,28,40)` chips, so dark themes are unchanged. The repo-wide `FileLengthGuard` remains red only on `SuperAgentConsole.tsx` (1004 lines), a file this change did not touch and that another agent is editing.
+
 ## [1.3.807] - 2026-12-08
 
 ### A Queued Assistant Prompt Can No Longer Wait Forever
