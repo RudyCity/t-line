@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-12-08T21:39:54.961Z",
+  "corePort": 7899,
+  "concurrencyLimit": 2,
+  "activePreset": "silah",
+  "studioInit": {
+    "status": 200,
+    "agentProfile": "studio"
+  },
+  "generalInit": {
+    "status": 200,
+    "agentProfile": null
+  },
+  "studioChatStatus": 200,
+  "generalChatStatus": 200,
+  "studioToolCalls": [
+    "studio_inspect_project",
+    "studio_edit_project",
+    "studio_desktop_focus"
+  ],
+  "desktopFocusArgs": {
+    "projectId": "studio-4d54b322f87d7126fe44",
+    "frame": 0
+  },
+  "finalRevision": 2,
+  "finalTitle": "Halo E2E",
+  "generalReply": "OK",
+  "studioDone": true,
+  "generalDone": true,
+  "concurrentModelRequests": true,
+  "studioToolset": {
+    "count": 9,
+    "names": [
+      "studio_generate",
+      "studio_revise",
+      "studio_status",
+      "studio_upscale",
+      "studio_list_projects",
+      "studio_inspect_project",
+      "studio_edit_project",
+      "studio_clip_edit",
+      "studio_desktop_focus"
+    ]
+  },
+  "generalToolset": {
+    "count": 2,
+    "names": [
+      "list_tools",
+      "describe_tool"
+    ],
+    "hasShell": false,
+    "hasStudioEdit": false
+  },
+  "requestTimeline": [
+    {
+      "kind": "probe",
+      "step": 0,
+      "start": 798,
+      "end": 1207,
+      "tools": 1
+    },
+    {
+      "kind": "probe",
+      "step": 0,
+      "start": 798,
+      "end": 1208,
+      "tools": 1
+    },
+    {
+      "kind": "general",
+      "step": 0,
+      "start": 1467,
+      "end": 1868,
+      "tools": 2
+    },
+    {
+      "kind": "studio",
+      "step": 0,
+      "start": 1469,
+      "end": 2369,
+      "tools": 9
+    },
+    {
+      "kind": "studio",
+      "step": 1,
+      "start": 2508,
+      "end": 3408,
+      "tools": 9
+    },
+    {
+      "kind": "studio",
+      "step": 2,
+      "start": 4167,
+      "end": 5067,
+      "tools": 9
+    },
+    {
+      "kind": "studio",
+      "step": 3,
+      "start": 5178,
+      "end": 6079,
+      "tools": 9
+    }
+  ],
+  "elapsedMs": 6317
+}
