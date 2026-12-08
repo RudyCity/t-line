@@ -1,6 +1,6 @@
 # Multi-Agent Delegation and Fidelity Contracts
 
-This reference guide details the protocols, communication schemas, and verification receipt standards required when delegating tasks across multi-tier agent hierarchies (Master Agent → Superagent → Subagent), autonomous swarms, or external CLI bridges (Codex, Claude Code, AGY).
+This reference guide details the protocols, communication schemas, and verification receipt standards required when delegating tasks from the primary agent to ephemeral subagents, autonomous swarms, or external CLI bridges (Codex, Claude Code, AGY).
 
 ---
 
@@ -12,13 +12,10 @@ In multi-agent systems, instructions degrade rapidly across hierarchical boundar
 User Request
   │ (Full nuance, negative constraints, environmental context)
   ▼
-Master Agent
-  │ ──► [Lossy Summarization]
+Primary Agent
+  │ ──► [Lossy Summarization / Vague "Look into it" Brief]
   ▼
-Superagent
-  │ ──► [Vague "Look into it" Brief]
-  ▼
-Subagent
+Ephemeral Subagent / Swarm / CLI Worker
   └──► [Hallucinated Scope, Violated Constraints, Unchecked Victory]
 ```
 
@@ -59,11 +56,12 @@ Whenever invoking a child agent, background worker, or external CLI tool, the de
   2. Exact list of modified files.
   3. Raw terminal command execution output demonstrating passing verification.
   4. Concise summary of key changes.
+  5. Verified post-edit screenshot path(s) (or explicit omission reason) whenever visual/UI/browser verification applies (`bila perlu`).
 ```
 
 ---
 
-## 3. Delegation Example: Master Agent to Feature Superagent
+## 3. Delegation Example: Primary Agent to Ephemeral Subagent
 
 ### Bad Delegation Brief (High Drift Risk)
 > *"Hey Superagent, please fix the token tracking bug in ContextManager and make sure tests pass."*
@@ -76,7 +74,7 @@ Whenever invoking a child agent, background worker, or external CLI tool, the de
 > ### Scope Boundaries
 > - **Allowed Paths**: `src/core/context/TokenTracker.ts`, `tests/core/context/TokenTracker.test.ts`
 > - **Forbidden Paths**: `src/core/context/ContextManager.ts`, `package.json`, and all other core files.
-> - **Isolation**: Work in your assigned worktree `~/.superagent-r/worktrees/token-fix`.
+> - **Isolation**: Ephemeral session working directory; modify ONLY the allowed paths above and do not touch concurrent files.
 >
 > ### Constraints
 > - Do not change the public method signature of `countTokens()`.
@@ -108,10 +106,11 @@ flowchart TD
     H --> I["Accept & Proceed"]
 ```
 
-### Step 1: Raw Output Inspection
+### Step 1: Raw Output & Visual Proof Inspection
 - Inspect the actual command output provided by the delegate.
 - Verify the test command executed matched the assigned suite.
 - Verify that 0 tests failed and the exit code was 0.
+- For UI, browser, or rendered-artifact delegations, inspect the delegate's returned post-edit screenshot(s) (or omission disclosure) before reporting or embedding them at the end of the turn.
 
 ### Step 2: Git Diff Boundary Check
 - Run `git status` or inspect the delegate's diff.
