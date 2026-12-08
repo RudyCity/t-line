@@ -127,35 +127,24 @@
 }
 
 /*
- * Transient agent-runtime progress. Accent comes from the active --color-primary
- * and ink from --text-main, so the strip follows Clean Light, Warm Sepia and
- * every calibrated accent instead of pinning an amber alert to a dark canvas.
+ * Transient agent-runtime progress. Deliberately minimal: one spinner and one
+ * muted line on the canvas, no card, border or accent tile. Ink and accent come
+ * from the active theme, so nothing fights Clean Light or a custom accent.
  */
 .sa-progress-notice {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  width: fit-content;
   max-width: 100%;
-  padding: 4px 12px 4px 4px;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--border-color));
-  border-radius: var(--r-ui-radius-md, 10px);
-  background: color-mix(in srgb, var(--color-primary) 7%, var(--bg-card));
-  color: var(--text-main);
+  padding: 4px 0;
+  color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .sa-progress-notice-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--r-ui-radius-sm, 6px);
-  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
   color: var(--color-primary);
 }
 
