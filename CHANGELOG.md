@@ -1,3 +1,13 @@
+## [1.3.820] - 2026-12-08
+
+### T-Line and the CLI Can Share One Machine
+
+- **The last gap**: Core already refused to bind one chat to two workspaces over HTTP, but the CLI and TUI resume transcripts directly from disk. `superagent -r <id>` from another folder could open a chat the desktop owned, so the two clients could still write one transcript from two projects.
+- **Closed in Core 1.27.1** (`src/core/agent/historyBinding.ts`): the CLI/TUI compare the session's stored `working_directory` with their own workspace and refuse a foreign resume, naming the owner. `--allow-workspace-move` remains the explicit opt-in for a project moved on disk.
+- **What T-Line does with it**: a workspace switch repoints the active chat synchronously and releases the chat it leaves (idle-only), so the CLI can reopen it in its own folder without a Core restart. A binding conflict still surfaces as `SESSION_BOUND_ELSEWHERE` with the owning workspace, and the console recovers once by opening a local chat.
+- **Documented**: [session-ownership-concurrency.md](docs/guides/session-ownership-concurrency.md) now covers the CLI/TUI resume rule, the exact refusal text and the concurrency contract.
+- **Verification**: Core `tests/historyBinding.test.ts` 5/5 and `tests/server.test.ts` 67/67 (CLI-style foreign resume refused against a real SQLite row, durable ownership after release, concurrent workspaces); T-Line backend/frontend typechecks and frontend build exit 0 in this round's earlier commit.
+
 ## [1.3.819] - 2026-12-08
 
 ### One Chat Belongs to One Workspace, Even With Concurrent Clients

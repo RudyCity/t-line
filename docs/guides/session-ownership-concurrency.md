@@ -68,12 +68,37 @@ binding it started with.
 - A Core crash drops all live bindings; durable history keeps each chat in its
   workspace and clients re-initialise their own IDs.
 
+## CLI and TUI resume
+
+The CLI and the TUI load transcripts directly from disk (they never call
+`/api/init`), so Core's HTTP guard cannot protect them. They enforce the same rule
+locally in `src/core/agent/historyBinding.ts`: the session's stored
+`working_directory` is read from SQLite, and a resume from a different cwd is
+refused with the owning workspace named.
+
+```text
+⚠️  This chat belongs to another workspace (G:\project\cika). Open it there, or
+    start a new chat here. Pass --allow-workspace-move only if the project was
+    moved on disk.
+```
+
+- `superagent -r <id>` from another folder: refused, the CLI starts a new session
+  in the current workspace and prints the reason.
+- TUI history picker / `loadHistoryFromPath`: the error is surfaced in the
+  transcript; the current session is untouched.
+- A project that was genuinely renamed: `superagent --allow-workspace-move -r <id>`
+  (Core equivalent: `allowWorkspaceMove: true` on `POST /api/init`).
+
+This is what lets T-Line and a CLI run at the same time: the desktop keeps its
+chat bound to its workspace, the CLI works in its own cwd, and neither can
+silently take over the other's transcript.
+
 ## Verification
 
-- `bun --bun x vitest run tests/sessionBinding.test.ts` — binding matrix, idle
-  windows, release guards.
-- `bun --bun x vitest run tests/server.test.ts -t "POST /api/init"` — 409 code and
-  owner, release once/owner-only, three concurrent workspaces.
-- T-Line: `backend/tests/coreReconnectSafety.test.ts` and
-  `frontend/src/components/__tests__/superAgentLifecycleError.test.ts` cover the
-  notice text and the automatic new-chat recovery.
+- Core `tests/historyBinding.test.ts` — the resume matrix (same workspace, foreign
+  workspace, brand-new chat, explicit move).
+- Core `tests/server.test.ts` — "refuses a CLI-style local resume of another
+  workspace's chat" exercises the same guard against a real SQLite history row.
+- T-Line backend `backend/tests/coreReconnectSafety.test.ts` and frontend
+  `src/components/__tests__/superAgentLifecycleError.test.ts` cover the notice
+  and the automatic new-chat recovery.
