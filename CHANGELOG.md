@@ -1,3 +1,11 @@
+## [1.3.811] - 2026-12-08
+
+### Readiness Logging Is Opt-In
+
+- **Why**: 1.3.810 wrote a `lifecycle READY` line on every WebSocket connect and reconnect, which is the noisiest event in a long-lived desktop session.
+- **One switch**: `backend/src/debugLog.ts` adds `TLINE_DEBUG=1` (or `true`) as the single debug gate. `READY` now writes `[WS-Agent][debug] lifecycle READY session=...` only under that flag, while a terminal `ERROR` keeps logging by default - it is rare and is the only post-mortem evidence that a session was rejected, including the Core's reason.
+- **Verification**: `backend/tests/superAgentSessionLifecycle.test.ts` 8/8 (silent by default, READY only with the flag, ERROR always); backend build exit 0; a live WebSocket probe reached READY while writing no new lifecycle line to `~/.tline-backend.log`.
+
 ## [1.3.810] - 2026-12-08
 
 ### Readiness Transitions Leave a Trace
