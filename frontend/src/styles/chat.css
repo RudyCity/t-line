@@ -7,6 +7,15 @@
  * reads as "from me" without a decorative tail.
  */
 
+/* Transcript gutter, shared with the sticky turn anchor and the narrow layout. */
+.sa-chat-thread {
+  --sa-thread-pad-block: 16px;
+  --sa-thread-pad-inline: 16px;
+  padding: var(--sa-thread-pad-block) var(--sa-thread-pad-inline);
+  /* Long hashes, URLs and ANSI-free logs must wrap instead of widening the thread. */
+  overflow-wrap: anywhere;
+}
+
 .sa-user-turn {
   display: flex;
   justify-content: flex-end;
@@ -19,17 +28,17 @@
 /* Pinned turn anchor: keeps the prompt in view while a long reply streams under it. */
 .sa-user-turn--sticky {
   position: sticky;
-  top: -16px;
+  top: calc(-1 * var(--sa-thread-pad-block));
   z-index: 30;
-  margin: -16px -16px 16px;
-  padding: 12px 16px;
+  margin: calc(-1 * var(--sa-thread-pad-block)) calc(-1 * var(--sa-thread-pad-inline)) 16px;
+  padding: 12px var(--sa-thread-pad-inline);
   border-bottom: 1px solid color-mix(in srgb, var(--border-color) 45%, transparent);
   background: color-mix(in srgb, var(--bg-main) 96%, transparent);
 }
 
 .sa-user-message {
   width: fit-content;
-  max-width: 48rem;
+  max-width: min(48rem, 100%);
   padding: 12px 16px;
   border: 1px solid var(--border-color);
   border-radius: var(--r-ui-radius-lg, 16px);
@@ -119,11 +128,77 @@
   color: var(--color-success);
 }
 
-@media (max-width: 640px) {
-  .sa-user-turn--sticky {
-    margin-inline: -12px;
-    padding-inline: 12px;
-  }
+/*
+ * Narrow assistant workspace (measured by useConsolePanelLayout, not the
+ * viewport: the workspace shares the window with the app rail and tab strip).
+ * A side panel that would squeeze the transcript becomes an overlay drawer, so
+ * the conversation keeps the full canvas width underneath it.
+ */
+.calm-chat-workspace[data-sa-layout="drawer"] .superagent-monitor-panel,
+.calm-chat-workspace[data-sa-layout="narrow"] .superagent-monitor-panel {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  z-index: 35;
+  width: min(90%, 340px) !important;
+  min-width: 0;
+  border-left: 1px solid var(--border-color);
+  box-shadow: -6px 0 20px rgba(0, 0, 0, 0.08);
+}
+
+.calm-chat-workspace[data-sa-layout="narrow"] .superagent-history-panel {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  z-index: 34;
+  width: min(84%, 280px) !important;
+  min-width: 0;
+  border-right: 1px solid var(--border-color);
+  box-shadow: 6px 0 20px rgba(0, 0, 0, 0.08);
+}
+
+/* A pixel-drag gutter cannot resize an overlay drawer. */
+.calm-chat-workspace[data-sa-layout="drawer"] .sa-panel-resizer--right,
+.calm-chat-workspace[data-sa-layout="narrow"] .sa-panel-resizer {
+  display: none;
+}
+
+.calm-chat-workspace[data-sa-layout="narrow"] .sa-chat-thread {
+  --sa-thread-pad-block: 12px;
+  --sa-thread-pad-inline: 12px;
+}
+
+.calm-chat-workspace[data-sa-layout="narrow"] .sa-input-container {
+  padding-inline: 12px;
+  padding-bottom: 12px;
+}
+
+/*
+ * Composer footer: wrapping keeps the preset/model pills and the send controls
+ * inside the capsule instead of letting one row overflow it. Secondary hints
+ * drop out as the workspace narrows; primary actions keep their title/aria.
+ */
+.sa-composer-footer {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.sa-composer-meta {
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.sa-composer-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.calm-chat-workspace[data-sa-layout="drawer"] .sa-composer-hint,
+.calm-chat-workspace[data-sa-layout="narrow"] .sa-composer-hint,
+.calm-chat-workspace[data-sa-layout="narrow"] .sa-composer-counter,
+.calm-chat-workspace[data-sa-layout="narrow"] .sa-composer-action-label {
+  display: none;
 }
 
 /*

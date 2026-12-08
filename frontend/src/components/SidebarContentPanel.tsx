@@ -333,7 +333,15 @@ export function SidebarContentPanel({
           {workspacePanelMode === 'workspaces' ? (
             <>
               <div className="section-title" style={{ padding: '0 16px' }}>
-                <span>Workspaces</span>
+                <span className="flex items-center gap-2">
+                  <span>Workspaces</span>
+                  <span
+                    className="section-count"
+                    title={`${workspaces.length} workspace${workspaces.length === 1 ? '' : 's'}`}
+                  >
+                    {workspaces.length}
+                  </span>
+                </span>
                 <div className="flex items-center gap-1.5">
                   <button
                     className="action-btn"

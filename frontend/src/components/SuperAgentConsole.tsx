@@ -38,6 +38,8 @@ import { SuperAgentConsoleToolbar } from './superAgent/SuperAgentConsoleToolbar'
 import { SuperAgentConsoleChatThread } from './superAgent/SuperAgentConsoleChatThread';
 import { SuperAgentConsoleRightSidebar } from './superAgent/SuperAgentConsoleRightSidebar';
 import { SuperAgentConsoleOverlays } from './superAgent/SuperAgentConsoleOverlays';
+import { SuperAgentPanelResizer } from './superAgent/SuperAgentPanelResizer';
+import { useConsolePanelLayout } from './superAgent/useConsolePanelLayout';
 interface SuperAgentConsoleProps {
   activeWorkspacePath?: string;
   workspaces?: WorkspaceInfo[];
@@ -209,6 +211,11 @@ export function SuperAgentConsole({
   // Resizable Sidebars state & drag handlers
   const mainConsoleRef = useRef<HTMLDivElement>(null);
   const { historyWidth, monitorWidth, isResizingLeft, isResizingRight, startResizingLeft, startResizingRight } = useSidebarResize(mainConsoleRef);
+  // A panel that would squeeze the transcript becomes an overlay on a narrow canvas.
+  const consoleLayout = useConsolePanelLayout(mainConsoleRef, {
+    monitor: () => setShowSidebar(false),
+    history: () => setShowHistorySidebar(false),
+  });
 
   const fetchMonitorData = async () => {
     if (!workspace) return;
@@ -688,6 +695,46 @@ export function SuperAgentConsole({
     setMessages(prev => [...prev, { role: 'system', text: '⏹️ Agent execution stopped by user.' }]);
   };
 
+  const [compacting, setCompacting] = useState(false);
+
+  /**
+   * Manual context compaction. Core owns the strategy and the history database;
+   * the desktop only asks it to compact the active session and reports the
+   * resulting metadata. Mirrors the CLI `/compact` command.
+   */
+  const handleCompactContext = async () => {
+    if (compacting) return;
+    setCompacting(true);
+    try {
+      const params = new URLSearchParams();
+      if (workspace) params.set('workspace', workspace);
+      if (activeSessionId) params.set('sessionId', activeSessionId);
+      const response = await fetch(`/api/superagent/context/compact?${params.toString()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.error || 'Context compaction failed');
+      const before = typeof data.messagesBefore === 'number' ? data.messagesBefore : null;
+      const after = typeof data.messagesAfter === 'number' ? data.messagesAfter : null;
+      const strategy = typeof data.strategy === 'string' ? data.strategy : 'compacted';
+      setMessages(prev => [...prev, {
+        role: 'system',
+        text: before !== null && after !== null
+          ? `🗜️ Context compacted (${strategy}): ${before} → ${after} messages.`
+          : `🗜️ Context compacted (${strategy}).`,
+      }]);
+    } catch (err) {
+      setMessages(prev => [...prev, {
+        role: 'system',
+        text: `⚠️ Context compaction failed: ${err instanceof Error ? err.message : String(err)}`,
+      }]);
+    } finally {
+      setCompacting(false);
+    }
+  };
+
   const handleSelectSessionWrapped = (id: string) => {
     isAbortedRef.current = true;
     setLoading(false); setToolProgressMsg(''); setPendingPermission(null);
@@ -713,7 +760,7 @@ export function SuperAgentConsole({
     setSelectedSubagent(saItem);
   };
   return (
-    <div className="calm-chat-workspace flex flex-col h-full w-full bg-[var(--bg-main)] text-[var(--text-main)] overflow-hidden font-sans">
+    <div className="calm-chat-workspace flex flex-col h-full w-full bg-[var(--bg-main)] text-[var(--text-main)] overflow-hidden font-sans" data-sa-layout={consoleLayout}>
       <SuperAgentConsoleToolbar
         showHistorySidebar={showHistorySidebar}
         setShowHistorySidebar={setShowHistorySidebar}
@@ -788,11 +835,7 @@ export function SuperAgentConsole({
           )}
           {/* Left Resizer Drag Handle (Subtle Gutter) */}
           {showHistorySidebar && (
-            <div
-              onMouseDown={startResizingLeft}
-              className="w-[4px] -ml-[2px] bg-transparent hover:bg-[var(--color-primary)]/50 active:bg-[var(--color-primary)] cursor-col-resize select-none transition-colors duration-150 h-full shrink-0 z-20"
-              title="Drag to resize History panel"
-            />
+            <SuperAgentPanelResizer side="left" onMouseDown={startResizingLeft} />
           )}
           <div className="flex-1 flex flex-col h-full overflow-hidden w-full min-w-0 relative">
             <SuperAgentConsoleChatThread
@@ -837,6 +880,8 @@ export function SuperAgentConsole({
               handleKeyDown={handleKeyDown}
               handleSend={handleSend}
               handleAbort={handleAbort}
+              onCompactContext={handleCompactContext}
+              compacting={compacting}
               canDelegateAsTask={Boolean(workspace && activeSessionId &&
                 sessions.some(session => session.id === activeSessionId))}
               onDelegateAsTask={() => {
@@ -876,11 +921,7 @@ export function SuperAgentConsole({
 
           {/* Right Resizer Drag Handle (Subtle Gutter) */}
           {showSidebar && (
-            <div
-              onMouseDown={startResizingRight}
-              className="w-[4px] -ml-[2px] bg-transparent hover:bg-[var(--color-primary)]/50 active:bg-[var(--color-primary)] cursor-col-resize select-none transition-colors duration-150 h-full shrink-0 z-20"
-              title="Drag to resize Right Panel"
-            />
+            <SuperAgentPanelResizer side="right" onMouseDown={startResizingRight} />
           )}
 
           {/* Right Resizable Live Activity & Monitor Sidebar */}

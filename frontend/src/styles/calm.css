@@ -42,7 +42,7 @@ html.theme-calm body {
 .theme-calm .ws-card,
 .theme-calm .ws-card-active {
   backdrop-filter: none;
-  border-radius: 10px;
+  border-radius: 6px;
   box-shadow: none;
 }
 .theme-calm .calm-chat-toolbar {
@@ -61,10 +61,12 @@ html.theme-calm body {
   color: var(--text-main);
 }
 .theme-calm .calm-chat-workspace .sa-chat-thread {
+  --sa-thread-pad-block: 24px;
+  --sa-thread-pad-inline: 28px;
   max-width: var(--calm-reading-width);
   width: 100%;
   margin-inline: auto;
-  padding: 24px 28px;
+  padding: var(--sa-thread-pad-block) var(--sa-thread-pad-inline);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.65;
@@ -178,7 +180,9 @@ html.theme-calm[data-calm-density="compact"] {
   --calm-reading-width: 1060px;
 }
 .theme-calm[data-calm-density="compact"] .sa-chat-thread {
-  padding: 12px 18px;
+  --sa-thread-pad-block: 12px;
+  --sa-thread-pad-inline: 18px;
+  padding: var(--sa-thread-pad-block) var(--sa-thread-pad-inline);
 }
 .theme-calm[data-calm-density="compact"] .sa-assistant-message {
   padding-block: 6px;
@@ -216,7 +220,11 @@ html.theme-calm[data-calm-motion="off"] *::after {
     width: min(85vw, 340px) !important;
     box-shadow: -6px 0 20px rgba(0, 0, 0, .08);
   }
-  .theme-calm .calm-chat-workspace .sa-chat-thread { padding: 16px; }
+  .theme-calm .calm-chat-workspace .sa-chat-thread {
+    --sa-thread-pad-block: 16px;
+    --sa-thread-pad-inline: 16px;
+    padding: var(--sa-thread-pad-block) var(--sa-thread-pad-inline);
+  }
   .theme-calm .calm-chat-composer { padding-inline: 12px; }
 }
 @media (max-width: 650px) {
@@ -230,7 +238,11 @@ html.theme-calm[data-calm-motion="off"] *::after {
     box-shadow: 6px 0 20px rgba(0, 0, 0, .08);
   }
   .theme-calm .calm-chat-toolbar { padding-inline: 10px; }
-  .theme-calm .calm-chat-workspace .sa-chat-thread { padding: 12px; }
+  .theme-calm .calm-chat-workspace .sa-chat-thread {
+    --sa-thread-pad-block: 12px;
+    --sa-thread-pad-inline: 12px;
+    padding: var(--sa-thread-pad-block) var(--sa-thread-pad-inline);
+  }
 }
 /* Terminal-grid chrome: preserve terminal content, quiet surrounding controls. */
 .theme-calm .grid-tab-header,

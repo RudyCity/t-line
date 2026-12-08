@@ -1,6 +1,6 @@
 import type { AgentChatMode } from './agentModeSession';
 import React, { useState, useRef, useEffect } from 'react';
-import { Paperclip, Square, Send, ChevronDown, X, Cpu, Terminal, Search, ListTodo } from 'lucide-react';
+import { Paperclip, Square, Send, ChevronDown, X, Cpu, Terminal, Search, ListTodo, Minimize2 } from 'lucide-react';
 import type { SlashCommand } from './superAgent/SuperAgentCommands';
 
 interface SuperAgentInputContainerProps {
@@ -9,6 +9,8 @@ interface SuperAgentInputContainerProps {
   handleKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   handleSend: (customPrompt?: string) => Promise<void> | void;
   handleAbort: () => void;
+  onCompactContext?: () => void;
+  compacting?: boolean;
   canDelegateAsTask?: boolean;
   onDelegateAsTask?: () => void;
   loading: boolean;
@@ -46,6 +48,8 @@ export function SuperAgentInputContainer({
   handleKeyDown,
   handleSend,
   handleAbort,
+  onCompactContext,
+  compacting = false,
   canDelegateAsTask = false,
   onDelegateAsTask,
   loading,
@@ -233,8 +237,8 @@ export function SuperAgentInputContainer({
         </div>
 
         {/* Control Footer Toolbar with Presets & Model */}
-        <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-transparent border-t border-[var(--border-color)] overflow-visible">
-          <div className="flex items-center gap-1.5 min-w-0">
+        <div className="sa-composer-footer flex items-center justify-between gap-2 px-2 py-1.5 bg-transparent border-t border-[var(--border-color)] overflow-visible">
+          <div className="sa-composer-meta flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -328,10 +332,10 @@ export function SuperAgentInputContainer({
                   type="button"
                   onClick={() => setShowPresetMenu(!showPresetMenu)}
                   disabled={loading || !ws || ws.readyState !== WebSocket.OPEN}
-                  className="flex items-center gap-1 bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] text-[var(--text-main)] border border-[var(--border-color)] rounded-md px-2 py-1 text-[10px] font-mono transition cursor-pointer"
+                  className="flex items-center gap-1 min-w-0 bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] text-[var(--text-main)] border border-[var(--border-color)] rounded-md px-2 py-1 text-[10px] font-mono transition cursor-pointer"
                 >
-                  <span className="text-[var(--text-muted)] font-normal">preset:</span>
-                  <span className={`font-semibold ${hasActivePreset ? 'text-[var(--color-primary)]' : 'text-amber-400'}`}>
+                  <span className="text-[var(--text-muted)] font-normal shrink-0">preset:</span>
+                  <span className={`font-semibold truncate max-w-[160px] ${hasActivePreset ? 'text-[var(--color-primary)]' : 'text-amber-400'}`}>
                     {activePreset ? activePreset.name : (currentPresetId || 'Select Preset...')}
                   </span>
                   <ChevronDown className="w-3 h-3 text-[var(--text-muted)] ml-0.5" />
@@ -425,11 +429,11 @@ export function SuperAgentInputContainer({
             {/* Model Badge */}
             {isSuperagentEngine && modelName && (
               <span
-                className="flex items-center gap-1 text-[10px] text-[var(--text-muted)] font-mono border border-[var(--border-color)] px-2 py-1 rounded-md bg-[var(--bg-card)]"
+                className="flex items-center gap-1 min-w-0 max-w-[200px] text-[10px] text-[var(--text-muted)] font-mono border border-[var(--border-color)] px-2 py-1 rounded-md bg-[var(--bg-card)]"
                 title={mainModel}
               >
-                <Cpu className="w-2.5 h-2.5 text-[var(--text-muted)]" />
-                <span>{modelName}</span>
+                <Cpu className="w-2.5 h-2.5 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">{modelName}</span>
               </span>
             )}
 
@@ -445,11 +449,11 @@ export function SuperAgentInputContainer({
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[10px] text-[var(--text-muted)] font-mono hidden lg:inline">
+          <div className="sa-composer-actions flex items-center gap-2 shrink-0">
+            <span className="sa-composer-hint text-[10px] text-[var(--text-muted)] font-mono hidden lg:inline">
               ↵ • / cmds
             </span>
-            <span className="text-[10px] text-[var(--text-muted)]/80 font-mono">
+            <span className="sa-composer-counter text-[10px] text-[var(--text-muted)]/80 font-mono">
               {input.length} chars
             </span>
 
@@ -462,7 +466,20 @@ export function SuperAgentInputContainer({
                   : "Create a background task from this message (review required, no automatic execution)"}
                 className="inline-flex items-center gap-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-sans text-[var(--text-main)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]">
                 <ListTodo className="h-3.5 w-3.5" aria-hidden="true"/>
-                <span className="hidden sm:inline">Delegate</span>
+                <span className="sa-composer-action-label hidden sm:inline">Delegate</span>
+              </button>
+            )}
+            {onCompactContext && (
+              <button
+                type="button"
+                onClick={onCompactContext}
+                disabled={compacting || !ws || ws.readyState !== WebSocket.OPEN}
+                aria-label="Compact context now"
+                title="Compact the conversation context now (same as /compact)"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-sans text-[var(--text-main)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+              >
+                <Minimize2 className={`h-3.5 w-3.5 ${compacting ? 'animate-pulse' : ''}`} aria-hidden="true"/>
+                <span className="sa-composer-action-label hidden sm:inline">{compacting ? 'Compacting' : 'Compact'}</span>
               </button>
             )}
             {loading && (

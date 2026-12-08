@@ -9,7 +9,6 @@ import {
   Trash2,
   GitBranch,
   MoreVertical,
-  Check,
   Settings,
   Search,
   ChevronDown,
@@ -77,18 +76,6 @@ export interface WorkspaceListProps {
   panelWorktreePath: string | null;
   panelWorkspace?: WorkspaceInfo | null;
   showSearch?: boolean;
-}
-
-/** Detects if the screen is in "mobile" mode (< 768px) */
-function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-  return isMobile;
 }
 
 interface WorkspaceActionsProps {
@@ -185,7 +172,7 @@ function WorkspaceActions({
   );
 
   return (
-    <div className="relative" ref={menuRef}>
+    <div className="relative ws-card-actions" ref={menuRef}>
       <button
         className="action-btn"
         onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
@@ -208,11 +195,9 @@ const BRANCH_LIMIT = 3;
 interface WorktreeListProps {
   w: WorkspaceInfo;
   isActive: boolean;
-  isMobile: boolean;
   activeTabId: string;
   tabs: TabData[];
   terminalInstances: Record<string, any>;
-  workspaceActiveTab: WorkspaceActiveTabMap;
   openTerminal: (name: string, path: string, shell?: string) => void;
   handleRemoveWorktree: (repoPath: string, wtPath: string) => void;
   onWorkspaceClick: (wsId: string) => void;
@@ -227,11 +212,9 @@ interface WorktreeListProps {
 function WorktreeList({
   w,
   isActive,
-  isMobile,
   activeTabId,
   tabs,
   terminalInstances,
-  workspaceActiveTab,
   openTerminal,
   handleRemoveWorktree,
   onWorkspaceClick,
@@ -243,47 +226,6 @@ function WorktreeList({
   onBranchCheckoutClick
 }: WorktreeListProps) {
   const [expanded, setExpanded] = useState(false);
-
-  const activeWtPathForWorkspace = useMemo(() => {
-    const wsActiveTabId = workspaceActiveTab[w.id];
-    const wsActiveTab = tabs.find(t => t.id === wsActiveTabId);
-    
-    let tabPath = '';
-    if (wsActiveTab) {
-      if (wsActiveTab.type === 'file') {
-        tabPath = wsActiveTab.filePath || '';
-      } else if (wsActiveTab.type === 'terminal' && wsActiveTab.layout) {
-        const focusedId = wsActiveTab.focusedTerminalId;
-        const inst = focusedId ? terminalInstances[focusedId] : null;
-        if (inst && inst.cwd) {
-          tabPath = inst.cwd;
-        }
-        if (!tabPath) {
-          const termIds = getTerminalIds(wsActiveTab.layout);
-          for (const id of termIds) {
-            const inst = terminalInstances[id];
-            if (inst && inst.cwd) {
-              tabPath = inst.cwd;
-              break;
-            }
-          }
-        }
-      }
-    }
-    
-    if (tabPath) {
-      const wts = w.worktrees || [];
-      const sortedWts = [...wts].sort((a, b) => b.path.length - a.path.length);
-      for (const wtItem of sortedWts) {
-        if (isPathInWorktree(tabPath, wtItem.path)) {
-          return wtItem.path;
-        }
-      }
-    }
-    
-    const mainWt = w.worktrees?.find(wt => wt.isMain);
-    return mainWt ? mainWt.path : null;
-  }, [w, tabs, workspaceActiveTab, terminalInstances]);
 
   // Combine all repo branches with worktrees
   const branchItems = useMemo(() => {
@@ -318,34 +260,18 @@ function WorktreeList({
     });
   }, [w.worktrees, w.branches]);
 
-  const activeBranchName = useMemo(() => {
-    if (activeWtPathForWorkspace) {
-      const wt = w.worktrees?.find(wt => wt.path === activeWtPathForWorkspace);
-      if (wt && wt.branch) return wt.branch;
-    }
-    const mainWt = w.worktrees?.find(wt => wt.isMain);
-    return mainWt?.branch || 'main';
-  }, [w.worktrees, activeWtPathForWorkspace]);
-
-  const visibleItems = useMemo(() => {
-    if (isActive) {
-      return expanded || branchItems.length <= BRANCH_LIMIT
-        ? branchItems
-        : branchItems.slice(0, BRANCH_LIMIT);
-    } else {
-      const activeItem = branchItems.find(item => item.branch === activeBranchName);
-      return activeItem ? [activeItem] : (branchItems.length > 0 ? [branchItems[0]] : []);
-    }
-  }, [isActive, expanded, branchItems, activeBranchName]);
+  const visibleItems = useMemo(
+    () => (expanded || branchItems.length <= BRANCH_LIMIT ? branchItems : branchItems.slice(0, BRANCH_LIMIT)),
+    [expanded, branchItems]
+  );
 
   const hiddenCount = branchItems.length - BRANCH_LIMIT;
 
-  if (!w.isGit) return null;
+  if (!w.isGit || !isActive) return null;
 
   return (
-    <div className="mt-0.5 flex flex-col">
-      {visibleItems.map((item, idx) => {
-        const isLast = idx === visibleItems.length - 1 && (expanded || branchItems.length <= BRANCH_LIMIT);
+    <div className="mt-1 flex flex-col">
+      {visibleItems.map((item) => {
 
         // Find which worktree owns the active tab
         const activeTab = tabs.find(t => t.id === activeTabId);
@@ -388,215 +314,87 @@ function WorktreeList({
 
         const wtProcesses = item.wtPath ? getRunningProcessesForPath(item.wtPath, terminalInstances) : [];
         const hasWtRunning = wtProcesses.length > 0;
-        const isWtClaudeActive = wtProcesses.some(p => p.isClaude);
-        const isWtGeminiActive = wtProcesses.some(p => p.isGemini);
-        const isWtCursorActive = wtProcesses.some(p => p.isCursor);
-        const isWtSuperagentActive = wtProcesses.some(p => p.isSuperagent);
-        const isWtAgyActive = wtProcesses.some(p => p.isAgy);
-        const isWtOpenCodeActive = wtProcesses.some(p => p.isOpenCode);
+        const wtRunningLabel = `${wtProcesses.map(p => p.name).filter(Boolean).join(' · ') || 'Process'} running`;
 
         return (
           <React.Fragment key={item.branch}>
-            {/* Branch Header Row */}
-            <div
-              className={`tree-connector-wrapper ${isLast && !item.hasWorktree ? 'tree-item-last' : ''}`}
-            >
-              <div className="tree-connector" />
-              <div className="tree-item-content">
-                <div
-                  className={`flex items-center justify-between py-0.5 px-1.5 rounded-md transition-all text-xs cursor-pointer group/item ${
-                    isWtActive && !item.hasWorktree ? 'font-semibold border' : ''
-                  }`}
-                  style={{
-                    backgroundColor: (isWtActive && !item.hasWorktree)
-                      ? 'color-mix(in srgb, var(--color-primary) 10%, transparent)' 
-                      : 'transparent',
-                    borderColor: (isWtActive && !item.hasWorktree)
-                      ? 'color-mix(in srgb, var(--color-primary) 20%, transparent)' 
-                      : 'transparent',
-                    color: isWtActive 
-                      ? 'var(--color-primary)' 
-                      : 'var(--text-muted)'
-                  }}
-                  onMouseOver={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)';
-                    e.currentTarget.style.color = 'var(--text-main)';
-                  }}
-                  onMouseOut={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                    e.currentTarget.style.color = isWtActive ? 'var(--color-primary)' : 'var(--text-muted)';
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (item.hasWorktree) {
+            <div className="ws-branch-row">
+              <button
+                type="button"
+                className={`ws-branch-item${isWtActive && !item.hasWorktree ? ' is-active' : ''}`}
+                title={`Branch: ${item.branch}${item.hasWorktree ? '' : ' (not checked out)'}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (item.hasWorktree) {
+                    if (item.isMain) {
+                      onWorkspaceClick(w.id);
+                    } else {
+                      onWorktreeClick(w.id, item.wtPath!);
+                    }
+                  } else if (onBranchCheckoutClick) {
+                    onBranchCheckoutClick(w.id, item.branch);
+                  }
+                }}
+              >
+                <GitBranch size={11} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{item.branch}</span>
+              </button>
+            </div>
+
+            {item.hasWorktree && item.wtPath && (
+              deletingWorktreePaths?.includes(item.wtPath) ? (
+                <div className="ws-worktree-row is-deleting">
+                  <span className="ws-inline-spinner" aria-hidden="true" />
+                  <span className="truncate">Removing worktree…</span>
+                </div>
+              ) : (
+                <div className="ws-worktree-row">
+                  <button
+                    type="button"
+                    className={`ws-worktree-item${isWtActive ? ' is-active' : ''}`}
+                    title={item.wtPath}
+                    onClick={(e) => {
+                      e.stopPropagation();
                       if (item.isMain) {
                         onWorkspaceClick(w.id);
                       } else {
                         onWorktreeClick(w.id, item.wtPath!);
                       }
-                    } else {
-                      if (onBranchCheckoutClick) {
-                        onBranchCheckoutClick(w.id, item.branch);
-                      }
-                    }
-                  }}
-                >
-                  <div className="flex items-center gap-1.5 truncate flex-1 min-w-0" title={`branch: ${item.branch}`}>
-                    <GitBranch 
-                      size={10} 
-                      className="shrink-0" 
-                      style={{
-                        color: isWtActive ? 'var(--color-primary)' : (item.hasWorktree ? '#38bdf8' : 'rgba(148, 163, 184, 0.4)')
-                      }}
-                    />
-                    <span 
-                      className="truncate text-[11px]"
-                      style={{
-                        color: isWtActive ? 'var(--color-primary)' : (item.hasWorktree ? 'var(--text-main)' : 'rgba(148, 163, 184, 0.5)')
-                      }}
-                    >
-                      {item.branch}
+                    }}
+                  >
+                    <FolderOpen size={11} className="shrink-0" aria-hidden="true" />
+                    <span className={`truncate${item.isDirty ? ' is-dirty' : ''}`}>
+                      {getRelativeWtPath(item.wtPath, w.path)}
                     </span>
-                    <span className={`badge ${item.isMain ? 'badge-main' : item.hasWorktree ? 'badge-worktree' : 'badge-branch-inactive'} shrink-0 text-[9px] px-1 py-0`}>
-                      {item.isMain ? 'main' : item.hasWorktree ? 'wt' : 'git'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+                    {hasWtRunning && (
+                      <span
+                        className="ws-status-dot shrink-0"
+                        role="img"
+                        aria-label={wtRunningLabel}
+                        title={wtRunningLabel}
+                      />
+                    )}
+                  </button>
 
-            {/* Worktree Indented Path Row */}
-            {item.hasWorktree && item.wtPath && (
-              deletingWorktreePaths?.includes(item.wtPath) ? (
-                <div
-                  className={`tree-connector-wrapper ${isLast ? 'tree-item-last' : ''} opacity-60 animate-pulse pointer-events-none`}
-                  style={{ marginLeft: '32px' }}
-                >
-                  <div className="tree-connector" />
-                  <div className="tree-item-content">
-                    <div className="flex items-center gap-2 py-1 px-1.5 text-[10px] text-red-300 font-mono">
-                      <span className="h-2 w-2 rounded-full border border-red-400 border-t-transparent animate-spin shrink-0" />
-                      <span className="truncate">Removing worktree...</span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className={`tree-connector-wrapper ${isLast ? 'tree-item-last' : ''}`}
-                  style={{ marginLeft: '32px' }}
-                >
-                  <div className="tree-connector" />
-                  <div className="tree-item-content">
-                    <div
-                      className={`flex items-center justify-between py-0.5 px-1.5 rounded-md transition-all text-xs cursor-pointer group/item ${
-                        isWtActive ? 'font-semibold border' : ''
-                      }`}
-                      style={{
-                        backgroundColor: isWtActive 
-                          ? 'color-mix(in srgb, var(--color-primary) 10%, transparent)' 
-                          : 'transparent',
-                        borderColor: isWtActive 
-                          ? 'color-mix(in srgb, var(--color-primary) 20%, transparent)' 
-                          : 'transparent',
-                        color: isWtActive 
-                          ? 'var(--color-primary)' 
-                          : 'var(--text-muted)'
-                      }}
-                      onMouseOver={(e) => {
-                        if (!isWtActive) {
-                          e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)';
-                          e.currentTarget.style.color = 'var(--text-main)';
-                        }
-                      }}
-                      onMouseOut={(e) => {
-                        if (!isWtActive) {
-                          e.currentTarget.style.backgroundColor = 'transparent';
-                          e.currentTarget.style.color = 'var(--text-muted)';
-                        }
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (item.isMain) {
-                          onWorkspaceClick(w.id);
-                        } else {
-                          onWorktreeClick(w.id, item.wtPath!);
-                        }
-                      }}
+                  <div className="ws-row-actions">
+                    <button
+                      type="button"
+                      className="action-btn"
+                      onClick={(e) => { e.stopPropagation(); openTerminal(item.isMain ? w.name : `${w.name} (${item.branch})`, item.wtPath!, w.defaultShell); }}
+                      title={`Open terminal here (${w.defaultShell || 'default'})`}
                     >
-                      <div className="flex items-center gap-1.5 truncate flex-1 min-w-0" title={item.wtPath}>
-                        <div className="relative flex items-center shrink-0">
-                          <FolderOpen 
-                            size={10} 
-                            className="shrink-0"
-                            style={{
-                              color: isWtActive ? 'var(--color-primary)' : (item.isDirty ? '#f59e0b' : 'var(--text-muted)')
-                            }}
-                          />
-                          {hasWtRunning && (
-                            <span className="absolute -bottom-0.5 -right-0.5 ws-active-dot" style={{ width: '4px', height: '4px', boxShadow: '0 0 4px #10b981' }} title="Active processes running in terminal" />
-                          )}
-                        </div>
-                        <span 
-                          className="truncate text-[10px] font-mono opacity-80"
-                          style={{
-                            color: isWtActive ? 'var(--color-primary)' : (item.isDirty ? '#f59e0b' : 'var(--text-muted)')
-                          }}
-                        >
-                          {getRelativeWtPath(item.wtPath, w.path)}
-                        </span>
-
-                        {/* Compact process badges for worktree */}
-                        {isWtClaudeActive && (
-                          <span className="ws-active-process-badge ws-badge-claude shrink-0 scale-[0.85] origin-left" style={{ fontSize: '7px', height: '12px', padding: '0 3px' }} title="Claude Code running">
-                            Claude
-                          </span>
-                        )}
-                        {isWtGeminiActive && (
-                          <span className="ws-active-process-badge ws-badge-gemini shrink-0 scale-[0.85] origin-left" style={{ fontSize: '7px', height: '12px', padding: '0 3px' }} title="Gemini CLI running">
-                            Gemini
-                          </span>
-                        )}
-                        {isWtCursorActive && (
-                          <span className="ws-active-process-badge ws-badge-cursor shrink-0 scale-[0.85] origin-left" style={{ fontSize: '7px', height: '12px', padding: '0 3px' }} title="Cursor running">
-                            Cursor
-                          </span>
-                        )}
-                        {isWtSuperagentActive && (
-                          <span className="ws-active-process-badge ws-badge-superagent shrink-0 scale-[0.85] origin-left" style={{ fontSize: '7px', height: '12px', padding: '0 3px' }} title="Superagent running">
-                            Superagent
-                          </span>
-                        )}
-                        {isWtAgyActive && (
-                          <span className="ws-active-process-badge ws-badge-agy shrink-0 scale-[0.85] origin-left" style={{ fontSize: '7px', height: '12px', padding: '0 3px' }} title="Agy running">
-                            Agy
-                          </span>
-                        )}
-                        {isWtOpenCodeActive && (
-                          <span className="ws-active-process-badge ws-badge-opencode shrink-0 scale-[0.85] origin-left" style={{ fontSize: '7px', height: '12px', padding: '0 3px' }} title="OpenCode running">
-                            OpenCode
-                          </span>
-                        )}
-                      </div>
-
-                      <div className={`flex gap-1 shrink-0 ${isMobile ? '' : 'opacity-0 group-hover/item:opacity-100 transition-opacity duration-150'}`}>
-                        <button
-                          className="action-btn"
-                          onClick={(e) => { e.stopPropagation(); openTerminal(item.isMain ? w.name : `${w.name} (${item.branch})`, item.wtPath!, w.defaultShell); }}
-                          title={`Open terminal here (${w.defaultShell || 'default'})`}
-                        >
-                          <TerminalIcon size={10} />
-                        </button>
-                        {!item.isMain && (
-                          <button
-                            className="action-btn action-btn-danger"
-                            onClick={(e) => { e.stopPropagation(); handleRemoveWorktree(w.path, item.wtPath!); }}
-                            title="Delete worktree"
-                          >
-                            <Trash2 size={10} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                      <TerminalIcon size={11} />
+                    </button>
+                    {!item.isMain && (
+                      <button
+                        type="button"
+                        className="action-btn action-btn-danger"
+                        onClick={(e) => { e.stopPropagation(); handleRemoveWorktree(w.path, item.wtPath!); }}
+                        title="Delete worktree"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    )}
                   </div>
                 </div>
               )
@@ -606,20 +404,21 @@ function WorktreeList({
       })}
 
       {/* Expand / Collapse toggle */}
-      {isActive && hiddenCount > 0 && (
+      {hiddenCount > 0 && (
         <button
+          type="button"
           className="ws-branch-toggle"
           onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }}
         >
           {expanded ? (
             <>
-              <ChevronDown size={10} />
+              <ChevronDown size={11} />
               <span>Show less</span>
             </>
           ) : (
             <>
-              <ChevronRight size={10} />
-              <span>+{hiddenCount} more branch{hiddenCount > 1 ? 'es' : ''}</span>
+              <ChevronRight size={11} />
+              <span>{hiddenCount} more branch{hiddenCount > 1 ? 'es' : ''}</span>
             </>
           )}
         </button>
@@ -650,7 +449,6 @@ export function WorkspaceList({
   panelWorkspace = null,
   showSearch = false
 }: WorkspaceListProps): React.JSX.Element {
-  const isMobile = useIsMobile();
   const [search, setSearch] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
@@ -748,8 +546,15 @@ export function WorkspaceList({
         </div>
       )}
 
+      {/* Filtered count while searching; the list keeps its full height otherwise. */}
+      {showSearch && search.trim() !== '' && (
+        <div className="ws-search-count" role="status" aria-live="polite">
+          {displayedWorkspaces.length} of {workspaces.length}
+        </div>
+      )}
+
       {/* ── Workspace cards ── */}
-      <div className="workspace-list flex flex-col gap-1.5 px-3">
+      <div className="workspace-list flex flex-col">
         {(() => {
           const hasAnyActive = displayedWorkspaces.some(w => (panelWorkspace?.id === w.id) || (activeWorkspaceId === w.id));
           return displayedWorkspaces.map(w => {
@@ -761,21 +566,13 @@ export function WorkspaceList({
             const isDropdownOpen = openDropdownId === w.id;
 
             const runningProcesses = processIndex.get(w.id) || [];
-            const hasRunning = runningProcesses.length > 0;
-            const isClaudeActive = runningProcesses.some(p => p.isClaude);
-            const isGeminiActive = runningProcesses.some(p => p.isGemini);
-            const isCursorActive = runningProcesses.some(p => p.isCursor);
-            const isSuperagentActive = runningProcesses.some(p => p.isSuperagent);
-            const isAgyActive = runningProcesses.some(p => p.isAgy);
-            const isOpenCodeActive = runningProcesses.some(p => p.isOpenCode);
+            const runningLabel = `${Array.from(new Set(runningProcesses.map(p => p.name).filter(Boolean))).join(' · ') || 'Process'} running`;
 
             if (deletingWorkspacePaths?.includes(w.path)) {
               return (
-                <div key={w.id} className="ws-card animate-pulse pointer-events-none opacity-60 flex items-center justify-between py-3 px-3.5 border border-red-500/20 bg-red-500/5 rounded-lg">
-                  <div className="flex items-center gap-2 font-sans">
-                    <span className="h-3 w-3 rounded-full border-2 border-red-400 border-t-transparent animate-spin shrink-0" />
-                    <span className="text-[11px] font-semibold text-red-300">Removing {w.name}...</span>
-                  </div>
+                <div key={w.id} className="ws-card is-deleting pointer-events-none">
+                  <span className="ws-inline-spinner" aria-hidden="true" />
+                  <span className="truncate">Removing {w.name}…</span>
                 </div>
               );
             }
@@ -792,78 +589,44 @@ export function WorkspaceList({
                 } ${isDropdownOpen ? 'ws-card-dropdown-open' : ''} ${
                   isDimmed ? 'ws-card-dimmed' : ''
                 }`}
+                title={w.path}
                 onClick={() => onWorkspaceClick(w.id)}
                 style={!isActive && !isDropdownOpen && displayedWorkspaces.length > 12
-                  ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 96px' }
+                  ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 64px' }
                   : undefined}
               >
                 {/* Header row */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-medium truncate min-w-0 flex-1">
-                    <div className="relative flex items-center shrink-0">
-                      <Folder
-                        size={14}
-                        className="shrink-0"
-                        style={{
-                          color: isActive ? 'var(--color-primary)' : (hasDirtyChanges ? '#f59e0b' : 'var(--text-muted)')
-                        }}
-                      />
-                      {hasRunning && (
-                        <span className="absolute -bottom-0.5 -right-0.5 ws-active-dot" title="Active processes running in terminal" />
-                      )}
-                    </div>
+                    <Folder
+                      size={14}
+                      className="shrink-0"
+                      style={{ color: isActive ? 'var(--color-primary)' : 'var(--text-muted)' }}
+                    />
                     <span
-                      className="text-[12px] font-semibold tracking-wide truncate"
+                      className="text-[12px] font-semibold truncate"
                       style={{
                         color: isActive ? 'var(--color-primary)' : 'var(--text-main)'
                       }}
-                      title={w.path}
                     >
                       {w.name}
                     </span>
 
-                    {isActive && (
-                      <span className="ws-active-badge shrink-0" title="Active workspace tab">
-                        <Check size={9} strokeWidth={3} />
-                      </span>
+                    {hasDirtyChanges && (
+                      <span
+                        className="ws-dirty-dot shrink-0"
+                        role="img"
+                        aria-label={`${totalDirty} uncommitted change${totalDirty === 1 ? '' : 's'}`}
+                        title={`${totalDirty} uncommitted change${totalDirty === 1 ? '' : 's'}`}
+                      />
                     )}
-
-
-                    {/* Active processes badges */}
-                    {isClaudeActive && (
-                      <span className="ws-active-process-badge ws-badge-claude shrink-0" title="Claude Code running">
-                        Claude
-                      </span>
-                    )}
-                    {isGeminiActive && (
-                      <span className="ws-active-process-badge ws-badge-gemini shrink-0" title="Gemini CLI running">
-                        Gemini
-                      </span>
-                    )}
-                    {isCursorActive && (
-                      <span className="ws-active-process-badge ws-badge-cursor shrink-0" title="Cursor running">
-                        Cursor
-                      </span>
-                    )}
-                    {isSuperagentActive && (
-                      <span className="ws-active-process-badge ws-badge-superagent shrink-0" title="Superagent running">
-                        Superagent
-                      </span>
-                    )}
-                    {isAgyActive && (
-                      <span className="ws-active-process-badge ws-badge-agy shrink-0" title="Agy running">
-                        Agy
-                      </span>
-                    )}
-                    {isOpenCodeActive && (
-                      <span className="ws-active-process-badge ws-badge-opencode shrink-0" title="OpenCode running">
-                        OpenCode
-                      </span>
-                    )}
-                    {hasRunning && !isClaudeActive && !isGeminiActive && !isCursorActive && !isSuperagentActive && !isAgyActive && !isOpenCodeActive && (
-                      <span className="ws-active-process-badge ws-badge-general shrink-0" title={`${runningProcesses[0].name} running`}>
-                        Active
-                      </span>
+                    {runningProcesses.length > 0 && (
+                      <span
+                        className="ws-status-dot shrink-0"
+                        role="img"
+                        aria-label={runningLabel}
+                        title={runningLabel}
+                      />
                     )}
                   </div>
 
@@ -887,11 +650,9 @@ export function WorkspaceList({
                 <WorktreeList
                   w={w}
                   isActive={isActive}
-                  isMobile={isMobile}
                   activeTabId={activeTabId}
                   tabs={tabs}
                   terminalInstances={terminalInstances}
-                  workspaceActiveTab={workspaceActiveTab}
                   openTerminal={openTerminal}
                   handleRemoveWorktree={handleRemoveWorktree}
                   onWorkspaceClick={onWorkspaceClick}
