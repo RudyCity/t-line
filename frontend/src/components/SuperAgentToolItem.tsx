@@ -1,6 +1,19 @@
 import { useState } from 'react';
 import { ChevronRight, ChevronDown, FileCode, Search, Terminal, Wrench, Cpu, Check, Copy, Code2, Maximize2, Minimize2, Clapperboard, Film, Sliders, Scissors, CheckCircle2 } from 'lucide-react';
 import { studioControlChannel } from '../services/studioControlChannel';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
+import { useContextMenu } from './ui/useContextMenu';
+import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
+
+function stringifyToolPayload(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
 
 interface SuperAgentToolItemProps {
   msg: {
@@ -17,6 +30,7 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fullHeight, setFullHeight] = useState(false);
+  const toolMenu = useContextMenu<boolean>();
 
   let rawToolName = (msg.toolName || '').toLowerCase();
 
@@ -240,8 +254,50 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
   const hasResult = result !== undefined && result !== null;
   const isCompleted = hasResult || (msg.text && msg.text.includes('completed'));
 
+  const toolCallPayload = [
+    rawToolName || 'tool',
+    ...(displayTarget ? [`target: ${displayTarget}`] : []),
+    ...(hasArgs ? [`arguments:\n${stringifyToolPayload(args)}`] : []),
+  ].join('\n');
+  const resultPayload = stringifyToolPayload(result);
+
+  const toolMenuItems: ContextMenuItem[] = [
+    {
+      id: 'copy-tool-call',
+      label: 'Copy tool call',
+      icon: <Copy size={13} />,
+      shortcut: 'Ctrl+C',
+      onSelect: () => {
+        void copyTextToClipboard(toolCallPayload).then(copiedOk => {
+          if (copiedOk) announceCopied('Tool call disalin');
+        });
+      },
+    },
+    {
+      id: 'copy-tool-result',
+      label: 'Copy tool result',
+      icon: <Code2 size={13} />,
+      disabled: !hasResult,
+      onSelect: () => {
+        void copyTextToClipboard(resultPayload).then(copiedOk => {
+          if (copiedOk) announceCopied('Tool result disalin');
+        });
+      },
+    },
+    {
+      id: 'toggle-tool-details',
+      label: expanded ? 'Collapse details' : 'Show details',
+      icon: expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />,
+      dividerBefore: true,
+      onSelect: () => setExpanded(value => !value),
+    },
+  ];
+
   return (
-    <div className="py-0.5 px-1 font-mono text-[11px] w-full select-text">
+    <div
+      className="py-0.5 px-1 font-mono text-[11px] w-full select-text"
+      onContextMenu={event => toolMenu.openContextMenu(event, true)}
+    >
       {/* Clickable Compact Log Line */}
       <button
         type="button"
@@ -423,6 +479,16 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
             </div>
           )}
         </div>
+      )}
+      {toolMenu.contextMenu && (
+        <ContextMenu
+          x={toolMenu.contextMenu.x}
+          y={toolMenu.contextMenu.y}
+          title={info.action}
+          ariaLabel="Tool actions"
+          items={toolMenuItems}
+          onClose={toolMenu.closeContextMenu}
+        />
       )}
     </div>
   );

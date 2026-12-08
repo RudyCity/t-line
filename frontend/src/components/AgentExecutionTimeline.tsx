@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bot, ChevronDown, ChevronRight,
+import { AlertTriangle, Bot, ChevronDown, ChevronRight, Clock, Copy,
   ShieldAlert, Layers3 } from 'lucide-react';
 import { PermissionCard, type PendingPermission } from './SuperAgentInteractiveCards';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
+import { useContextMenu } from './ui/useContextMenu';
+import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 import type { SubAgentItem } from './SubAgentTerminalModal';
 import type { ConsoleMessage } from './SuperAgentMessageItem';
 import type { AssistantDraftTask, AssistantTaskTransitionEvent } from './AssistantTaskDraftApi';
@@ -184,6 +187,7 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
 }) {
   const [selected, setSelected] = useState('main');
   const [showAll, setShowAll] = useState(false);
+  const stepMenu = useContextMenu<TimelineStep>();
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'all'|'main'|'subagent'|'task'>('all');
   const [statusFilter, setStatusFilter] = useState<'all'|'active'|'review'|'completed'|'failed'>('all');
@@ -209,6 +213,49 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
   });
   const displayed = showAll ? focus.events : focus.events.slice(-30);
   const selectedTask = drafts.find(task => focus.id === 'task:' + task.taskId);
+
+  const formatStepTimestamp = (step: TimelineStep) =>
+    step.timestamp ? new Date(step.timestamp).toISOString() : '';
+
+  const buildStepMenuItems = (step: TimelineStep): ContextMenuItem[] => [
+    {
+      id: 'copy-step',
+      label: 'Copy step',
+      icon: <Copy size={13} />,
+      shortcut: 'Ctrl+C',
+      onSelect: () => {
+        const payload = [step.label, step.detail, formatStepTimestamp(step)]
+          .filter(Boolean)
+          .join('\n');
+        void copyTextToClipboard(payload).then(copied => {
+          if (copied) announceCopied('Langkah timeline disalin');
+        });
+      },
+    },
+    {
+      id: 'copy-step-details',
+      label: 'Copy step details',
+      icon: <Copy size={13} />,
+      disabled: !step.detail,
+      onSelect: () => {
+        void copyTextToClipboard(step.detail || '').then(copied => {
+          if (copied) announceCopied('Detail langkah disalin');
+        });
+      },
+    },
+    {
+      id: 'copy-step-timestamp',
+      label: 'Copy timestamp',
+      icon: <Clock size={13} />,
+      dividerBefore: true,
+      disabled: !step.timestamp,
+      onSelect: () => {
+        void copyTextToClipboard(formatStepTimestamp(step)).then(copied => {
+          if (copied) announceCopied('Timestamp disalin');
+        });
+      },
+    },
+  ];
   const canCancel = selectedTask && ['queued','running','planning'].includes(selectedTask.status);
   const canReconcile = selectedTask && (selectedTask.status === 'interrupted' ||
     (unverifiedTaskIds || []).includes(selectedTask.taskId));
@@ -311,7 +358,11 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
             </div>
             <ol aria-label={'Timeline for ' + focus.title} className="mt-2.5 space-y-1.5 border-l border-[var(--r-ui-color-border-subtle)] ml-2">
               {displayed.map(step => (
-                <li key={step.id} className="relative pl-3.5 pb-2 text-xs">
+                <li
+                  key={step.id}
+                  className="relative pl-3.5 pb-2 text-xs"
+                  onContextMenu={event => stepMenu.openContextMenu(event, step)}
+                >
                   <span className={'absolute -left-[4.5px] top-1 h-2 w-2 rounded-full ' +
                     (step.state === 'review' || step.state === 'failed' ? 'bg-amber-400 ring-2 ring-amber-400/20' :
                       step.state === 'running' ? 'bg-sky-400 ring-2 ring-sky-400/20 animate-pulse' :
@@ -375,6 +426,17 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
           </div>
         </div>
       </div>
+
+      {stepMenu.contextMenu && (
+        <ContextMenu
+          x={stepMenu.contextMenu.x}
+          y={stepMenu.contextMenu.y}
+          title={stepMenu.contextMenu.payload.label}
+          ariaLabel="Timeline step actions"
+          items={buildStepMenuItems(stepMenu.contextMenu.payload)}
+          onClose={stepMenu.closeContextMenu}
+        />
+      )}
     </section>
   );
 }

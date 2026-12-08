@@ -1,5 +1,6 @@
 import React from 'react';
 import { GitBranchIcon } from './GitBranchIcon';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
 
 interface TabTooltipProps {
   activeTooltip: {
@@ -74,114 +75,87 @@ export const TabContextMenu: React.FC<TabContextMenuProps> = ({
 }) => {
   if (!tabContextMenu) return null;
 
-  const targetTab = tabs.find(t => t.id === tabContextMenu.tabId);
-  const targetIndex = filteredTabs.findIndex(t => t.id === tabContextMenu.tabId);
+  const { tabId, x, y } = tabContextMenu;
+  const targetTab = tabs.find(t => t.id === tabId);
+  const targetIndex = filteredTabs.findIndex(t => t.id === tabId);
   const canMoveLeft = targetIndex > 0;
   const canMoveRight = targetIndex !== -1 && targetIndex < filteredTabs.length - 1;
 
+  const items: ContextMenuItem[] = [
+    { id: 'close-tab', label: 'Close Tab', onSelect: () => closeTerminal(tabId) },
+    { id: 'close-others', label: 'Close Other Tabs', onSelect: () => handleCloseOtherTabs(tabId) },
+    { id: 'close-all', label: 'Close All Tabs', onSelect: handleCloseAllTabs },
+  ];
+
+  let startsNewGroup = true;
+  if ((window as any).__TAURI__) {
+    items.push({
+      id: targetTab?.isDetached ? 'reattach-tab' : 'detach-tab',
+      label: targetTab?.isDetached ? 'Re-attach Tab' : 'Detach Tab (Dual Screen)',
+      dividerBefore: startsNewGroup,
+      onSelect: () => {
+        if (targetTab?.isDetached) onReattachTab?.(tabId);
+        else onDetachTab?.(tabId);
+      },
+    });
+    startsNewGroup = false;
+  }
+
+  if (canMoveLeft || canMoveRight) {
+    if (canMoveLeft) {
+      items.push({
+        id: 'move-left',
+        label: 'Move Tab Left',
+        dividerBefore: startsNewGroup,
+        onSelect: () => moveTab(tabId, 'left'),
+      });
+    }
+    if (canMoveRight) {
+      items.push({
+        id: 'move-right',
+        label: 'Move Tab Right',
+        dividerBefore: startsNewGroup && !canMoveLeft,
+        onSelect: () => moveTab(tabId, 'right'),
+      });
+    }
+    startsNewGroup = false;
+  }
+
+  if (targetTab?.type === 'terminal') {
+    items.push(
+      {
+        id: 'save-shortcut',
+        label: 'Save as Shortcut…',
+        dividerBefore: startsNewGroup,
+        onSelect: () => onSavePromptShortcut?.(tabId),
+      },
+      {
+        id: 'split-vertical',
+        label: 'Split Pane Vertically',
+        onSelect: () => {
+          setActiveTabId(tabId);
+          setTimeout(() => splitFocusedTerminal('vertical'), 50);
+        },
+      },
+      {
+        id: 'split-horizontal',
+        label: 'Split Pane Horizontally',
+        onSelect: () => {
+          setActiveTabId(tabId);
+          setTimeout(() => splitFocusedTerminal('horizontal'), 50);
+        },
+      }
+    );
+  }
+
   return (
-    <div 
-      className="terminal-ctx-menu"
-      style={{
-        position: 'fixed',
-        top: tabContextMenu.y,
-        left: tabContextMenu.x,
-        zIndex: 1000
-      }}
-    >
-      <button
-        onClick={() => closeTerminal(tabContextMenu.tabId)}
-        className="terminal-ctx-item"
-      >
-        <span className="terminal-ctx-label">Close Tab</span>
-      </button>
-      <button
-        onClick={() => handleCloseOtherTabs(tabContextMenu.tabId)}
-        className="terminal-ctx-item"
-      >
-        <span className="terminal-ctx-label">Close Other Tabs</span>
-      </button>
-      <button
-        onClick={handleCloseAllTabs}
-        className="terminal-ctx-item"
-      >
-        <span className="terminal-ctx-label">Close All Tabs</span>
-      </button>
-
-      {((window as any).__TAURI__) && (
-        <>
-          <div className="terminal-ctx-separator" />
-          {targetTab?.isDetached ? (
-            <button
-              onClick={() => onReattachTab?.(tabContextMenu.tabId)}
-              className="terminal-ctx-item"
-            >
-              <span className="terminal-ctx-label" style={{ color: 'var(--color-primary, #6366f1)' }}>Re-attach Tab</span>
-            </button>
-          ) : (
-            <button
-              onClick={() => onDetachTab?.(tabContextMenu.tabId)}
-              className="terminal-ctx-item"
-            >
-              <span className="terminal-ctx-label" style={{ color: 'var(--color-primary, #6366f1)' }}>Detach Tab (Dual Screen)</span>
-            </button>
-          )}
-        </>
-      )}
-
-      {(canMoveLeft || canMoveRight) && (
-        <>
-          <div className="terminal-ctx-separator" />
-          {canMoveLeft && (
-            <button
-              onClick={() => moveTab(tabContextMenu.tabId, 'left')}
-              className="terminal-ctx-item"
-            >
-              <span className="terminal-ctx-label">Move Tab Left</span>
-            </button>
-          )}
-          {canMoveRight && (
-            <button
-              onClick={() => moveTab(tabContextMenu.tabId, 'right')}
-              className="terminal-ctx-item"
-            >
-              <span className="terminal-ctx-label">Move Tab Right</span>
-            </button>
-          )}
-        </>
-      )}
-
-      {targetTab?.type === 'terminal' && (
-        <>
-          <div className="terminal-ctx-separator" />
-          <button
-            onClick={() => {
-              onSavePromptShortcut?.(tabContextMenu.tabId);
-            }}
-            className="terminal-ctx-item"
-          >
-            <span className="terminal-ctx-label" style={{ color: 'var(--color-primary, #6366f1)' }}>Save as Shortcut...</span>
-          </button>
-          <button
-            onClick={() => {
-              setActiveTabId(tabContextMenu.tabId);
-              setTimeout(() => splitFocusedTerminal('vertical'), 50);
-            }}
-            className="terminal-ctx-item"
-          >
-            <span className="terminal-ctx-label">Split Pane Vertically</span>
-          </button>
-          <button
-            onClick={() => {
-              setActiveTabId(tabContextMenu.tabId);
-              setTimeout(() => splitFocusedTerminal('horizontal'), 50);
-            }}
-            className="terminal-ctx-item"
-          >
-            <span className="terminal-ctx-label">Split Pane Horizontally</span>
-          </button>
-        </>
-      )}
-    </div>
+    <ContextMenu
+      x={x}
+      y={y}
+      title={targetTab?.name}
+      ariaLabel="Tab actions"
+      items={items}
+      onClose={() => window.dispatchEvent(new Event('tline-close-tab-menu'))}
+    />
   );
 };

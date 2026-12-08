@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { SearchAddon } from '@xterm/addon-search';
 import { ZoomIn, ZoomOut, Terminal as TerminalIcon, RefreshCw, ChevronDown } from 'lucide-react';
 import { Select } from './Form';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
 
 // ── Search Bar Sub-Component ──────────────────────────────────
 interface SearchBarProps {
@@ -319,22 +320,13 @@ interface ContextMenuProps {
 }
 
 export function TerminalContextMenu({ x, y, hasSelection, onCopy, onPaste, onSelectAll, onClear, onSearch, onClose }: ContextMenuProps) {
-  useEffect(() => {
-    const close = (e: MouseEvent) => {
-      if ((e.target as HTMLElement).closest('.terminal-ctx-menu') === null) {
-        onClose();
-      }
-    };
-    window.addEventListener('mousedown', close, true);
-    return () => window.removeEventListener('mousedown', close, true);
-  }, [onClose]);
-
-  const items = [
+  const items: ContextMenuItem[] = [
     {
+      id: 'copy',
       label: 'Copy',
       shortcut: 'Ctrl+C',
       disabled: !hasSelection,
-      onClick: onCopy,
+      onSelect: onCopy,
       icon: (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
@@ -342,22 +334,22 @@ export function TerminalContextMenu({ x, y, hasSelection, onCopy, onPaste, onSel
       )
     },
     {
+      id: 'paste',
       label: 'Paste',
       shortcut: 'Ctrl+V',
-      disabled: false,
-      onClick: onPaste,
+      onSelect: onPaste,
       icon: (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>
         </svg>
       )
     },
-    { separator: true },
     {
+      id: 'select-all',
       label: 'Select All',
       shortcut: 'Ctrl+A',
-      disabled: false,
-      onClick: onSelectAll,
+      dividerBefore: true,
+      onSelect: onSelectAll,
       icon: (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>
@@ -365,54 +357,29 @@ export function TerminalContextMenu({ x, y, hasSelection, onCopy, onPaste, onSel
       )
     },
     {
+      id: 'find',
       label: 'Find…',
       shortcut: 'Ctrl+⇧+F',
-      disabled: false,
-      onClick: onSearch,
+      onSelect: onSearch,
       icon: (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
         </svg>
       )
     },
-    { separator: true },
     {
+      id: 'clear',
       label: 'Clear',
-      shortcut: '',
-      disabled: false,
-      onClick: onClear,
       danger: true,
+      dividerBefore: true,
+      onSelect: onClear,
       icon: (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
         </svg>
       )
     }
-  ] as Array<{ separator?: boolean; label?: string; shortcut?: string; disabled?: boolean; danger?: boolean; onClick?: () => void; icon?: React.ReactNode }>;
+  ];
 
-  return (
-    <div
-      className="terminal-ctx-menu"
-      style={{ position: 'fixed', top: y, left: x, zIndex: 1000 }}
-    >
-      {items.map((item, i) =>
-        item.separator ? (
-          <div key={i} className="terminal-ctx-separator" />
-        ) : (
-          <button
-            key={i}
-            onClick={item.onClick}
-            disabled={item.disabled}
-            className={`terminal-ctx-item${item.danger ? ' danger' : ''}`}
-          >
-            <span className="terminal-ctx-icon">{item.icon}</span>
-            <span className="terminal-ctx-label">{item.label}</span>
-            {item.shortcut && (
-              <span className="terminal-ctx-shortcut">{item.shortcut}</span>
-            )}
-          </button>
-        )
-      )}
-    </div>
-  );
+  return <ContextMenu x={x} y={y} ariaLabel="Terminal actions" items={items} onClose={onClose} />;
 }

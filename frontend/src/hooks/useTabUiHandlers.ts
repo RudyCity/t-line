@@ -156,12 +156,14 @@ export function useTabUiHandlers({
     const timer = setTimeout(() => {
       window.addEventListener('click', closeMenu);
       window.addEventListener('contextmenu', closeMenu);
+      window.addEventListener('tline-close-tab-menu', closeMenu);
     }, 0);
 
     return () => {
       clearTimeout(timer);
       window.removeEventListener('click', closeMenu);
       window.removeEventListener('contextmenu', closeMenu);
+      window.removeEventListener('tline-close-tab-menu', closeMenu);
     };
   }, [tabContextMenu]);
 

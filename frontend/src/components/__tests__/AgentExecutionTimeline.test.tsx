@@ -158,4 +158,19 @@ describe('Per-agent timeline evidence and approval', () => {
     expect(screen.queryByRole('button', { name: /Allow Once/ })).toBeNull();
     expect(screen.queryByText('Action pending approval · Main Agent')).toBeNull();
   });
+
+  it('copies a timeline step from its right-click menu', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    render(<AgentExecutionTimeline messages={mainMessages} subagents={[]} drafts={[]}/>);
+
+    fireEvent.contextMenu(screen.getByText('read_files'));
+    expect(screen.getByRole('menu', { name: 'Timeline step actions' })).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('menuitem')[0]);
+
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toContain('read_files');
+  });
 });

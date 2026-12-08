@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { GitFileStatus } from './GitChanges';
 import { ConfirmModal, InputModal } from './Modals';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
 import { getAuthToken } from '../utils/tokenStorage';
 import { clearExplorerCache, fetchExplore, fetchFileContent, type TreeNode } from './fileExplorer/explorerApi';
 import { getFileIcon } from './fileExplorer/fileVisuals';
@@ -57,108 +58,54 @@ function ExplorerContextMenu({
   onNewFile,
   onNewFolder
 }: ExplorerContextMenuProps) {
-  useEffect(() => {
-    const close = (e: MouseEvent) => {
-      if ((e.target as HTMLElement).closest('.terminal-ctx-menu') === null) {
-        onClose();
-      }
-    };
-    window.addEventListener('mousedown', close, true);
-    return () => window.removeEventListener('mousedown', close, true);
-  }, [onClose]);
+  const items: ContextMenuItem[] = [
+    {
+      id: 'open',
+      label: selectedCount > 1
+        ? `Open ${selectedCount} Items`
+        : node.isDirectory
+        ? 'Open in Explorer'
+        : 'Reveal in Explorer',
+      icon: <FolderOpen size={13} />,
+      onSelect: onOpenExplorer,
+    },
+    {
+      id: 'copy-path',
+      label: selectedCount > 1 ? 'Copy Paths' : 'Copy Path',
+      icon: <Copy size={13} />,
+      onSelect: onCopyPath,
+    },
+    {
+      id: 'new-file',
+      label: 'New File',
+      icon: <FilePlus size={13} />,
+      dividerBefore: true,
+      onSelect: onNewFile,
+    },
+    {
+      id: 'new-folder',
+      label: 'New Folder',
+      icon: <FolderPlus size={13} />,
+      onSelect: onNewFolder,
+    },
+    {
+      id: 'rename',
+      label: 'Rename',
+      icon: <Edit2 size={13} />,
+      disabled: selectedCount !== 1,
+      onSelect: onRename,
+    },
+    {
+      id: 'delete',
+      label: selectedCount > 1 ? `Delete (${selectedCount} items)` : 'Delete',
+      icon: <Trash2 size={13} />,
+      danger: true,
+      dividerBefore: true,
+      onSelect: onDelete,
+    },
+  ];
 
-  return (
-    <div
-      className="terminal-ctx-menu"
-      style={{ position: 'fixed', top: y, left: x, zIndex: 1000 }}
-    >
-      <button
-        onClick={() => {
-          onOpenExplorer();
-          onClose();
-        }}
-        className="terminal-ctx-item"
-      >
-        <span className="terminal-ctx-icon">
-          <FolderOpen size={13} />
-        </span>
-        <span className="terminal-ctx-label">
-          {selectedCount > 1
-            ? `Open ${selectedCount} Items`
-            : node.isDirectory
-            ? 'Open in Explorer'
-            : 'Reveal in Explorer'}
-        </span>
-      </button>
-      <button
-        onClick={() => {
-          onCopyPath();
-          onClose();
-        }}
-        className="terminal-ctx-item"
-      >
-        <span className="terminal-ctx-icon">
-          <Copy size={13} />
-        </span>
-        <span className="terminal-ctx-label">
-          {selectedCount > 1 ? 'Copy Paths' : 'Copy Path'}
-        </span>
-      </button>
-      <div className="terminal-ctx-separator" />
-      <button
-        onClick={() => {
-          onNewFile();
-          onClose();
-        }}
-        className="terminal-ctx-item"
-      >
-        <span className="terminal-ctx-icon">
-          <FilePlus size={13} />
-        </span>
-        <span className="terminal-ctx-label">New File</span>
-      </button>
-      <button
-        onClick={() => {
-          onNewFolder();
-          onClose();
-        }}
-        className="terminal-ctx-item"
-      >
-        <span className="terminal-ctx-icon">
-          <FolderPlus size={13} />
-        </span>
-        <span className="terminal-ctx-label">New Folder</span>
-      </button>
-      <button
-        onClick={() => {
-          onRename();
-          onClose();
-        }}
-        className="terminal-ctx-item"
-        disabled={selectedCount !== 1}
-      >
-        <span className="terminal-ctx-icon">
-          <Edit2 size={13} />
-        </span>
-        <span className="terminal-ctx-label">Rename</span>
-      </button>
-      <div className="terminal-ctx-separator" />
-      <button
-        onClick={() => {
-          onDelete();
-          onClose();
-        }}
-        className="terminal-ctx-item danger"
-      >
-        <span className="terminal-ctx-icon">
-          <Trash2 size={13} />
-        </span>
-        <span className="terminal-ctx-label">
-          {selectedCount > 1 ? `Delete (${selectedCount} items)` : 'Delete'}
-        </span>
-      </button>
-    </div>
-  );
+  return <ContextMenu x={x} y={y} ariaLabel="File actions" items={items} onClose={onClose} />;
 }
 
 export function FileExplorer({
