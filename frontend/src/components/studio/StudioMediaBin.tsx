@@ -254,7 +254,8 @@ export function StudioMediaBin({
                       e.dataTransfer.setData(
                         'application/json',
                         JSON.stringify({
-                          assetId: item.id,
+                          assetId: item.assetId,
+                          layerId: item.layerId,
                           name: item.name,
                           kind: item.kind,
                           durationFrames: 90,

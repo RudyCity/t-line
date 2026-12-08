@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom';
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { StudioMultiTrackTimeline } from '../studio/StudioMultiTrackTimeline';
@@ -190,5 +191,68 @@ describe('StudioMultiTrackTimeline', () => {
     fireEvent.mouseUp(window);
 
     expect(onCompositionChange).toHaveBeenCalled();
+  });
+
+  it('commits a mute toggle exactly once under StrictMode', () => {
+    const onCompositionChange = vi.fn();
+
+    render(
+      <StrictMode>
+        <StudioMultiTrackTimeline
+          workspacePath="C:/workspace"
+          projectId="proj-1"
+          composition={mockComp}
+          currentFrame={0}
+          fps={30}
+          isPlaying={false}
+          onSeek={vi.fn()}
+          onTogglePlay={vi.fn()}
+          onCompositionChange={onCompositionChange}
+        />
+      </StrictMode>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle mute Audio 1' }));
+    expect(onCompositionChange).toHaveBeenCalledTimes(1);
+    expect(onCompositionChange.mock.calls[0][0].audioTracks[0].volume).toBe(0);
+  });
+
+  it('drops an audio asset with its real asset id and layer id', () => {
+    const onCompositionChange = vi.fn();
+    const assetId = 'audio-' + 'e'.repeat(64);
+
+    const { container } = render(
+      <StudioMultiTrackTimeline
+        workspacePath="C:/workspace"
+        projectId="proj-1"
+        composition={mockComp}
+        currentFrame={0}
+        fps={30}
+        isPlaying={false}
+        onSeek={vi.fn()}
+        onTogglePlay={vi.fn()}
+        onCompositionChange={onCompositionChange}
+      />
+    );
+
+    const lane = container.querySelector('[data-track-id="track-a1"]') as HTMLElement;
+    const dataTransfer = {
+      getData: () => JSON.stringify({
+        assetId,
+        layerId: 'audio-layer-1',
+        name: 'Voiceover',
+        kind: 'audio',
+        durationFrames: 30,
+      }),
+    };
+    fireEvent.drop(lane, { dataTransfer, clientX: 10 });
+
+    expect(onCompositionChange).toHaveBeenCalledTimes(1);
+    const composition = onCompositionChange.mock.calls[0][0];
+    expect(composition.audioTracks.some((track: { assetId: string }) => track.assetId === assetId)).toBe(true);
+    const audioClip = composition.tracks
+      .find((track: { id: string }) => track.id === 'track-a1')
+      .clips.find((clip: { assetId: string }) => clip.assetId === assetId);
+    expect(audioClip.layerId).toBe('audio-layer-1');
   });
 });

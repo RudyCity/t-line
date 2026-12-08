@@ -84,6 +84,7 @@ export function StudioMultiTrackTimeline({
   const [zoom, setZoom] = useState(1); // pixels per frame multiplier (default 1 = ~2px/frame)
   const [draggingPlayhead, setDraggingPlayhead] = useState(false);
   const timelineRulerRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   const pixelsPerFrame = useMemo(() => Math.max(0.5, Math.min(8, 2 * zoom)), [zoom]);
   const totalDuration = composition.durationFrames || 180;
@@ -246,6 +247,15 @@ export function StudioMultiTrackTimeline({
     };
   }, [draggingPlayhead, handleSeekFromClientX]);
 
+  // Keep an externally selected clip (assistant handoff) inside the visible lane area.
+  useEffect(() => {
+    if (!selectedClipId || !scrollAreaRef.current) return;
+    const element = scrollAreaRef.current.querySelector<HTMLElement>(`[data-clip-id="${selectedClipId}"]`);
+    if (element && typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [selectedClipId]);
+
   // Split selected clip or clip under playhead
   const handleSplitAtPlayhead = () => {
     let targetTrack: StudioMultiTrack | undefined;
@@ -316,25 +326,18 @@ export function StudioMultiTrackTimeline({
     }
   };
 
-  // Toggle track mute or lock with persistence
+  // Toggle track mute or lock and persist the projection. The mutation is issued
+  // from the handler, never from a state updater (React may run updaters twice).
   const toggleMute = (trackId: string) => {
-    setTracks(prev => {
-      const updated = prev.map(t => (t.id === trackId ? { ...t, muted: !t.muted } : t));
-      if (onCompositionChange) {
-        onCompositionChange(syncClipsToComposition(updated, composition));
-      }
-      return updated;
-    });
+    const updated = tracks.map(t => (t.id === trackId ? { ...t, muted: !t.muted } : t));
+    setTracks(updated);
+    onCompositionChange?.(syncClipsToComposition(updated, composition));
   };
 
   const toggleLock = (trackId: string) => {
-    setTracks(prev => {
-      const updated = prev.map(t => (t.id === trackId ? { ...t, locked: !t.locked } : t));
-      if (onCompositionChange) {
-        onCompositionChange(syncClipsToComposition(updated, composition));
-      }
-      return updated;
-    });
+    const updated = tracks.map(t => (t.id === trackId ? { ...t, locked: !t.locked } : t));
+    setTracks(updated);
+    onCompositionChange?.(syncClipsToComposition(updated, composition));
   };
 
   // Drag and drop media asset from Media Bin to track lane
@@ -397,9 +400,9 @@ export function StudioMultiTrackTimeline({
       }
 
       const newClip: StudioTrackClip = {
-        id: `clip-${media.kind}-${Date.now()}`,
+        id: `clip-${media.kind}-${crypto.randomUUID().slice(0, 12)}`,
         trackId: track.id,
-        layerId: `layer-${media.kind}-${Date.now()}`,
+        layerId: media.layerId || `layer-${media.kind}-${crypto.randomUUID().slice(0, 12)}`,
         assetId: media.assetId,
         kind: media.kind,
         name: media.name || `${media.kind} clip`,
@@ -644,7 +647,7 @@ export function StudioMultiTrackTimeline({
         </div>
 
         {/* Right Scrollable Timeline Tracks + Playhead Area */}
-        <div className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden custom-scrollbar relative bg-[#090a0f]">
+        <div ref={scrollAreaRef} className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden custom-scrollbar relative bg-[#090a0f]">
           <div style={{ width: `${timelineWidth}px` }} className="relative h-full flex flex-col">
             {/* Timecode Ruler */}
             <div
@@ -707,6 +710,7 @@ export function StudioMultiTrackTimeline({
                         key={clip.id}
                         role="button"
                         tabIndex={0}
+                        data-clip-id={clip.id}
                         aria-label={`Clip ${clip.name}`}
                         onClick={() => {
                           setSelectedClipId(clip.id);

@@ -73,6 +73,8 @@ export interface StudioComposition {
   layers: StudioLayer[];
   /** Canonical NLE multi-track layout v2 */
   tracks?: StudioMultiTrack[];
+  /** Layer ids owned by the timeline; tracked layers without an active clip stay hidden. */
+  trackedLayers?: string[];
   interactionGraph?: StudioInteractionGraph;
   effectStack?: StudioStackEntry[];
   stackBase?: Omit<StudioComposition, 'effectStack' | 'stackBase'>;
@@ -363,6 +365,14 @@ function authHeaders(): Record<string, string> {
 function url(workspace: string, path: string): string {
   if (!workspace.trim()) throw new Error('Select a local workspace first');
   return base + path + (path.includes('?') ? '&' : '?') + 'workspace=' + encodeURIComponent(workspace);
+}
+
+/** Authenticated SSE request for the canonical Core Studio event stream. */
+export function studioEventsRequest(workspace: string): { url: string; headers: Record<string, string> } {
+  return {
+    url: url(workspace, '/events'),
+    headers: { ...authHeaders(), Accept: 'text/event-stream' },
+  };
 }
 async function motionFetch(workspace: string, path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url(workspace, path), {

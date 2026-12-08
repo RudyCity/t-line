@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useState, useRef } from 'react';
 import { STUDIO_DISPLAY_NAME } from '../services/studioBranding';
 import { useStudioState } from './studio/useStudioState';
 import { useStudioLayoutResize } from './studio/useStudioLayoutResize';
@@ -25,7 +25,7 @@ import { StudioInteractionPanel } from './StudioInteractionPanel';
 import { StudioVideoToCodePanel } from './StudioVideoToCodePanel';
 import { StudioCodeToVideoPanel } from './StudioCodeToVideoPanel';
 import { studioApi, type StudioLayer, type StudioProperty } from '../services/studioApi';
-import { studioControlChannel } from '../services/studioControlChannel';
+import { useStudioControlActions, type StudioControlPanel } from './studio/useStudioControlActions';
 import type { StudioTrackClip } from '../services/studioControlTypes';
 import { DEFAULT_MOTION_VIEWPORT } from '../services/studioViewport';
 import { StudioContextMenu, type StudioMenuItem } from './studio/StudioContextMenu';
@@ -85,6 +85,12 @@ export function StudioTab({ workspacePath, isActive }: Props) {
     title?: string;
     items: StudioMenuItem[];
   } | null>(null);
+  const handleControlPanel = useCallback((panel: StudioControlPanel) => {
+    if (panel === 'media' || panel === 'effects' || panel === 'audio') {
+      setDrawerOpen(true);
+      setActiveRailTab(panel);
+    }
+  }, []);
 
   // Context Menu Handlers across all Studio areas
   const handleLayerContextMenu = (e: React.MouseEvent, layer: StudioLayer) => {
@@ -411,46 +417,13 @@ export function StudioTab({ workspacePath, isActive }: Props) {
     });
   };
 
-  // Wire up desktop Studio control channel for assistant coordination
-  useEffect(() => {
-    return studioControlChannel.onAction(act => {
-      if (act.workspacePath !== workspacePath) return;
-      if (act.type === 'open_project') {
-        s.setSelectedId(act.projectId);
-      } else if (act.type === 'seek_timecode') {
-        if (act.projectId && act.projectId !== 'active' && act.projectId !== s.project?.id) {
-          s.setSelectedId(act.projectId);
-        }
-        if (act.frame !== undefined) {
-          s.setPlaying(false);
-          s.setFrame(act.frame);
-        } else if (act.timeSeconds !== undefined && s.fps > 0) {
-          s.setPlaying(false);
-          s.setFrame(Math.round(act.timeSeconds * s.fps));
-        }
-      } else if (act.type === 'select_clip') {
-        if (act.projectId && act.projectId !== 'active' && act.projectId !== s.project?.id) {
-          s.setSelectedId(act.projectId);
-        }
-        if (act.clipId) {
-          setSelectedTimelineClipId(act.clipId);
-        }
-        if (act.layerId) {
-          s.setSelectedLayer(act.layerId);
-        }
-      }
-    }, { replayRecent: true });
-  }, [workspacePath, s.fps, s.project?.id]);
-
-  // Broadcast project revision updates to desktop channel
-  useEffect(() => {
-    if (s.project) {
-      studioControlChannel.emitEvent(workspacePath, s.project.id, 'project_revision_changed', {
-        revision: s.project.revision,
-        projectName: s.project.name,
-      });
-    }
-  }, [workspacePath, s.project?.id, s.project?.revision]);
+  // Desktop Studio control: project switch, playhead seek, clip highlight, panel focus.
+  useStudioControlActions({
+    workspacePath,
+    state: s,
+    onSelectClip: setSelectedTimelineClipId,
+    onSelectPanel: handleControlPanel,
+  });
 
   if (!workspacePath) {
     return (
@@ -1142,6 +1115,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
 
           {/* Bottom Dock: Multi-Track Timeline & Audio */}
           <div
+            data-studio-timeline-dock
             className="studio-timeline-dock flex flex-col shrink-0 overflow-y-auto bg-[#0e1017]"
             style={{ height: `${layout.timelineHeight}px` }}
           >

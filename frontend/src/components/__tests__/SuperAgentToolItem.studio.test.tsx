@@ -11,6 +11,7 @@ describe('SuperAgentToolItem - Studio Integration', () => {
 
   afterEach(() => {
     cleanup();
+    studioControlChannel.reset();
   });
 
   it('renders Studio Edit tool with receipt details and focus button', () => {
@@ -68,12 +69,12 @@ describe('SuperAgentToolItem - Studio Integration', () => {
     );
   });
 
-  it('maps studioId when projectId is omitted and supports dispatched delivery', () => {
+  it('maps studioId when projectId is omitted and reports queued delivery', () => {
     const emitSpy = vi.spyOn(studioControlChannel, 'emitAction');
 
     const msg = {
       role: 'tool' as const,
-      text: 'Desktop focus dispatched',
+      text: 'Desktop focus queued',
       toolName: 'studio_desktop_focus',
       args: {
         studioId: 'proj-video-2',
@@ -81,7 +82,7 @@ describe('SuperAgentToolItem - Studio Integration', () => {
       },
       result: {
         success: true,
-        delivery: 'dispatched',
+        delivery: 'queued',
         studioId: 'proj-video-2',
         action: {
           type: 'open_project',
@@ -94,7 +95,7 @@ describe('SuperAgentToolItem - Studio Integration', () => {
     render(<SuperAgentToolItem msg={msg} />);
     fireEvent.click(screen.getByRole('button', { name: /Show Studio Focus tool details/i }));
 
-    expect(screen.getByText('dispatched')).toBeDefined();
+    expect(screen.getByText('queued')).toBeDefined();
 
     const focusBtn = screen.getByRole('button', { name: /Focus in Studio/i });
     fireEvent.click(focusBtn);
@@ -162,15 +163,15 @@ describe('SuperAgentToolItem - Studio Integration', () => {
     );
   });
 
-  it('renders Auto-applied to Studio badge when delivery is dispatched', () => {
+  it('renders queued badge when no mounted Studio tab handled the action', () => {
     const msg = {
       role: 'tool' as const,
-      text: 'Studio desktop view updated',
+      text: 'Studio desktop action queued',
       toolName: 'studio_desktop_focus',
       args: { projectId: 'proj-video-1' },
       result: {
         success: true,
-        delivery: 'dispatched',
+        delivery: 'queued',
         projectId: 'proj-video-1',
         action: {
           type: 'open_project',
@@ -182,6 +183,6 @@ describe('SuperAgentToolItem - Studio Integration', () => {
 
     render(<SuperAgentToolItem msg={msg} />);
     fireEvent.click(screen.getByRole('button', { name: /Show Studio Focus tool details/i }));
-    expect(screen.getByText('Auto-applied to Studio')).toBeInTheDocument();
+    expect(screen.getByText('Queued — open Studio tab to apply')).toBeInTheDocument();
   });
 });

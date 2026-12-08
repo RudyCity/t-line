@@ -72,6 +72,27 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
     }
   }
 
+  // A dispatched Studio action counts as delivered only after a mounted Studio tab
+  // handled it. The Core result alone cannot prove the desktop applied anything.
+  const studioAction = (() => {
+    const candidate =
+      (args && typeof args === 'object' ? (args as { action?: unknown }).action : null) ??
+      (result && typeof result === 'object' ? (result as { action?: unknown }).action : null);
+    if (!candidate || typeof candidate !== 'object' || typeof (candidate as { type?: unknown }).type !== 'string') return null;
+    const type = (candidate as { type: string }).type;
+    const workspacePath = (candidate as { workspacePath?: string }).workspacePath ?? '';
+    const projectId = (candidate as { projectId?: string }).projectId ?? '';
+    const receipt = [...studioControlChannel.getRecentReceipts()]
+      .reverse()
+      .find(entry => {
+        const action = entry.action as { type: string; workspacePath: string; projectId?: string };
+        return action.type === type &&
+          action.workspacePath === workspacePath &&
+          (action.projectId ?? '') === projectId;
+      });
+    return { type, delivered: Boolean(receipt && receipt.handlerCount > 0) };
+  })();
+
   const getToolDetails = () => {
     const actionName = rawToolName.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
@@ -364,9 +385,13 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
                   <Clapperboard className="w-3.5 h-3.5 text-cyan-400" />
                   Studio Workstation Action
                 </span>
-                {result?.delivery === 'dispatched' && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/40 text-emerald-200 border border-emerald-700/50 font-mono">
-                    dispatched
+                {studioAction && (
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
+                    studioAction.delivered
+                      ? 'bg-emerald-900/40 text-emerald-200 border-emerald-700/50'
+                      : 'bg-amber-900/40 text-amber-200 border-amber-700/50'
+                  }`}>
+                    {studioAction.delivered ? 'delivered' : 'queued'}
                   </span>
                 )}
                 {result?.receipt && (
@@ -395,10 +420,16 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
               )}
 
               <div className="pt-1 flex flex-wrap items-center gap-2">
-                {result?.delivery === 'dispatched' && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/40 text-emerald-300 border border-emerald-600/40 text-[10px] font-sans font-medium">
-                    <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />
-                    <span>Auto-applied to Studio</span>
+                {studioAction && (
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-sans font-medium ${
+                    studioAction.delivered
+                      ? 'bg-emerald-900/40 text-emerald-300 border-emerald-600/40'
+                      : 'bg-amber-900/40 text-amber-200 border-amber-600/40'
+                  }`}>
+                    {studioAction.delivered
+                      ? <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />
+                      : <Clapperboard className="w-2.5 h-2.5 text-amber-300" />}
+                    <span>{studioAction.delivered ? 'Handled by Studio tab' : 'Queued — open Studio tab to apply'}</span>
                   </span>
                 )}
                 {(() => {

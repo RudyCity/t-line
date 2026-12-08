@@ -155,4 +155,41 @@ describe('studioClipEdits', () => {
     expect(synced.audioTracks).toBeDefined();
     expect(synced.audioTracks![0].assetId).toBe('asset-wav-1');
   });
+
+  const layerComp = (): StudioComposition => ({
+    background: '#000000',
+    fps: { numerator: 30, denominator: 1 },
+    durationFrames: 60,
+    width: 1920,
+    height: 1080,
+    layers: [
+      { id: 'layer-1', kind: 'rect', x: 0, y: 0, width: 10, height: 10, rotation: 0, opacity: 1, fill: '#FFFFFF', tracks: [] },
+      { id: 'layer-2', kind: 'rect', x: 0, y: 0, width: 10, height: 10, rotation: 0, opacity: 1, fill: '#FFFFFF', tracks: [] },
+    ],
+    tracks: initialTracks,
+    audioTracks: [{ assetId: 'audio-' + 'a'.repeat(64), startFrame: 0, volume: 1 }],
+  });
+
+  it('clears stale audio when the audio lane is emptied and silences a muted lane', () => {
+    const cleared = syncClipsToComposition([{ ...initialTracks[1], clips: [] }], layerComp());
+    expect(cleared.audioTracks).toEqual([]);
+    expect('audio' in cleared).toBe(false);
+
+    const muted = syncClipsToComposition([{ ...initialTracks[1], muted: true }], layerComp());
+    expect(muted.audioTracks?.[0].volume).toBe(0);
+
+    const legacyAudio = syncClipsToComposition(initialTracks, {
+      ...layerComp(),
+      audio: { assetId: 'audio-' + 'b'.repeat(64), startFrame: 0, volume: 1 },
+    });
+    expect('audio' in legacyAudio).toBe(false);
+    expect(legacyAudio.audioTracks).toHaveLength(1);
+  });
+
+  it('keeps a layer owned by the timeline after its last clip is deleted', () => {
+    const deletedTracks = deleteClip(initialTracks, 'v1', 'clip-1');
+    const synced = syncClipsToComposition(deletedTracks, layerComp());
+    expect(synced.trackedLayers).toEqual(expect.arrayContaining(['layer-1', 'layer-2']));
+    expect(synced.tracks?.find(t => t.id === 'v1')?.clips).toHaveLength(1);
+  });
 });

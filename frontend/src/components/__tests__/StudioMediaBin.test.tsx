@@ -149,4 +149,34 @@ describe('StudioMediaBin', () => {
     fireEvent.click(screen.getByRole('button', { name: /Media/i }));
     expect(screen.getByText('No media assets found')).toBeInTheDocument();
   });
+
+  it('drags an asset with its real asset id and layer id', () => {
+    const payloads: string[] = [];
+    const dataTransfer = {
+      effectAllowed: '',
+      setData: (_type: string, value: string) => {
+        payloads.push(value);
+      },
+    };
+
+    render(
+      <StudioMediaBin
+        workspacePath="C:/workspace"
+        project={mockProject}
+        busy={false}
+        selectedLayer={null}
+        onSelectLayer={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Media/i }));
+    fireEvent.dragStart(screen.getByText('Hero Graphic'), { dataTransfer });
+
+    expect(payloads).toHaveLength(1);
+    const payload = JSON.parse(payloads[0]);
+    expect(payload.kind).toBe('image');
+    expect(payload.assetId).toBe('asset-img-001');
+    expect(payload.layerId).toBe('layer-img-1');
+    expect(dataTransfer.effectAllowed).toBe('copy');
+  });
 });

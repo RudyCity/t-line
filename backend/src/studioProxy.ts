@@ -178,7 +178,9 @@ export function createStudioProxyRouter(options: StudioProxyOptions = {}): Route
     const upstream = http.request({
       hostname: '127.0.0.1', port: options.upstreamPort ?? resolveSuperAgentCorePort(),
       path: targetPath, method: req.method, headers,
-      timeout: route === '/generate' || route === '/saas-promo' || route === '/trace-image' || route.endsWith('/bundle') ||
+      // Event streams hold the connection open; every other route is bounded.
+      timeout: route === '/events' ? 0 :
+        route === '/generate' || route === '/saas-promo' || route === '/trace-image' || route.endsWith('/bundle') ||
         route.includes('/upscale') ||
         route === '/storyboard/plan' || route === '/storyboard/render' || route.endsWith('/revise') ||
         route.includes('/exports/') || route.endsWith('/vision-review') || route.endsWith('/vision-repair')

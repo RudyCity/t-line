@@ -2,6 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import { StudioTab } from '../StudioTab';
 import { studioApi, type StudioProject } from '../../services/studioApi';
+import { studioControlChannel } from '../../services/studioControlChannel';
 import { evaluateLayer, evaluateTrack, makeKeyframeTrack } from '../../services/studioScene';
 
 vi.mock('../../services/studioApi', () => ({
@@ -708,5 +709,60 @@ describe('Native T-Line Studio Studio editor', () => {
     expect(screen.getByLabelText('Studio layers')).toBeInTheDocument();
     expect(screen.getByLabelText('Layer inspector')).toBeInTheDocument();
     expect(screen.getByLabelText('Studio timeline')).toBeInTheDocument();
+  });
+});
+
+describe('Studio desktop control handoff', () => {
+  afterEach(() => {
+    cleanup();
+    studioControlChannel.reset();
+  });
+
+  it('seeks the mounted timeline from an assistant timecode action', async () => {
+    render(<StudioTab workspacePath="D:/projects/studio" isActive />);
+    await screen.findByText('Choose a scene to edit');
+    fireEvent.change(screen.getByLabelText('Select Studio project'), { target: { value: id } });
+    await screen.findByDisplayValue('Product intro');
+
+    act(() => {
+      studioControlChannel.dispatchAction({
+        type: 'seek_timecode',
+        workspacePath: 'D:/projects/studio',
+        projectId: id,
+        frame: 45,
+      });
+    });
+
+    expect(await screen.findByText('00:01:15')).toBeInTheDocument();
+  });
+
+  it('highlights a clip selected by the assistant and ignores foreign workspaces', async () => {
+    render(<StudioTab workspacePath="D:/projects/studio" isActive />);
+    await screen.findByText('Choose a scene to edit');
+    fireEvent.change(screen.getByLabelText('Select Studio project'), { target: { value: id } });
+    await screen.findByDisplayValue('Product intro');
+
+    act(() => {
+      studioControlChannel.dispatchAction({
+        type: 'select_clip',
+        workspacePath: 'D:/projects/studio',
+        projectId: id,
+        clipId: 'clip-layer-title',
+      });
+    });
+
+    const clip = document.querySelector('[data-clip-id="clip-layer-title"]');
+    expect(clip).not.toBeNull();
+    expect(clip?.className).toContain('ring-2');
+
+    act(() => {
+      studioControlChannel.dispatchAction({
+        type: 'select_clip',
+        workspacePath: 'D:/projects/other',
+        projectId: id,
+        clipId: 'clip-layer-missing',
+      });
+    });
+    expect(document.querySelector('[data-clip-id="clip-layer-missing"]')).toBeNull();
   });
 });

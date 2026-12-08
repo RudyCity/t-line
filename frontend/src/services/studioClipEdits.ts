@@ -284,7 +284,7 @@ export function deleteClip(
 
 /**
  * Synchronize the multi-track clip arrangement back to canonical StudioComposition.
- * Reconciles composition duration, audio tracks, and layer visibility/bounds.
+ * Reconciles duration, timeline ownership (tracked layers) and audio tracks.
  */
 export function syncClipsToComposition(
   tracks: StudioMultiTrack[],
@@ -304,16 +304,37 @@ export function syncClipsToComposition(
   comp.durationFrames = Math.max(1, maxEndFrame);
   comp.tracks = structuredClone(tracks);
 
-  // Reconcile audio tracks
-  const audioTrack = tracks.find(t => t.kind === 'audio');
-  if (audioTrack && audioTrack.clips.length > 0) {
-    comp.audioTracks = audioTrack.clips.map(c => ({
-      assetId: c.assetId || '',
-      startFrame: c.startFrame,
-      volume: c.volume ?? 1,
-      role: c.name.toLowerCase().includes('voice') ? 'voiceover' : 'music',
-    }));
+  // Layers placed on the timeline stay owned by it: deleting their last clip must
+  // hide them, not silently restore full-duration fallback rendering.
+  const existingLayerIds = new Set(comp.layers.map(layer => layer.id));
+  const tracked = new Set<string>();
+  for (const layerId of comp.trackedLayers ?? []) {
+    if (existingLayerIds.has(layerId)) tracked.add(layerId);
   }
+  // Carry ownership from the arrangement we are replacing, so deleting the last
+  // clip of a layer cannot quietly un-track it in the same transaction.
+  for (const track of currentComp.tracks ?? []) {
+    for (const clip of track.clips) {
+      if (clip.layerId && existingLayerIds.has(clip.layerId)) tracked.add(clip.layerId);
+    }
+  }
+  for (const track of tracks) {
+    for (const clip of track.clips) {
+      if (clip.layerId && existingLayerIds.has(clip.layerId)) tracked.add(clip.layerId);
+    }
+  }
+  comp.trackedLayers = [...tracked];
+
+  // Reconcile audio tracks. The projection is authoritative: an empty lane must
+  // clear previously attached audio, and a muted lane must null the export mix.
+  const audioTrack = tracks.find(t => t.kind === 'audio');
+  delete comp.audio;
+  comp.audioTracks = (audioTrack?.clips ?? []).map(clip => ({
+    assetId: clip.assetId || '',
+    startFrame: clip.startFrame,
+    volume: audioTrack?.muted ? 0 : (clip.volume ?? 1),
+    role: clip.name.toLowerCase().includes('voice') ? 'voiceover' : 'music',
+  }));
 
   return comp;
 }
