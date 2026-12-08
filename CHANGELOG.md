@@ -1,3 +1,12 @@
+## [1.3.826] - 2026-12-08
+
+### Renderer time zone reaches Core's per-step time context
+
+- **The gap**: Core injects a per-step 	ime-context block (instant, zone, elapsed), but only the desktop knows which zone its user actually reads. Without it the block used the Core host zone, so a user working in another zone saw timestamps that were not their clock.
+- **One field on the prompt payload**: createSendHandler.ts adds rowserTimeZone (Intl.DateTimeFormat().resolvedOptions().timeZone, resolved once, guarded by try/catch) to the WebSocket prompt message. Nothing else in the send path changes.
+- **Forwarded verbatim, validated by Core**: superAgentBridge.ts copies a non-empty string rowserTimeZone into the /api/chat body. Core re-validates it as an IANA zone and falls back to the host zone, so an empty or unknown value is omitted rather than guessed - the bridge never invents a zone.
+- **Result**: the block reads Browser time zone for this request: Asia/Jakarta. Interpret otherwise-unqualified dates and times in this zone. and the timestamp is rendered in that zone.
+- **Verification**: backend 	sc --noEmit exits 0; frontend superAgentSessionReady + pendingSendWatchdog + superAgentLifecycleError 13/13 and SuperAgentConsole.smoke 6/6; atchet:file-length --check clean.
 ## [1.3.825] - 2026-12-08
 
 ### Dedicated Studio Agent Chat on Its Own Session
