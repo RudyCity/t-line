@@ -274,6 +274,7 @@ export function SuperAgentHistorySidebar({
           openContextMenuFromKeyboard(event, sessionMenu.openContextMenuAt, session);
         }}
         tabIndex={0}
+        aria-haspopup="menu"
         className={`app-context-target group relative flex items-center justify-between p-2 rounded-lg cursor-pointer transition ${
           isActive
             ? 'bg-[var(--color-primary-glow)] text-[var(--text-main)] font-medium border border-[var(--color-primary)]/30'
@@ -537,6 +538,7 @@ export function SuperAgentHistorySidebar({
           title={cleanSessionTitle(sessionMenu.contextMenu.payload.title)}
           ariaLabel="Chat history actions"
           items={buildSessionMenuItems(sessionMenu.contextMenu.payload)}
+          initialActiveFirst={sessionMenu.contextMenu.viaKeyboard}
           onClose={sessionMenu.closeContextMenu}
         />
       )}

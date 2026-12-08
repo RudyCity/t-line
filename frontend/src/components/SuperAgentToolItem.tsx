@@ -488,6 +488,7 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
           title={info.action}
           ariaLabel="Tool actions"
           items={toolMenuItems}
+          initialActiveFirst={toolMenu.contextMenu.viaKeyboard}
           onClose={toolMenu.closeContextMenu}
         />
       )}

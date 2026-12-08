@@ -364,6 +364,7 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
                   onContextMenu={event => stepMenu.openContextMenu(event, step)}
                   onKeyDown={event => openContextMenuFromKeyboard(event, stepMenu.openContextMenuAt, step)}
                   tabIndex={0}
+                  aria-haspopup="menu"
                 >
                   <span className={'absolute -left-[4.5px] top-1 h-2 w-2 rounded-full ' +
                     (step.state === 'review' || step.state === 'failed' ? 'bg-amber-400 ring-2 ring-amber-400/20' :
@@ -436,6 +437,7 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
           title={stepMenu.contextMenu.payload.label}
           ariaLabel="Timeline step actions"
           items={buildStepMenuItems(stepMenu.contextMenu.payload)}
+          initialActiveFirst={stepMenu.contextMenu.viaKeyboard}
           onClose={stepMenu.closeContextMenu}
         />
       )}

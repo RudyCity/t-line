@@ -150,6 +150,21 @@ export function useTabUiHandlers({
   }, [tabContextMenu]);
 
   useEffect(() => {
+    const openFromKeyboard = (event: Event) => {
+      const detail = (event as CustomEvent<{ tabId?: string; x?: number; y?: number }>).detail;
+      if (!detail?.tabId) return;
+      setActiveTooltip(null);
+      setTabContextMenu({
+        x: detail.x ?? 0,
+        y: detail.y ?? 0,
+        tabId: detail.tabId,
+      });
+    };
+    window.addEventListener('tline-open-tab-menu', openFromKeyboard);
+    return () => window.removeEventListener('tline-open-tab-menu', openFromKeyboard);
+  }, []);
+
+  useEffect(() => {
     if (!tabContextMenu) return;
     const closeMenu = () => setTabContextMenu(null);
     

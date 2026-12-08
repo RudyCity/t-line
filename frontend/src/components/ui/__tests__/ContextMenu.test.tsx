@@ -76,6 +76,23 @@ describe('ContextMenu', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('starts on the first enabled action when opened from the keyboard', () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    const items: ContextMenuItem[] = [
+      { id: 'disabled-first', label: 'Unavailable', disabled: true, onSelect: vi.fn() },
+      ...buildItems(onSelect),
+    ];
+    render(<ContextMenu x={10} y={10} items={items} initialActiveFirst onClose={onClose} />);
+
+    const menu = screen.getByRole('menu');
+    expect(menu.getAttribute('aria-activedescendant')).toContain('copy');
+
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('clamps to the viewport when opened near the bottom-right edge', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 200 });

@@ -14,6 +14,7 @@ import {
 import { GitFileStatus } from './GitChanges';
 import { ConfirmModal, InputModal } from './Modals';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
+import { contextMenuAnchorFromElement } from './ui/useContextMenu';
 import { getAuthToken } from '../utils/tokenStorage';
 import { clearExplorerCache, fetchExplore, fetchFileContent, type TreeNode } from './fileExplorer/explorerApi';
 import { getFileIcon } from './fileExplorer/fileVisuals';
@@ -206,6 +207,17 @@ export function FileExplorer({
       }
     });
     setContextMenu({ x: e.clientX, y: e.clientY, node });
+  }, []);
+
+  const handleContextMenuKey = useCallback((node: TreeNode, element: HTMLElement) => {
+    setSelectedNodes(prev => {
+      const exists = prev.some(n => n.path === node.path);
+      if (exists) return prev;
+      lastClickedPathRef.current = node.path;
+      return [{ path: node.path, name: node.name, isDirectory: node.isDirectory }];
+    });
+    const { x, y } = contextMenuAnchorFromElement(element);
+    setContextMenu({ x, y, node });
   }, []);
 
   // Keep onRefresh in a ref so it never causes load() to be recreated.
@@ -542,6 +554,7 @@ export function FileExplorer({
                    changedFiles={changedFiles}
                    refreshTrigger={combinedTrigger}
                    onContextMenu={handleContextMenu}
+                   onContextMenuKey={handleContextMenuKey}
                    selectedPaths={selectedPaths}
                    onItemClick={handleItemClick}
                    activeFilePath={activeFilePath}

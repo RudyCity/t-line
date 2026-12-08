@@ -688,6 +688,7 @@ export function GitChanges({
                             onContextMenu={event => fileMenu.openContextMenu(event, file)}
                             onKeyDown={event => openContextMenuFromKeyboard(event, fileMenu.openContextMenuAt, file)}
                             tabIndex={0}
+                            aria-haspopup="menu"
                             title={file.path}
                           >
                             <StatusIcon status={file.status} />
@@ -763,6 +764,7 @@ export function GitChanges({
                             onContextMenu={event => fileMenu.openContextMenu(event, file)}
                             onKeyDown={event => openContextMenuFromKeyboard(event, fileMenu.openContextMenuAt, file)}
                             tabIndex={0}
+                            aria-haspopup="menu"
                             title={file.path}
                           >
                             <StatusIcon status={file.status} />
@@ -870,6 +872,7 @@ export function GitChanges({
           title={fileMenu.contextMenu.payload.path.split(/[/\\]/).pop() || fileMenu.contextMenu.payload.path}
           ariaLabel="Git file actions"
           items={buildFileMenuItems(fileMenu.contextMenu.payload)}
+          initialActiveFirst={fileMenu.contextMenu.viaKeyboard}
           onClose={fileMenu.closeContextMenu}
         />
       )}

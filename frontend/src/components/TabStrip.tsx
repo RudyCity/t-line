@@ -5,6 +5,7 @@ import { NewTerminalButton } from './NewTerminalButton';
 import { TabsDropdown } from './TabsDropdown';
 import { tabProfileId } from './browser/browserTypes';
 import { getShellMeta, isCustomShell } from '../utils/shellUtils';
+import { contextMenuAnchorFromElement, isContextMenuKey } from './ui/useContextMenu';
 import { STUDIO_DISPLAY_NAME } from '../services/studioBranding';
 import type { BrowserPresence } from '../services/browserPresence';
 import type { useTerminals, TabData, TerminalInstanceData, WorkspaceInfo } from '../hooks/useTerminals';
@@ -182,6 +183,15 @@ export function TabStrip({
                   onMouseEnter={(e) => handleTabMouseEnter(e, t)}
                   onMouseLeave={handleTabMouseLeave}
                   onContextMenu={(e) => handleTabContextMenu(e, t.id)}
+                  onKeyDown={(event) => {
+                    if (!isContextMenuKey(event)) return;
+                    event.preventDefault();
+                    const { x, y } = contextMenuAnchorFromElement(event.currentTarget);
+                    window.dispatchEvent(new CustomEvent('tline-open-tab-menu', {
+                      detail: { tabId: t.id, x, y },
+                    }));
+                  }}
+                  aria-haspopup="menu"
                 >
                   {t.type === 'studio' ? (
                     <Clapperboard size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />

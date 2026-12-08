@@ -663,6 +663,7 @@ export function WorkspaceList({
                 }}
                 onKeyDown={event => openContextMenuFromKeyboard(event, workspaceMenu.openContextMenuAt, w)}
                 tabIndex={0}
+                aria-haspopup="menu"
                 style={!isActive && !isDropdownOpen && displayedWorkspaces.length > 12
                   ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 64px' }
                   : undefined}
@@ -754,6 +755,7 @@ export function WorkspaceList({
           title={workspaceMenu.contextMenu.payload.name}
           ariaLabel="Workspace actions"
           items={buildWorkspaceMenuItems(workspaceMenu.contextMenu.payload)}
+          initialActiveFirst={workspaceMenu.contextMenu.viaKeyboard}
           onClose={workspaceMenu.closeContextMenu}
         />
       )}

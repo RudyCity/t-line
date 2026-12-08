@@ -96,6 +96,30 @@ describe('FileExplorer - Git Status Badges', () => {
     expect(modifiedBadge).toBeInTheDocument();
     expect(modifiedBadge.style.color).toBe('rgb(251, 191, 36)'); // #fbbf24 in rgb
   });
+
+  it('opens the file menu with Shift+F10 on a focused tree row', async () => {
+    vi.spyOn(window, 'fetch').mockImplementation((url) => {
+      const urlStr = url.toString();
+      if (urlStr.includes('/api/fs/explore')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({
+            contents: [{ name: 'package.json', path: 'D:/workspace/package.json', isDirectory: false }],
+          }),
+        } as Response);
+      }
+      return Promise.reject(new Error('Unknown url: ' + urlStr));
+    });
+
+    render(<FileExplorer rootPath="D:/workspace" token="mock-token" />);
+
+    const name = await screen.findByText('package.json');
+    const row = name.closest('button') as HTMLButtonElement;
+    row.focus();
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+
+    expect(screen.getByRole('menu', { name: 'File actions' })).toBeInTheDocument();
+  });
 });
 
 describe('GitChanges - Tabs and File Actions', () => {

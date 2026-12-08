@@ -4,6 +4,7 @@ import { GitFileStatus } from '../GitChanges';
 import { getAuthToken } from '../../utils/tokenStorage';
 import { fetchExplore, type TreeNode } from './explorerApi';
 import { getFileIcon, getRelativePath, statusConfig } from './fileVisuals';
+import { isContextMenuKey } from '../ui/useContextMenu';
 
 export interface FileTreeNodeProps {
   node: TreeNode;
@@ -14,6 +15,7 @@ export interface FileTreeNodeProps {
   changedFiles?: GitFileStatus[];
   refreshTrigger?: number;
   onContextMenu: (e: React.MouseEvent, node: TreeNode) => void;
+  onContextMenuKey?: (node: TreeNode, element: HTMLElement) => void;
   selectedPaths: string[];
   onItemClick: (node: TreeNode, e: React.MouseEvent) => void;
   activeFilePath?: string;
@@ -28,6 +30,7 @@ export function FileTreeNode({
   changedFiles = [],
   refreshTrigger = 0,
   onContextMenu,
+  onContextMenuKey,
   selectedPaths,
   onItemClick,
   activeFilePath
@@ -141,6 +144,12 @@ export function FileTreeNode({
         style={{ paddingLeft: `${8 + indent}px` }}
         onClick={handleItemClick}
         onContextMenu={handleContextMenu}
+        onKeyDown={event => {
+          if (!isContextMenuKey(event)) return;
+          event.preventDefault();
+          onContextMenuKey?.(node, event.currentTarget);
+        }}
+        aria-haspopup="menu"
         title={node.path}
         data-path={node.path}
         data-name={node.name}
@@ -221,6 +230,7 @@ export function FileTreeNode({
               changedFiles={changedFiles}
               refreshTrigger={refreshTrigger}
               onContextMenu={onContextMenu}
+              onContextMenuKey={onContextMenuKey}
               selectedPaths={selectedPaths}
               onItemClick={onItemClick}
               activeFilePath={activeFilePath}

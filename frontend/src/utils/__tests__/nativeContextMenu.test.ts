@@ -35,6 +35,15 @@ describe('shouldSuppressNativeContextMenu', () => {
     expect(shouldSuppressNativeContextMenu({ target: host, defaultPrevented: false })).toBe(false);
   });
 
+  it('treats nodes nested inside a contenteditable host as editable', () => {
+    const host = document.createElement('div');
+    host.setAttribute('contenteditable', 'true');
+    const label = document.createElement('span');
+    host.appendChild(label);
+
+    expect(shouldSuppressNativeContextMenu({ target: label, defaultPrevented: false })).toBe(false);
+  });
+
   it('respects an explicit opt-out and already-handled events', () => {
     const optedOut = document.createElement('div');
     optedOut.setAttribute('data-native-context-menu', '');

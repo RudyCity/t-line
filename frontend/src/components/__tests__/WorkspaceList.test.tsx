@@ -145,4 +145,16 @@ describe('WorkspaceList minimalist composition', () => {
 
     expect(screen.getByRole('menu', { name: 'Workspace actions' })).toBeDefined();
   });
+
+  it('runs the first action with Enter right after Shift+F10', () => {
+    const openTerminal = vi.fn();
+    const { container } = renderList({ openTerminal });
+    const activeCard = container.querySelector('.ws-card-active') as HTMLElement;
+
+    activeCard.focus();
+    fireEvent.keyDown(activeCard, { key: 'F10', shiftKey: true });
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    expect(openTerminal).toHaveBeenCalledWith('alpha', 'D:/work/alpha', undefined);
+  });
 });

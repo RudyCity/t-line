@@ -11,9 +11,10 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   const tag = element.tagName?.toLowerCase();
   if (tag === 'input' || tag === 'textarea') return true;
   if (element.isContentEditable === true) return true;
-  // jsdom does not implement isContentEditable, and it can lag in embedded views.
-  const editable = element.getAttribute?.('contenteditable');
-  return editable !== null && editable !== undefined && editable !== 'false';
+  // A node nested inside a contenteditable host still belongs to that editor.
+  const editableHost = element.closest?.('input, textarea, [contenteditable]');
+  if (!editableHost) return false;
+  return editableHost.getAttribute('contenteditable') !== 'false';
 }
 
 export interface NativeContextMenuEvent {

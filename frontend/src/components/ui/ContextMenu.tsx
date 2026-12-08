@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface ContextMenuItem {
@@ -21,6 +21,8 @@ export interface ContextMenuProps {
   /** Optional heading that names the target being acted on. */
   title?: string;
   ariaLabel?: string;
+  /** Keyboard-opened menus start on the first action instead of nothing. */
+  initialActiveFirst?: boolean;
   onClose: () => void;
 }
 
@@ -30,11 +32,23 @@ const VIEWPORT_PADDING = 8;
  * App-wide right-click menu. Rendered in a portal so scroll containers cannot
  * clip it, clamped to the viewport, and navigable with the keyboard.
  */
-export function ContextMenu({ x, y, items, title, ariaLabel, onClose }: ContextMenuProps) {
+export function ContextMenu({
+  x,
+  y,
+  items,
+  title,
+  ariaLabel,
+  initialActiveFirst = false,
+  onClose,
+}: ContextMenuProps) {
+  const menuId = useId();
   const menuRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const [position, setPosition] = useState({ x, y });
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(() => {
+    if (!initialActiveFirst) return null;
+    return items.find(item => !item.disabled)?.id ?? null;
+  });
 
   const enabledItems = useMemo(() => items.filter(item => !item.disabled), [items]);
   const activeIndex = enabledItems.findIndex(item => item.id === activeId);
@@ -132,6 +146,7 @@ export function ContextMenu({ x, y, items, title, ariaLabel, onClose }: ContextM
       role="menu"
       tabIndex={-1}
       aria-label={ariaLabel || title || 'Context menu'}
+      aria-activedescendant={activeId ? `${menuId}-${activeId}` : undefined}
       className="app-context-menu"
       style={{ left: position.x, top: position.y }}
       onContextMenu={event => event.preventDefault()}
@@ -144,6 +159,7 @@ export function ContextMenu({ x, y, items, title, ariaLabel, onClose }: ContextM
           <button
             type="button"
             role="menuitem"
+            id={`${menuId}-${item.id}`}
             tabIndex={-1}
             disabled={item.disabled}
             aria-disabled={item.disabled || undefined}

@@ -6,6 +6,8 @@ export interface ContextMenuState<T> {
   x: number;
   y: number;
   payload: T;
+  /** True when the menu was opened with Shift+F10 instead of the mouse. */
+  viaKeyboard: boolean;
 }
 
 /** True when the event target owns its own native editing menu. */
@@ -32,8 +34,8 @@ export function contextMenuAnchorFromElement(element: HTMLElement): { x: number;
 export function useContextMenu<T>() {
   const [contextMenu, setContextMenu] = useState<ContextMenuState<T> | null>(null);
 
-  const openContextMenuAt = useCallback((x: number, y: number, payload: T) => {
-    setContextMenu({ x, y, payload });
+  const openContextMenuAt = useCallback((x: number, y: number, payload: T, viaKeyboard = false) => {
+    setContextMenu({ x, y, payload, viaKeyboard });
   }, []);
 
   const openContextMenu = useCallback((event: ReactMouseEvent, payload: T) => {
@@ -51,11 +53,11 @@ export function useContextMenu<T>() {
 /** Keyboard entry point shared by every row that supports a context menu. */
 export function openContextMenuFromKeyboard<T>(
   event: ReactKeyboardEvent<HTMLElement>,
-  openAt: (x: number, y: number, payload: T) => void,
+  openAt: (x: number, y: number, payload: T, viaKeyboard?: boolean) => void,
   payload: T
 ): void {
   if (!isContextMenuKey(event)) return;
   event.preventDefault();
   const { x, y } = contextMenuAnchorFromElement(event.currentTarget);
-  openAt(x, y, payload);
+  openAt(x, y, payload, true);
 }
