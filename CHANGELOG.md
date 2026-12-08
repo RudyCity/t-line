@@ -1,3 +1,15 @@
+## [1.3.824] - 2026-12-08
+
+### Studio Timeline Integrity and Truthful Desktop Control
+
+- **Deleted clips hide their layer**: the canonical composition now records `trackedLayers`; a layer placed on the timeline renders only while an active, unmuted clip covers the frame, so lifting or ripple-deleting a layer's last clip hides it instead of silently restoring full-duration fallback. `delete-clip`, `set-tracks`, `add-layer` and `remove-layer` keep that ownership map consistent, and `syncClipsToComposition` carries ownership across the pre-delete arrangement.
+- **Audio projection is authoritative**: saving a timeline arrangement now always rewrites the audio lane — an emptied lane clears previously attached audio, a muted lane mixes at zero gain, and the legacy single `audio` field is dropped — so an exported MP4 no longer contains audio deleted from the editor.
+- **Realtime Core events**: the Studio tab subscribes to the canonical `/api/superagent/studio/events` SSE stream with authenticated fetch, bounded reconnect and frame validation, then reconciles by inspecting the latest revision; the proxy keeps that stream open instead of closing it at the 30 s request timeout.
+- **Drag payloads**: Media Bin drags carry the real `assetId` and `layerId`, and dropped assets reuse their existing layer instead of creating clip references that fail Core validation.
+- **Desktop control**: `select_panel`, clip-layer resolution, lane scroll and timeline reveal now live in `useStudioControlActions`; Core reports `delivery: "queued"` and the chat card reports `queued` or `Handled by Studio tab` from real handler receipts instead of claiming the view was updated.
+- **Verification**: frontend `tsc -b` and the full frontend suite **777/777 across 131 files** (new `studioEvents` 2/2, timeline mute/drop 8/8, handoff 2/2, tool card 5/5); backend Studio proxy 6/6; Core multi-track + real-media E2E **7/7** and broader motion suites **57/57**. `StudioTab.tsx` ratcheted down from 1241 to 1214 lines.
+- **Visual**: no intentional visual change; the timeline scrolls an externally selected clip into view and the chat card wording is corrected.
+
 ## [1.3.823] - 2026-12-08
 
 ### Keyboard Menus Land on the First Action
