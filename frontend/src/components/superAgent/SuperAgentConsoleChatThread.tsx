@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AgentChatMode } from '../agentModeSession';
-import { RefreshCw, Sparkles, ArrowDown } from 'lucide-react';
+import { RefreshCw, ArrowDown } from 'lucide-react';
 import { QuestionCard, PlanCard, TokenUsageCard, PendingPermission, PendingQuestion, TokenUsageData } from '../SuperAgentInteractiveCards';
 import { SessionIdBadge } from '../SessionIdBadge';
 import { SuperAgentGroupedMessages } from '../SuperAgentGroupedMessages';
 import { SuperAgentProgressNotice } from './SuperAgentProgressNotice';
+import { useRunElapsedSeconds } from './useRunElapsedSeconds';
 import { isSystemNoiseMsg, type SuperAgentMessage } from '../useSuperAgentSessions';
 import type { ModelPreset } from './types';
 
@@ -68,6 +69,7 @@ export function SuperAgentConsoleChatThread({
   const prevSessionIdRef = useRef<string>(activeSessionId);
   const isUserScrolledUpRef = useRef<boolean>(false);
   const [showScrollBottomBtn, setShowScrollBottomBtn] = useState<boolean>(false);
+  const runElapsedSeconds = useRunElapsedSeconds(loading);
 
   const handleLoadMoreMessagesWithScroll = () => {
     if (!hasMore || loadingMore) return;
@@ -135,7 +137,7 @@ export function SuperAgentConsoleChatThread({
               <div className="flex items-center justify-center py-2 gap-2 text-[var(--text-muted)] text-xs select-none">
                 {loadingMore ? (
                   <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--color-primary)]" />
+                    <RefreshCw className="motion-transient w-3.5 h-3.5 animate-spin text-[var(--color-primary)]" />
                     <span>Loading older messages...</span>
                   </>
                 ) : (
@@ -166,9 +168,12 @@ export function SuperAgentConsoleChatThread({
               onOpenFile={onOpenFile}
             />
 
-            {/* Live Progress Tool Message */}
-            {toolProgressMsg && (
-              <SuperAgentProgressNotice message={toolProgressMsg} />
+            {/* One live progress surface: runtime state plus a stopwatch, with no second "thinking" row. */}
+            {(loading || toolProgressMsg.trim() !== '') && (
+              <SuperAgentProgressNotice
+                message={toolProgressMsg.trim()}
+                elapsedSeconds={loading ? runElapsedSeconds : undefined}
+              />
             )}
 
             {/* Approval action belongs to the session-scoped Agent Timeline, not an unrelated tool log. */}
@@ -216,18 +221,6 @@ export function SuperAgentConsoleChatThread({
               />
             )}
 
-            {/* Simple Thinking Indicator */}
-            {loading && (
-              <div className="flex items-center gap-2 text-[var(--text-muted)] text-xs font-sans pl-1 py-1">
-                <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)] animate-pulse" />
-                <span>SuperAgent is thinking...</span>
-                <span className="flex gap-0.5 items-center">
-                  <span className="w-1 h-1 bg-[var(--text-muted)] rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1 h-1 bg-[var(--text-muted)] rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-1 h-1 bg-[var(--text-muted)] rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                </span>
-              </div>
-            )}
             <div ref={chatEndRef} />
           </div>
           {/* Floating Jump-to-Bottom button */}

@@ -227,3 +227,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Stopwatch: tabular so the digits do not jitter while a run is live. */
+.sa-progress-notice-elapsed {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}

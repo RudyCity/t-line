@@ -21,4 +21,22 @@ describe('SuperAgentProgressNotice', () => {
     const status = screen.getByRole('status');
     expect(status.className).not.toMatch(/amber/);
   });
+
+  it('adds a tabular stopwatch only while an elapsed value is supplied', () => {
+    render(<SuperAgentProgressNotice message="Thinking..." elapsedSeconds={65} />);
+
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain('1:05');
+    const elapsed = status.querySelector('.sa-progress-notice-elapsed');
+    expect(elapsed?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('labels an empty live region so a bare stopwatch is still announced', () => {
+    render(<SuperAgentProgressNotice message="" elapsedSeconds={3} />);
+
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('aria-label')).toBe('SuperAgent is working');
+    expect(status.querySelector('.sa-progress-notice-text')).toBeNull();
+    expect(status.textContent).toBe('0:03');
+  });
 });
