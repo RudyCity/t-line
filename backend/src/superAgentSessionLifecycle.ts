@@ -219,6 +219,13 @@ export class SessionLifecycleManager {
   }
 
   private broadcastLifecycleEvent(state: SessionLifecycleState): void {
+    // Only the two states that decide whether a prompt can move are logged:
+    // READY unblocks the composer, ERROR is the only terminal init failure.
+    // Without this a stalled session left no trace at all in the backend log.
+    if (state === 'READY' || state === 'ERROR') {
+      const reason = state === 'ERROR' && this.metadata.error ? ` error="${this.metadata.error}"` : '';
+      console.log(`[WS-Agent] lifecycle ${state} session=${this.sessionId}${reason}`);
+    }
     try {
       const payload: SessionLifecycleEvent = {
         type: 'session_lifecycle',

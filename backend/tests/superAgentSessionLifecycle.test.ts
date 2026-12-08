@@ -163,4 +163,30 @@ describe('superAgentSessionLifecycle', () => {
     expect(readyEvent?.metadata?.warnings).toContain('Model preset fallback to single-agent mode');
     expect(readyEvent?.metadata?.historyRestoreWarning).toBe('Turn 3 partial history restored from Core snapshot');
   });
+
+  it('logs only READY and ERROR transitions for post-mortem triage', () => {
+    const lines: string[] = [];
+    const originalLog = console.log;
+    console.log = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    try {
+      const manager = new SessionLifecycleManager('sess_log', '/workspace/demo', () => {});
+      manager.markWsConnected();
+      manager.markInitAck({ success: true, sessionId: 'sess_log' });
+      manager.markSseSubscribed(200);
+      manager.markError('Core rejected the init', 500);
+    } finally {
+      console.log = originalLog;
+    }
+
+    const readyLines = lines.filter((line) => line.includes('lifecycle READY'));
+    const errorLines = lines.filter((line) => line.includes('lifecycle ERROR'));
+
+    expect(readyLines).toHaveLength(1);
+    expect(readyLines[0]).toContain('session=sess_log');
+    expect(errorLines).toHaveLength(1);
+    expect(errorLines[0]).toContain('error="Core rejected the init"');
+    // Intermediate transitions stay silent so the log remains readable.
+    expect(lines.some((line) => line.includes('INIT_ACK'))).toBe(false);
+    expect(lines.some((line) => line.includes('WS_CONNECTED'))).toBe(false);
+  });
 });
