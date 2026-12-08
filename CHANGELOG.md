@@ -1,3 +1,13 @@
+## [1.3.823] - 2026-12-08
+
+### Keyboard Menus Land on the First Action
+
+- **Focus parity**: a keyboard-opened menu now starts on its first enabled action (`initialActiveFirst` plus `aria-activedescendant`), so Shift+F10 then Enter performs the top action instead of doing nothing.
+- **More rows**: file-tree rows and tab buttons also open their menu with Shift+F10 or the ContextMenu key; tab rows use the existing `tline-open-tab-menu` bridge, and every menu-owning row carries `aria-haspopup="menu"`.
+- **Editable detection**: `isEditableTarget` walks up to the nearest `input`/`textarea`/`[contenteditable]` host, so right-clicking a node nested inside an editor keeps the native menu instead of being swallowed by the global guard.
+- **Verification**: frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite **768/768 across 130 files**, including `FileLengthGuard` 2/2. New assertions: first-item activation with `aria-activedescendant` (`ContextMenu` 7/7), Enter-after-Shift+F10 on a project card (`WorkspaceList` 9/9), file-tree keyboard menu (`GitFeatures` 11/11), nested contenteditable suppression (`nativeContextMenu` 7/7).
+- **Visual**: no surface change; the only visual delta is the existing focus ring, so the 1.3.818 captures still represent the menu.
+
 ## [1.3.822] - 2026-12-08
 
 ### Keyboard Parity for Right-Click, and a Slimmer Console
