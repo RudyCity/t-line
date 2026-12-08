@@ -1,3 +1,12 @@
+## [1.3.814] - 2026-12-08
+
+### One Readiness Surface for the Core
+
+- **The gap**: Core health was inferred from three surfaces at once - a system message when session init failed, a reconnect banner driven by SSE rejections, and a silent spinner when the Core had simply never been started. "Not running", "starting" and "running but the session is broken" looked the same.
+- **One state machine**: `superAgentCoreStatus.ts` resolves `unconfigured | absent | starting | ready | degraded | error | stopped` from the verified port probe plus the last session-attach outcome, with a reason code, attempt count, next retry and whether this runtime may start a Core at all. `GET /api/superagent/core/status` exposes it read-only with no token, owner or workspace data.
+- **One surface**: `CoreStatusBar` renders that single source. `absent` offers **Start Core** only when the runtime owns the Core; `starting` shows the bounded attempt and next retry; `degraded` keeps a running-but-broken Core distinct from an absent one; a ready Core renders nothing, because a usable composer is the signal. `core_start` is an explicit operator action that reuses the supervised start path, and an externally supervised profile is refused.
+- **Verification**: `superAgentCoreStatus.test.ts` 9/9; `CoreStatusBar.test.tsx` 5/5; backend and frontend builds exit 0; live `GET /api/superagent/core/status` returned `phase=starting`, `reasonCode=SESSION_INIT_RETRYING`, `corePort=7888` on the running backend. No screenshot: this session has no browser-capture surface, so the visual proof is the component test plus the live endpoint payload. A log/diagnostics viewer is deliberately not included - it needs a privileged file-read route and a redaction policy, which belongs in its own change.
+
 ## [1.3.813] - 2026-12-08
 
 ### A Failing Session Init Can No Longer Retry in Silence
