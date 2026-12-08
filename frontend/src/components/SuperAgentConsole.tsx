@@ -7,6 +7,8 @@ import { getRuntimeSearchParams } from '../utils/runtimeQuery';
 import { getAuthToken } from '../utils/tokenStorage';
 import { bridgeReconnectDelay, shouldResetBridgeRetryBudget } from '../services/bridgeReconnectPolicy';
 import { CoreReconnectBanner } from './CoreReconnectBanner';
+import { CoreStatusBar } from './CoreStatusBar';
+import { useCoreStatus } from './superAgent/useCoreStatus';
 import LiveBrowserCard from './browser/LiveBrowserCard';
 import { SuperAgentBrainExplorer } from './SuperAgentBrainExplorer';
 import { SuperAgentInputContainer } from './SuperAgentInputContainer';
@@ -99,6 +101,12 @@ export function SuperAgentConsole({
     isTurnActiveRef.current = loading;
   }, [loading]);
   const [ws, setWs] = useState<WebSocket | null>(null);
+  const {
+    status: coreStatus,
+    starting: coreStarting,
+    startCore,
+    refresh: refreshCoreStatus,
+  } = useCoreStatus(ws);
   const [browserBridgeReady, setBrowserBridgeReady] = useState(false);
   const [coreReconnectNotice, setCoreReconnectNotice] = useState<CoreReconnectNotice | null>(null);
   const handledBrowserHandoffRef = useRef<string>('');
@@ -729,6 +737,12 @@ export function SuperAgentConsole({
         setConnectTrigger={setConnectTrigger}
         setMessages={setMessages}
         handleOpenSettingsModal={handleOpenSettingsModal}
+      />
+      <CoreStatusBar
+        status={coreStatus}
+        starting={coreStarting}
+        onStart={startCore}
+        onRefresh={refreshCoreStatus}
       />
       <CoreReconnectBanner
         notice={coreReconnectNotice?.sessionId === activeSessionId ? coreReconnectNotice : null}

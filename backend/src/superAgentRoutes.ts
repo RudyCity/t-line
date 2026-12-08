@@ -5,8 +5,9 @@ import http from 'http';
 import { authMiddleware } from './auth';
 import { sendSuperAgentRequest } from './superAgentBridge';
 import { getSuperAgentServiceHeaders } from './superAgentAuth';
-import {resolveRuntimeTarget} from './superAgentRuntimeTarget';
-import {probeSuperAgentPort} from './superAgentPortProbe';
+import { resolveRuntimeTarget } from './superAgentRuntimeTarget';
+import { probeSuperAgentPort } from './superAgentPortProbe';
+import { readCoreStatus } from './superAgentCoreStatusService';
 import { fetchParityReadAction, PARITY_READ_ACTIONS, type ParityReadAction } from './superAgentParityBridge';
 import { streamTlineTaskEvents } from './superAgentTaskEvents';
 import { forwardTaskCancel } from './superAgentTaskCancel';
@@ -54,6 +55,17 @@ router.get('/runtime-target', async (_req, res) => {
     res.json({...target, ready: state === 'compatible'});
   } catch {
     res.status(409).json({error: 'Invalid or unavailable SuperAgent runtime target configuration'});
+  }
+});
+
+// One read-only readiness answer for the console. It never starts, adopts or
+// terminates a process, and it exposes no token, port owner or workspace data.
+router.get('/core/status', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    res.json(await readCoreStatus());
+  } catch {
+    res.status(503).json({ error: 'Core status unavailable' });
   }
 });
 

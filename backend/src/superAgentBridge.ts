@@ -29,6 +29,9 @@ import {
   stopSuperAgentWatchdog,
   setSuperAgentCoreStatusListener,
 } from './superAgentProcessLifecycle';
+import { reportCoreInitState } from './superAgentCoreStatusService';
+import { resolveRuntimeTarget } from './superAgentRuntimeTarget';
+import { INIT_FAILURE_NOTICE_THRESHOLD } from './superAgentInitRetryPolicy';
 
 // The Core process lifecycle (spawn, readiness, exit cleanup) lives in its own
 // module; re-exported here because existing consumers import it from the bridge.
@@ -203,6 +206,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
       const initRes = await initializeSuperAgentSession(workspacePath, agentMode, initialSessionId);
       if (initRes.success) {
         consecutiveInitFailures = 0;
+        reportCoreInitState('ready', 0);
         lifecycleManager.markInitAck(initRes);
         connectToSuperAgentSSE();
       } else {
@@ -211,6 +215,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
           noteInitFailure(initRes.error || `Core returned HTTP ${initRes.statusCode ?? 'unknown'}`);
           scheduleInitRetry();
         } else {
+          reportCoreInitState('failed', Math.max(1, consecutiveInitFailures));
           lifecycleManager.markError(initRes.error || 'Session initialization rejected by Core', initRes.statusCode);
         }
       }
@@ -224,6 +229,10 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
 
   function noteInitFailure(reason: string) {
     consecutiveInitFailures += 1;
+    reportCoreInitState(
+      consecutiveInitFailures >= INIT_FAILURE_NOTICE_THRESHOLD ? 'failed' : 'retrying',
+      consecutiveInitFailures
+    );
     // Silent retries are correct for a cold Core, not for a permanent failure:
     // the client used to wait forever with no error and no way to retry.
     if (shouldNoticeInitFailure(consecutiveInitFailures)) {
@@ -252,6 +261,33 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
       if (!initialSessionId || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(initialSessionId)) {
         ws.send(JSON.stringify({ type: 'chat_response', success: false,
           result: { error: 'Open a valid assistant session before using this channel.' } }));
+        return;
+      }
+
+      if (actionType === 'core_start') {
+        // Explicit operator action, never an automatic one: it only reaches
+        // the supervised start path when the selected runtime owns the Core.
+        let autoStartAllowed = false;
+        try {
+          autoStartAllowed = resolveRuntimeTarget().autoStartCoreAllowed;
+        } catch {
+          ws.send(JSON.stringify({
+            type: 'status',
+            text: 'The SuperAgent runtime target is invalid; refusing to start a Core.',
+          }));
+          return;
+        }
+        if (!autoStartAllowed) {
+          ws.send(JSON.stringify({
+            type: 'status',
+            text: 'This runtime profile expects an externally supervised Core. Start it outside T-Line.',
+          }));
+          return;
+        }
+        ws.send(JSON.stringify({ type: 'status', text: 'Starting the SuperAgent Core...' }));
+        ensureSuperAgentServer(workspacePath, agentMode, customArgs, ws, () => {
+          void performSessionInitAndSubscribe();
+        });
         return;
       }
 
