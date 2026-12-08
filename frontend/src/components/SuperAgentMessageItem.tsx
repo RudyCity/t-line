@@ -1,7 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Brain, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { SuperAgentToolItem } from './SuperAgentToolItem';
 import { AdvisorResultCard, AdvisorResultCardProps } from './SuperAgentInteractiveCards';
+import { ContextMenu } from './ui/ContextMenu';
+import { useContextMenu } from './ui/useContextMenu';
+import { buildMessageContextMenuItems, messageMenuTitle, type MessageRole } from './ui/messageContextMenu';
 
 export interface ConsoleMessage {
   role: 'user' | 'assistant' | 'system' | 'tool' | 'thought' | 'connection';
@@ -397,6 +400,27 @@ export function renderMessageContent(
   return <div className="space-y-0.5 font-sans select-text">{blocks}</div>;
 }
 
+function useMessageContextMenu(role: MessageRole) {
+  const { contextMenu, openContextMenu, closeContextMenu } = useContextMenu<string>();
+
+  const handleMessageContextMenu = useCallback(
+    (event: React.MouseEvent, text: string) => openContextMenu(event, text),
+    [openContextMenu]
+  );
+
+  const messageContextMenu = contextMenu ? (
+    <ContextMenu
+      x={contextMenu.x}
+      y={contextMenu.y}
+      title={messageMenuTitle(role)}
+      items={buildMessageContextMenuItems(role, contextMenu.payload)}
+      onClose={closeContextMenu}
+    />
+  ) : null;
+
+  return { handleMessageContextMenu, messageContextMenu };
+}
+
 /**
  * The operator's own prompt. One bubble shape is shared by the transcript
  * (sticky turn anchor) and the standalone message list so both read the same.
@@ -408,6 +432,7 @@ export const SuperAgentUserPrompt: React.FC<{
 }> = ({ text, sticky = false, onOpenFile }) => {
   const [copied, setCopied] = useState(false);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { handleMessageContextMenu, messageContextMenu } = useMessageContextMenu('user');
 
   useEffect(() => () => {
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
@@ -432,7 +457,10 @@ export const SuperAgentUserPrompt: React.FC<{
   };
 
   return (
-    <div className={`sa-user-turn${sticky ? ' sa-user-turn--sticky' : ' sa-user-turn--inline'}`}>
+    <div
+      className={`sa-user-turn${sticky ? ' sa-user-turn--sticky' : ' sa-user-turn--inline'}`}
+      onContextMenu={event => handleMessageContextMenu(event, text)}
+    >
       <div className="sa-user-message">
         <div className="sa-user-message-meta">
           <span className="sa-user-message-author">
@@ -454,6 +482,7 @@ export const SuperAgentUserPrompt: React.FC<{
           {renderMessageContent(text, onOpenFile)}
         </div>
       </div>
+      {messageContextMenu}
     </div>
   );
 };
@@ -463,6 +492,10 @@ export const SuperAgentMessageItem: React.FC<{
   index: number;
   onOpenFile?: (filePath: string, fileName?: string) => void;
 }> = ({ msg, index, onOpenFile }) => {
+  const menuRole: MessageRole =
+    msg.role === 'system' || msg.role === 'connection' ? 'system' : 'assistant';
+  const { handleMessageContextMenu, messageContextMenu } = useMessageContextMenu(menuRole);
+
   // Check if message is an Execution Advisor result
   const advisorProps = tryParseAdvisorPayload(msg.text);
   if (advisorProps) {
@@ -482,12 +515,17 @@ export const SuperAgentMessageItem: React.FC<{
     else if (isRestart) { dotClass = 'bg-amber-400 animate-ping'; textClass = 'text-amber-400'; icon = '↺'; }
 
     return (
-      <div key={index} className="flex items-center justify-start py-0.5 select-text">
+      <div
+        key={index}
+        className="flex items-center justify-start py-0.5 select-text"
+        onContextMenu={event => handleMessageContextMenu(event, msg.text)}
+      >
         <div className={`text-[11px] font-mono tracking-tight flex items-center gap-2 select-text ${textClass}`}>
           <span className={`w-1.5 h-1.5 rounded-full inline-block shrink-0 ${dotClass}`}></span>
           <span className="opacity-60 text-[10px]">{icon}</span>
           <span className="break-all whitespace-pre-wrap select-text opacity-90">{msg.text}</span>
         </div>
+        {messageContextMenu}
       </div>
     );
   }
@@ -495,7 +533,11 @@ export const SuperAgentMessageItem: React.FC<{
   if (msg.role === 'system') {
     const isError = /error|failed|econnrefused|exception|stopped|denied|cannot|invalid/i.test(msg.text);
     return (
-      <div key={index} className="flex items-center justify-start py-1 select-text">
+      <div
+        key={index}
+        className="flex items-center justify-start py-1 select-text"
+        onContextMenu={event => handleMessageContextMenu(event, msg.text)}
+      >
         <div className={`text-[11px] font-mono tracking-tight text-left flex items-center justify-start gap-2 select-text ${
           isError ? 'text-rose-400' : 'text-[var(--text-muted)]'
         }`}>
@@ -504,6 +546,7 @@ export const SuperAgentMessageItem: React.FC<{
           }`}></span>
           <span className="break-all whitespace-pre-wrap select-text">{msg.text}</span>
         </div>
+        {messageContextMenu}
       </div>
     );
   }
@@ -525,7 +568,11 @@ export const SuperAgentMessageItem: React.FC<{
   }
 
   return (
-    <div key={index} className="sa-assistant-message py-2 px-1 w-full transition-all select-text bg-transparent border-none">
+    <div
+      key={index}
+      className="sa-assistant-message py-2 px-1 w-full transition-all select-text bg-transparent border-none"
+      onContextMenu={event => handleMessageContextMenu(event, msg.text)}
+    >
       <div className="flex items-center gap-2 mb-1">
         <span className="text-[10px] uppercase tracking-wider font-bold font-mono text-emerald-500">
           Assistant
@@ -535,6 +582,7 @@ export const SuperAgentMessageItem: React.FC<{
       <div className="text-xs leading-relaxed text-[var(--text-main)] font-sans">
         {renderMessageContent(msg.text, onOpenFile)}
       </div>
+      {messageContextMenu}
     </div>
   );
 };
@@ -545,11 +593,15 @@ export const ThoughtAccordionItem: React.FC<{
   onOpenFile?: (filePath: string, fileName?: string) => void;
 }> = ({ text, defaultOpen = true, onOpenFile }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const { handleMessageContextMenu, messageContextMenu } = useMessageContextMenu('thought');
   const charCount = text ? text.length : 0;
   const preview = text ? text.split('\n')[0].slice(0, 60) : 'Thinking...';
 
   return (
-    <div className="sa-thought-accordion my-1.5 rounded-md border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 overflow-hidden transition-all text-xs font-mono">
+    <div
+      className="sa-thought-accordion my-1.5 rounded-md border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 overflow-hidden transition-all text-xs font-mono"
+      onContextMenu={event => handleMessageContextMenu(event, text)}
+    >
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
@@ -574,6 +626,7 @@ export const ThoughtAccordionItem: React.FC<{
           {renderMessageContent(text, onOpenFile)}
         </div>
       )}
+      {messageContextMenu}
     </div>
   );
 };

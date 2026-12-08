@@ -11,10 +11,14 @@ import {
   RotateCcw,
   GitCommit,
   RefreshCw,
-  GitBranch
+  GitBranch,
+  Copy
 } from 'lucide-react';
 import { GitHistory } from './GitHistory';
 import { ConfirmModal } from './Modals';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
+import { useContextMenu } from './ui/useContextMenu';
+import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 
 export interface GitFileStatus {
   path: string;
@@ -103,6 +107,7 @@ export function GitChanges({
   const [commitMessage, setCommitMessage] = useState('');
   const [stageAllBeforeCommit, setStageAllBeforeCommit] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const fileMenu = useContextMenu<GitFileStatus>();
   const [confirmModal, setConfirmModal] = useState<{
     show: boolean;
     title: string;
@@ -335,6 +340,60 @@ export function GitChanges({
   const parsed = diff ? parseDiff(diff) : null;
   const stagedFiles = files.filter(f => f.staged);
   const unstagedFiles = files.filter(f => f.unstaged);
+
+  const buildFileMenuItems = (file: GitFileStatus): ContextMenuItem[] => {
+    const items: ContextMenuItem[] = [
+      {
+        id: 'open-diff',
+        label: 'Open diff',
+        icon: <FileCode size={13} />,
+        onSelect: () => void handleFileSelect(file),
+      },
+    ];
+
+    if (file.staged) {
+      items.push({
+        id: 'unstage',
+        label: 'Unstage changes',
+        icon: <Minus size={13} />,
+        onSelect: () => void handleUnstage(file.path),
+      });
+    }
+
+    if (file.unstaged) {
+      items.push({
+        id: 'stage',
+        label: 'Stage changes',
+        icon: <Plus size={13} />,
+        onSelect: () => void handleStage(file.path),
+      });
+    }
+
+    items.push({
+      id: 'copy-path',
+      label: 'Copy file path',
+      icon: <Copy size={13} />,
+      dividerBefore: true,
+      onSelect: () => {
+        void copyTextToClipboard(file.path).then(copied => {
+          if (copied) announceCopied('Path file disalin');
+        });
+      },
+    });
+
+    if (file.unstaged) {
+      items.push({
+        id: 'discard',
+        label: 'Discard changes',
+        icon: <RotateCcw size={13} />,
+        danger: true,
+        dividerBefore: true,
+        onSelect: () => handleDiscard(file.path),
+      });
+    }
+
+    return items;
+  };
 
   return (
     <div className="panel-container">
@@ -626,6 +685,7 @@ export function GitChanges({
                             className={`explorer-item ${isActive ? 'explorer-item-active' : ''}`}
                             style={{ paddingLeft: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}
                             onClick={() => handleFileSelect(file)}
+                            onContextMenu={event => fileMenu.openContextMenu(event, file)}
                             title={file.path}
                           >
                             <StatusIcon status={file.status} />
@@ -698,6 +758,7 @@ export function GitChanges({
                             className={`explorer-item ${isActive ? 'explorer-item-active' : ''}`}
                             style={{ paddingLeft: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}
                             onClick={() => handleFileSelect(file)}
+                            onContextMenu={event => fileMenu.openContextMenu(event, file)}
                             title={file.path}
                           >
                             <StatusIcon status={file.status} />
@@ -797,6 +858,16 @@ export function GitChanges({
         </div>
       ) : (
         <GitHistory workspaceId={workspaceId} token={token} worktreePath={worktreePath} onOpenDiffTab={onOpenDiffTab} />
+      )}
+      {fileMenu.contextMenu && (
+        <ContextMenu
+          x={fileMenu.contextMenu.x}
+          y={fileMenu.contextMenu.y}
+          title={fileMenu.contextMenu.payload.path.split(/[/\\]/).pop() || fileMenu.contextMenu.payload.path}
+          ariaLabel="Git file actions"
+          items={buildFileMenuItems(fileMenu.contextMenu.payload)}
+          onClose={fileMenu.closeContextMenu}
+        />
       )}
       {confirmModal && (
         <ConfirmModal

@@ -91,6 +91,31 @@ export function SuperAgentInputContainer({
     };
   }, []);
 
+  // Transcript right-click → "Quote in composer" lands here so the message
+  // components never need to know how the composer stores its draft.
+  useEffect(() => {
+    const handleComposerQuote = (event: Event) => {
+      const text = (event as CustomEvent<{ text?: string }>).detail?.text;
+      if (!text?.trim()) return;
+      const quotedBlock = text
+        .trimEnd()
+        .split('\n')
+        .map(line => `> ${line}`)
+        .join('\n');
+      const base = input.replace(/\s+$/, '');
+      setInput(base ? `${base}\n${quotedBlock}\n` : `${quotedBlock}\n`);
+      requestAnimationFrame(() => {
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        textarea.focus();
+        const end = textarea.value.length;
+        textarea.setSelectionRange(end, end);
+      });
+    };
+    window.addEventListener('tline-composer-quote', handleComposerQuote);
+    return () => window.removeEventListener('tline-composer-quote', handleComposerQuote);
+  }, [input, setInput, textareaRef]);
+
   const isSuperagentEngine = !acpEngine || acpEngine === 'superagent';
   const currentPresetId = activePresetId[agentMode] || '';
   const activePreset = (presets[agentMode] || []).find(

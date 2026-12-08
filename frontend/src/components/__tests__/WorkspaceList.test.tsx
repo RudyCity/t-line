@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceList, type WorkspaceListProps } from '../WorkspaceList';
 import type { WorkspaceInfo } from '../../hooks/useTerminals';
@@ -106,5 +106,33 @@ describe('WorkspaceList minimalist composition', () => {
     fireEvent.click(idleCard);
 
     expect(onWorkspaceClick).toHaveBeenCalledWith('ws-b');
+  });
+
+  it('right-click opens the workspace action menu', () => {
+    const openTerminal = vi.fn();
+    const { container } = renderList({ openTerminal });
+    const activeCard = container.querySelector('.ws-card-active') as HTMLElement;
+
+    fireEvent.contextMenu(activeCard);
+
+    expect(screen.getByRole('menu', { name: 'Workspace actions' })).toBeDefined();
+    expect(screen.getByText('Open terminal here')).toBeDefined();
+    expect(screen.getByText('Copy workspace path')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: /Open terminal here/ }));
+
+    expect(openTerminal).toHaveBeenCalledWith('alpha', 'D:/work/alpha', undefined);
+  });
+
+  it('right-click closes the kebab dropdown before opening its own menu', () => {
+    const { container } = renderList();
+    const idleCard = container.querySelector('.ws-card:not(.ws-card-active)') as HTMLElement;
+    const kebab = idleCard.querySelector('.ws-card-actions button') as HTMLButtonElement;
+
+    fireEvent.click(kebab);
+    expect(container.querySelector('.ws-card-dropdown-open')).not.toBeNull();
+
+    fireEvent.contextMenu(idleCard);
+    expect(container.querySelector('.ws-card-dropdown-open')).toBeNull();
   });
 });

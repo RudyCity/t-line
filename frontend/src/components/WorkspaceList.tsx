@@ -13,9 +13,13 @@ import {
   Search,
   ChevronDown,
   ChevronRight,
+  Copy,
   X
 } from 'lucide-react';
 import { WorkspaceInfo, TabData, WorkspaceActiveTabMap, getTerminalIds, ActiveProcessSummary } from '../hooks/useTerminals';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
+import { useContextMenu } from './ui/useContextMenu';
+import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 
 // Helper to normalize path matching
 const isPathInWorktree = (filePath: string, wtPath: string): boolean => {
@@ -452,6 +456,7 @@ export function WorkspaceList({
   const [search, setSearch] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const workspaceMenu = useContextMenu<WorkspaceInfo>();
 
   useEffect(() => {
     if (showSearch) {
@@ -519,6 +524,67 @@ export function WorkspaceList({
     }
     return index;
   }, [workspaces, terminalInstances]);
+
+  const buildWorkspaceMenuItems = (workspace: WorkspaceInfo): ContextMenuItem[] => [
+    {
+      id: 'open-terminal',
+      label: 'Open terminal here',
+      icon: <TerminalIcon size={13} />,
+      onSelect: () => openTerminal(workspace.name, workspace.path, workspace.defaultShell),
+    },
+    {
+      id: 'open-files',
+      label: 'Open file explorer',
+      icon: <FolderTree size={13} />,
+      dividerBefore: true,
+      onSelect: () => {
+        setPanelWorkspace(workspace);
+        setActivePanel('explorer');
+      },
+    },
+    {
+      id: 'open-changes',
+      label: 'Open Git changes',
+      icon: <GitCompare size={13} />,
+      disabled: !workspace.isGit,
+      onSelect: () => {
+        setPanelWorkspace(workspace);
+        setActivePanel('changes');
+      },
+    },
+    {
+      id: 'manage-worktrees',
+      label: 'Manage worktrees…',
+      icon: <GitFork size={13} />,
+      disabled: !workspace.isGit,
+      onSelect: () => handleOpenWorktreeModal(workspace),
+    },
+    {
+      id: 'copy-path',
+      label: 'Copy workspace path',
+      icon: <Copy size={13} />,
+      dividerBefore: true,
+      onSelect: () => {
+        void copyTextToClipboard(workspace.path).then(copied => {
+          if (copied) announceCopied('Path workspace disalin');
+        });
+      },
+    },
+    {
+      id: 'edit-workspace',
+      label: 'Edit workspace…',
+      icon: <Settings size={13} />,
+      onSelect: () => onEditWorkspace(workspace),
+    },
+    {
+      id: 'remove-workspace',
+      label: 'Remove workspace',
+      icon: <Trash2 size={13} />,
+      danger: true,
+      dividerBefore: true,
+      onSelect: () => handleRemoveWorkspace(workspace.path),
+    },
+  ];
 
   return (
     <div className="workspace-list-root">
@@ -591,6 +657,10 @@ export function WorkspaceList({
                 }`}
                 title={w.path}
                 onClick={() => onWorkspaceClick(w.id)}
+                onContextMenu={event => {
+                  setOpenDropdownId(null);
+                  workspaceMenu.openContextMenu(event, w);
+                }}
                 style={!isActive && !isDropdownOpen && displayedWorkspaces.length > 12
                   ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 64px' }
                   : undefined}
@@ -674,6 +744,17 @@ export function WorkspaceList({
           </div>
         )}
       </div>
+
+      {workspaceMenu.contextMenu && (
+        <ContextMenu
+          x={workspaceMenu.contextMenu.x}
+          y={workspaceMenu.contextMenu.y}
+          title={workspaceMenu.contextMenu.payload.name}
+          ariaLabel="Workspace actions"
+          items={buildWorkspaceMenuItems(workspaceMenu.contextMenu.payload)}
+          onClose={workspaceMenu.closeContextMenu}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Plus, MessageSquare, Trash2, Edit2, Check, X, Search, History, Download, Pin, PinOff } from 'lucide-react';
+import { Plus, MessageSquare, Trash2, Edit2, Check, X, Search, History, Download, Pin, PinOff, Copy } from 'lucide-react';
 import { cleanSessionTitle } from './SuperAgentConsoleUtils';
+import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
+import { useContextMenu } from './ui/useContextMenu';
+import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 
 export interface ChatSession {
   id: string;
@@ -48,6 +51,7 @@ export function SuperAgentHistorySidebar({
   const [exportMenuId, setExportMenuId]     = useState<string | null>(null);
   const [groupLimits, setGroupLimits]       = useState<Record<string, number>>({});
   const exportMenuRef                       = useRef<HTMLDivElement>(null);
+  const sessionMenu                         = useContextMenu<ChatSession>();
 
   const handleExpandGroup = (label: string) => {
     setGroupLimits(prev => ({
@@ -67,8 +71,8 @@ export function SuperAgentHistorySidebar({
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const handleExport = async (sessionId: string, format: 'json' | 'markdown', e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleExport = async (sessionId: string, format: 'json' | 'markdown', e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setExportMenuId(null);
     if (onExportSession) {
       onExportSession(sessionId, format);
@@ -92,8 +96,8 @@ export function SuperAgentHistorySidebar({
     } catch {}
   };
 
-  const handleStartDelete = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleStartDelete = (id: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setDeletingId(id);
   };
 
@@ -163,8 +167,8 @@ export function SuperAgentHistorySidebar({
     };
   }, [sessions, searchQuery, pinnedSet]);
 
-  const handleStartRename = (session: ChatSession, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleStartRename = (session: ChatSession, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setEditingId(session.id);
     setEditTitle(session.title);
   };
@@ -179,6 +183,65 @@ export function SuperAgentHistorySidebar({
 
   const handleCancelRename = () => {
     setEditingId(null);
+  };
+
+  const buildSessionMenuItems = (session: ChatSession): ContextMenuItem[] => {
+    const isPinned = pinnedSet.has(session.id);
+    const items: ContextMenuItem[] = [];
+
+    if (onTogglePinSession) {
+      items.push({
+        id: 'toggle-pin',
+        label: isPinned ? 'Unpin chat' : 'Pin chat',
+        icon: isPinned ? <PinOff size={13} /> : <Pin size={13} />,
+        onSelect: () => onTogglePinSession(session.id),
+      });
+    }
+
+    if (onRenameSession) {
+      items.push({
+        id: 'rename',
+        label: 'Rename chat',
+        icon: <Edit2 size={13} />,
+        onSelect: () => handleStartRename(session),
+      });
+    }
+
+    items.push(
+      {
+        id: 'export-json',
+        label: 'Export as JSON',
+        icon: <Download size={13} />,
+        dividerBefore: true,
+        onSelect: () => void handleExport(session.id, 'json'),
+      },
+      {
+        id: 'export-markdown',
+        label: 'Export as Markdown',
+        icon: <Download size={13} />,
+        onSelect: () => void handleExport(session.id, 'markdown'),
+      },
+      {
+        id: 'copy-session-id',
+        label: 'Copy session ID',
+        icon: <Copy size={13} />,
+        onSelect: () => {
+          void copyTextToClipboard(session.id).then(copied => {
+            if (copied) announceCopied('Session ID disalin');
+          });
+        },
+      },
+      {
+        id: 'delete',
+        label: 'Delete chat',
+        icon: <Trash2 size={13} />,
+        danger: true,
+        dividerBefore: true,
+        onSelect: () => setDeletingId(session.id),
+      }
+    );
+
+    return items;
   };
 
   const formatTimestamp = (timestamp?: number | string) => {
@@ -202,6 +265,10 @@ export function SuperAgentHistorySidebar({
       <div
         key={session.id}
         onClick={() => onSelectSession(session.id)}
+        onContextMenu={event => {
+          if (isEditing || deletingId === session.id) return;
+          sessionMenu.openContextMenu(event, session);
+        }}
         className={`group relative flex items-center justify-between p-2 rounded-lg cursor-pointer transition ${
           isActive
             ? 'bg-[var(--color-primary-glow)] text-[var(--text-main)] font-medium border border-[var(--color-primary)]/30'
@@ -274,7 +341,7 @@ export function SuperAgentHistorySidebar({
 
             {/* Loading dots or Action Buttons on Hover */}
             {isActive && isProcessing ? (
-              <span className="flex items-center gap-0.5 shrink-0 ml-1">
+              <span className="motion-transient flex items-center gap-0.5 shrink-0 ml-1">
                 <span className="w-1 h-1 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: '0ms' }} />
                 <span className="w-1 h-1 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: '150ms' }} />
                 <span className="w-1 h-1 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: '300ms' }} />
@@ -457,6 +524,17 @@ export function SuperAgentHistorySidebar({
           </>
         )}
       </div>
+
+      {sessionMenu.contextMenu && (
+        <ContextMenu
+          x={sessionMenu.contextMenu.x}
+          y={sessionMenu.contextMenu.y}
+          title={cleanSessionTitle(sessionMenu.contextMenu.payload.title)}
+          ariaLabel="Chat history actions"
+          items={buildSessionMenuItems(sessionMenu.contextMenu.payload)}
+          onClose={sessionMenu.closeContextMenu}
+        />
+      )}
     </div>
   );
 }

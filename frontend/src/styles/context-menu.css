@@ -1,0 +1,142 @@
+/* ── App-wide right-click menu ─────────────────────────────────
+   Token-driven so every canvas theme and accent stays in control of the
+   surface, border and danger colors. */
+.app-context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 208px;
+  max-width: 320px;
+  padding: 5px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  outline: none;
+  animation: appContextMenuIn 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+@keyframes appContextMenuIn {
+  from { opacity: 0; transform: scale(0.96) translateY(-2px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.app-context-menu-title {
+  padding: 5px 9px 6px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-context-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.app-context-item:hover:not(:disabled),
+.app-context-item.is-active {
+  background: var(--bg-card-hover);
+  color: var(--text-main);
+}
+
+.app-context-item.is-danger {
+  color: var(--color-danger);
+}
+
+.app-context-item.is-danger:hover:not(:disabled),
+.app-context-item.is-danger.is-active {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger);
+}
+
+.app-context-item:disabled,
+.app-context-item[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.app-context-item:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.app-context-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  color: var(--text-muted);
+}
+
+.app-context-item.is-danger .app-context-item-icon {
+  color: currentColor;
+}
+
+.app-context-item:hover:not(:disabled) .app-context-item-icon,
+.app-context-item.is-active .app-context-item-icon {
+  color: var(--color-primary);
+}
+
+.app-context-item.is-danger:hover:not(:disabled) .app-context-item-icon,
+.app-context-item.is-danger.is-active .app-context-item-icon {
+  color: currentColor;
+}
+
+.app-context-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-context-item-shortcut {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+.app-context-menu-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-context-menu {
+    animation: none;
+  }
+  .app-context-item {
+    transition: none;
+  }
+  .app-context-item:active:not(:disabled) {
+    transform: none;
+  }
+}

@@ -301,4 +301,63 @@ describe('GitChanges - Tabs and File Actions', () => {
       expect(textarea.textContent).toBe('');
     });
   });
+
+  it('right-click offers stage and discard for an unstaged file', () => {
+    render(
+      <GitChanges
+        workspaceId={workspaceId}
+        token={token}
+        files={mockFiles}
+        loading={false}
+        onRefresh={() => {}}
+      />
+    );
+
+    fireEvent.contextMenu(screen.getByText('App.tsx'));
+
+    expect(screen.getByRole('menu', { name: 'Git file actions' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Stage changes/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Discard changes/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Unstage changes/ })).toBeNull();
+  });
+
+  it('right-click offers unstage for an already staged file', () => {
+    render(
+      <GitChanges
+        workspaceId={workspaceId}
+        token={token}
+        files={mockFiles}
+        loading={false}
+        onRefresh={() => {}}
+      />
+    );
+
+    fireEvent.contextMenu(screen.getByText('package.json'));
+
+    expect(screen.getByRole('menuitem', { name: /Unstage changes/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Stage changes/ })).toBeNull();
+  });
+
+  it('copies the file path from the right-click menu', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <GitChanges
+        workspaceId={workspaceId}
+        token={token}
+        files={mockFiles}
+        loading={false}
+        onRefresh={() => {}}
+      />
+    );
+
+    fireEvent.contextMenu(screen.getByText('App.tsx'));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Copy file path/ }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('src/App.tsx'));
+  });
 });
