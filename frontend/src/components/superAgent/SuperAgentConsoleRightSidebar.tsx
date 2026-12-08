@@ -70,17 +70,17 @@ export function SuperAgentConsoleRightSidebar({
   onOpenDiffTab,
 }: SuperAgentConsoleRightSidebarProps) {
   return (
-            <div style={{ width: `${monitorWidth}px` }} className="superagent-monitor-panel h-full shrink-0 relative min-w-[280px] max-w-[750px] flex flex-col bg-[#090a0f] border-l border-[rgba(255,255,255,0.08)] overflow-hidden font-sans">
+            <div style={{ width: `${monitorWidth}px` }} className="superagent-monitor-panel h-full shrink-0 relative min-w-[280px] max-w-[750px] flex flex-col bg-[var(--bg-sidebar)] border-l border-[var(--border-color)] overflow-hidden font-sans text-[var(--text-main)]">
               {/* Tab Selector Header */}
-              <div className="flex items-center justify-between px-3 py-2 border-b border-[rgba(255,255,255,0.08)] bg-[#0c0e14] shrink-0 gap-2">
-                <div className="flex items-center gap-1 bg-[#090a0f] p-0.5 rounded-md border border-[rgba(255,255,255,0.08)] text-xs">
+              <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-color)] bg-[var(--bg-card)] shrink-0 gap-2">
+                <div className="flex items-center gap-1 bg-[var(--bg-main)] p-0.5 rounded-md border border-[var(--border-color)] text-xs">
                   <button
                     type="button"
                     onClick={() => handleSelectRightSidebarTab('activity')}
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition text-xs font-medium cursor-pointer ${
                       rightSidebarTab === 'activity'
-                        ? 'bg-[#1a1d28] text-[#f8fafc] shadow-xs'
-                        : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                        ? 'bg-[var(--bg-card-hover)] text-[var(--text-main)] shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     <Activity size={13} />
@@ -97,14 +97,14 @@ export function SuperAgentConsoleRightSidebar({
                     onClick={() => handleSelectRightSidebarTab('monitor')}
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition text-xs font-medium cursor-pointer ${
                       rightSidebarTab === 'monitor'
-                        ? 'bg-[#1a1d28] text-[#f8fafc] shadow-xs'
-                        : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                        ? 'bg-[var(--bg-card-hover)] text-[var(--text-main)] shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     <Cpu size={13} />
                     <span>Monitor</span>
                     {(subagentList.length > 0 || procList.length > 0) && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sky-500/10 text-sky-400 font-mono">
+                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[var(--color-info)]/10 text-[var(--color-info)] font-mono">
                         {subagentList.length + procList.length}
                       </span>
                     )}
@@ -113,7 +113,7 @@ export function SuperAgentConsoleRightSidebar({
                 <button
                   type="button"
                   onClick={() => setShowSidebar(false)}
-                  className="p-1 rounded text-[#94a3b8] hover:text-[#f8fafc] hover:bg-[#1a1d28] transition cursor-pointer"
+                  className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-card-hover)] transition cursor-pointer"
                   title="Close Sidebar"
                 >
                   <X size={14} />

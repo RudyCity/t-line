@@ -280,19 +280,19 @@ export function AssistantActivityCenter({ workspace, sessionId, handoff, onDraft
   return (
     <section aria-label="Assistant Activity Center"
       className={sidebarMode
-        ? "flex flex-col h-full bg-[#090a0f] font-sans text-[#f8fafc] overflow-hidden"
+        ? "flex flex-col h-full bg-[var(--bg-sidebar)] font-sans text-[var(--text-main)] overflow-hidden"
         : "shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-card)] font-sans text-[var(--text-main)]"
       }>
       {sidebarMode ? (
-        <div className="flex items-center justify-between px-3 py-2 border-b border-[rgba(255,255,255,0.08)] bg-[#0c0e14] shrink-0 gap-2">
-          <div role="tablist" aria-label="Activity sources" className="flex items-center gap-1 bg-[#090a0f] p-0.5 rounded-md border border-[rgba(255,255,255,0.08)] text-xs">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-color)] bg-[var(--bg-card)] shrink-0 gap-2">
+          <div role="tablist" aria-label="Activity sources" className="flex items-center gap-1 bg-[var(--bg-main)] p-0.5 rounded-md border border-[var(--border-color)] text-xs">
             <button type="button" id="activity-tab-timeline" role="tab" aria-selected={view === 'timeline'}
               aria-controls="activity-panel-timeline" onClick={() => setView('timeline')}
               aria-label="Agent timeline"
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition text-xs font-medium cursor-pointer ${
                 view === 'timeline'
-                  ? 'bg-[#1a1d28] text-[#f8fafc] shadow-xs'
-                  : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                  ? 'bg-[var(--bg-card-hover)] text-[var(--text-main)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}>
               <GitBranch size={13} aria-hidden="true"/>
               <span>Timeline</span>
@@ -303,13 +303,13 @@ export function AssistantActivityCenter({ workspace, sessionId, handoff, onDraft
               aria-label="Background tasks"
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition text-xs font-medium cursor-pointer ${
                 view === 'tasks'
-                  ? 'bg-[#1a1d28] text-[#f8fafc] shadow-xs'
-                  : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                  ? 'bg-[var(--bg-card-hover)] text-[var(--text-main)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}>
               <Layers3 size={13} aria-hidden="true"/>
               <span>Tasks</span>
               {(summary.taskActive + summary.taskAttention) > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sky-500/10 text-sky-400 font-mono">
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[var(--color-info)]/10 text-[var(--color-info)] font-mono">
                   {summary.taskActive + summary.taskAttention}
                 </span>
               )}
@@ -319,13 +319,13 @@ export function AssistantActivityCenter({ workspace, sessionId, handoff, onDraft
               aria-label="Chat queue"
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition text-xs font-medium cursor-pointer ${
                 view === 'chat'
-                  ? 'bg-[#1a1d28] text-[#f8fafc] shadow-xs'
-                  : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                  ? 'bg-[var(--bg-card-hover)] text-[var(--text-main)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}>
               <MessageSquareText size={13} aria-hidden="true"/>
               <span>Queue</span>
               {(summary.chatRunning + summary.chatPending) > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sky-500/10 text-sky-400 font-mono">
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[var(--color-info)]/10 text-[var(--color-info)] font-mono">
                   {summary.chatRunning + summary.chatPending}
                 </span>
               )}
@@ -335,7 +335,7 @@ export function AssistantActivityCenter({ workspace, sessionId, handoff, onDraft
             {delayed && <AlertTriangle size={13} className="text-amber-400 shrink-0" aria-label="Activity status delayed"/>}
             <button type="button" onClick={() => setRevision(value => value + 1)}
               aria-label="Refresh Activity Center" title="Refresh activity data"
-              className="p-1 rounded text-[#94a3b8] hover:text-[#f8fafc] hover:bg-[#1a1d28] transition cursor-pointer">
+              className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-card-hover)] transition cursor-pointer">
               <RefreshCw size={13}/>
             </button>
           </div>
