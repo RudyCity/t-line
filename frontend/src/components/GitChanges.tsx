@@ -17,7 +17,7 @@ import {
 import { GitHistory } from './GitHistory';
 import { ConfirmModal } from './Modals';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
-import { useContextMenu } from './ui/useContextMenu';
+import { useContextMenu, openContextMenuFromKeyboard } from './ui/useContextMenu';
 import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 
 export interface GitFileStatus {
@@ -682,10 +682,12 @@ export function GitChanges({
                         return (
                           <div
                             key={`staged-${file.path}`}
-                            className={`explorer-item ${isActive ? 'explorer-item-active' : ''}`}
+                            className={`explorer-item app-context-target ${isActive ? 'explorer-item-active' : ''}`}
                             style={{ paddingLeft: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}
                             onClick={() => handleFileSelect(file)}
                             onContextMenu={event => fileMenu.openContextMenu(event, file)}
+                            onKeyDown={event => openContextMenuFromKeyboard(event, fileMenu.openContextMenuAt, file)}
+                            tabIndex={0}
                             title={file.path}
                           >
                             <StatusIcon status={file.status} />
@@ -755,10 +757,12 @@ export function GitChanges({
                         return (
                           <div
                             key={`unstaged-${file.path}`}
-                            className={`explorer-item ${isActive ? 'explorer-item-active' : ''}`}
+                            className={`explorer-item app-context-target ${isActive ? 'explorer-item-active' : ''}`}
                             style={{ paddingLeft: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}
                             onClick={() => handleFileSelect(file)}
                             onContextMenu={event => fileMenu.openContextMenu(event, file)}
+                            onKeyDown={event => openContextMenuFromKeyboard(event, fileMenu.openContextMenuAt, file)}
+                            tabIndex={0}
                             title={file.path}
                           >
                             <StatusIcon status={file.status} />

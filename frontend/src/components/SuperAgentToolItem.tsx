@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, ChevronDown, FileCode, Search, Terminal, Wrench, Cpu, Check, Copy, Code2, Maximize2, Minimize2, Clapperboard, Film, Sliders, Scissors, CheckCircle2 } from 'lucide-react';
 import { studioControlChannel } from '../services/studioControlChannel';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
-import { useContextMenu } from './ui/useContextMenu';
+import { useContextMenu, openContextMenuFromKeyboard } from './ui/useContextMenu';
 import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 
 function stringifyToolPayload(value: unknown): string {
@@ -297,6 +297,7 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
     <div
       className="py-0.5 px-1 font-mono text-[11px] w-full select-text"
       onContextMenu={event => toolMenu.openContextMenu(event, true)}
+      onKeyDown={event => openContextMenuFromKeyboard(event, toolMenu.openContextMenuAt, true)}
     >
       {/* Clickable Compact Log Line */}
       <button

@@ -135,4 +135,14 @@ describe('WorkspaceList minimalist composition', () => {
     fireEvent.contextMenu(idleCard);
     expect(container.querySelector('.ws-card-dropdown-open')).toBeNull();
   });
+
+  it('opens the workspace menu with Shift+F10 on the focused card', () => {
+    const { container } = renderList();
+    const activeCard = container.querySelector('.ws-card-active') as HTMLElement;
+
+    activeCard.focus();
+    fireEvent.keyDown(activeCard, { key: 'F10', shiftKey: true });
+
+    expect(screen.getByRole('menu', { name: 'Workspace actions' })).toBeDefined();
+  });
 });

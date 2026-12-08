@@ -173,4 +173,14 @@ describe('Per-agent timeline evidence and approval', () => {
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toContain('read_files');
   });
+
+  it('opens a step menu with Shift+F10 on the focused step', () => {
+    render(<AgentExecutionTimeline messages={mainMessages} subagents={[]} drafts={[]}/>);
+
+    const step = screen.getByText('read_files').closest('li') as HTMLElement;
+    step.focus();
+    fireEvent.keyDown(step, { key: 'F10', shiftKey: true });
+
+    expect(screen.getByRole('menu', { name: 'Timeline step actions' })).toBeTruthy();
+  });
 });

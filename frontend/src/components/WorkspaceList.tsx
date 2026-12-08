@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceInfo, TabData, WorkspaceActiveTabMap, getTerminalIds, ActiveProcessSummary } from '../hooks/useTerminals';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
-import { useContextMenu } from './ui/useContextMenu';
+import { useContextMenu, openContextMenuFromKeyboard } from './ui/useContextMenu';
 import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 
 // Helper to normalize path matching
@@ -646,7 +646,7 @@ export function WorkspaceList({
             return (
               <div
                 key={w.id}
-                className={`ws-card group cursor-pointer ${
+                className={`ws-card app-context-target group cursor-pointer ${
                   isActive
                     ? 'ws-card-active'
                     : hasDirtyChanges
@@ -661,6 +661,8 @@ export function WorkspaceList({
                   setOpenDropdownId(null);
                   workspaceMenu.openContextMenu(event, w);
                 }}
+                onKeyDown={event => openContextMenuFromKeyboard(event, workspaceMenu.openContextMenuAt, w)}
+                tabIndex={0}
                 style={!isActive && !isDropdownOpen && displayedWorkspaces.length > 12
                   ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 64px' }
                   : undefined}

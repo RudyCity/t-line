@@ -6,13 +6,10 @@ import { TurnRecord } from './chatTurnStatusReducer';
 import { getRuntimeSearchParams } from '../utils/runtimeQuery';
 import { getAuthToken } from '../utils/tokenStorage';
 import { bridgeReconnectDelay, shouldResetBridgeRetryBudget } from '../services/bridgeReconnectPolicy';
-import { CoreReconnectBanner } from './CoreReconnectBanner';
-import { CoreStatusBar } from './CoreStatusBar';
 import { useCoreStatus } from './superAgent/useCoreStatus';
 import LiveBrowserCard from './browser/LiveBrowserCard';
 import { SuperAgentBrainExplorer } from './SuperAgentBrainExplorer';
 import { SuperAgentInputContainer } from './SuperAgentInputContainer';
-import { SuperAgentHistorySidebar } from './SuperAgentHistorySidebar';
 import { useSuperAgentSessions } from './useSuperAgentSessions';
 import { useSidebarResize } from './useSidebarResize';
 import { getAuthHeader, handleAgentEventPayload, fetchCliPromptHistory } from './SuperAgentConsoleUtils';
@@ -36,6 +33,8 @@ import { handleSocketPayload } from './superAgent/handleSocketPayload';
 import type { ComposerAttachment } from './superAgent/types';
 import { SuperAgentConsoleToolbar } from './superAgent/SuperAgentConsoleToolbar';
 import { SuperAgentConsoleChatThread } from './superAgent/SuperAgentConsoleChatThread';
+import { ConsoleRuntimeHeader } from './superAgent/ConsoleRuntimeHeader';
+import { ConsoleHistoryPanel } from './superAgent/ConsoleHistoryPanel';
 import { SuperAgentConsoleRightSidebar } from './superAgent/SuperAgentConsoleRightSidebar';
 import { SuperAgentConsoleOverlays } from './superAgent/SuperAgentConsoleOverlays';
 import { SuperAgentPanelResizer } from './superAgent/SuperAgentPanelResizer';
@@ -799,25 +798,15 @@ export function SuperAgentConsole({
         setMessages={setMessages}
         handleOpenSettingsModal={handleOpenSettingsModal}
       />
-      <CoreStatusBar
-        status={coreStatus}
-        starting={coreStarting}
-        onStart={startCore}
-        onRefresh={refreshCoreStatus}
-      />
-      <CoreReconnectBanner
-        notice={coreReconnectNotice?.sessionId === activeSessionId ? coreReconnectNotice : null}
-        canSend={ws?.readyState === WebSocket.OPEN}
-        onCheck={() => {
-          if (ws?.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'core_health_probe', sessionId: activeSessionId }));
-          } else {
-            setConnectTrigger(n => n + 1);
-          }
-        }}
-        onResume={() => ws?.send(JSON.stringify({
-          type: 'resume_session', sessionId: activeSessionId, approved: true,
-        }))}
+      <ConsoleRuntimeHeader
+        coreStatus={coreStatus}
+        coreStarting={coreStarting}
+        startCore={startCore}
+        refreshCoreStatus={refreshCoreStatus}
+        reconnectNotice={coreReconnectNotice}
+        activeSessionId={activeSessionId}
+        ws={ws}
+        bumpConnectTrigger={() => setConnectTrigger(n => n + 1)}
       />
       {/* Live browser: mirrors or natively hosts the embedded real browser tab */}
       <LiveBrowserCard />
@@ -829,28 +818,25 @@ export function SuperAgentConsole({
             </div>
           )}
           {/* Left Resizable Chat History Sidebar */}
-          {showHistorySidebar && (
-            <div style={{ width: `${historyWidth}px` }} className="superagent-history-panel h-full shrink-0 relative min-w-[160px] max-w-[500px]">
-              <SuperAgentHistorySidebar
-                sessions={sessions}
-                activeSessionId={activeSessionId}
-                pinnedSessionIds={pinnedSessionIds}
-                onTogglePinSession={handleTogglePinSession}
-                onSelectSession={handleSelectSessionWrapped}
-                onNewChat={handleNewChatWrapped}
-                onDeleteSession={handleDeleteSession}
-                onRenameSession={handleRenameSession}
-                hasMoreSessions={hasMoreSessions}
-                loadingMoreSessions={loadingMoreSessions}
-                onLoadMoreSessions={loadMoreSessions}
-                isProcessing={loading}
-              />
-            </div>
-          )}
-          {/* Left Resizer Drag Handle (Subtle Gutter) */}
-          {showHistorySidebar && (
-            <SuperAgentPanelResizer side="left" onMouseDown={startResizingLeft} />
-          )}
+          <ConsoleHistoryPanel
+            visible={showHistorySidebar}
+            width={historyWidth}
+            onResizeStart={startResizingLeft}
+            sidebar={{
+              sessions,
+              activeSessionId,
+              pinnedSessionIds,
+              onTogglePinSession: handleTogglePinSession,
+              onSelectSession: handleSelectSessionWrapped,
+              onNewChat: handleNewChatWrapped,
+              onDeleteSession: handleDeleteSession,
+              onRenameSession: handleRenameSession,
+              hasMoreSessions,
+              loadingMoreSessions,
+              onLoadMoreSessions: loadMoreSessions,
+              isProcessing: loading,
+            }}
+          />
           <div className="flex-1 flex flex-col h-full overflow-hidden w-full min-w-0 relative">
             <SuperAgentConsoleChatThread
               messages={messages}

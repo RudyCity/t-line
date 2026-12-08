@@ -360,4 +360,22 @@ describe('GitChanges - Tabs and File Actions', () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('src/App.tsx'));
   });
+
+  it('opens the git file menu with Shift+F10 on a focused row', () => {
+    render(
+      <GitChanges
+        workspaceId={workspaceId}
+        token={token}
+        files={mockFiles}
+        loading={false}
+        onRefresh={() => {}}
+      />
+    );
+
+    const row = screen.getByText('App.tsx').closest('.app-context-target') as HTMLElement;
+    row.focus();
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+
+    expect(screen.getByRole('menu', { name: 'Git file actions' })).toBeInTheDocument();
+  });
 });

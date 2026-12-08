@@ -129,6 +129,13 @@
   background: var(--border-color);
 }
 
+/* Rows that can open a menu with Shift+F10 advertise their focus state. */
+.app-context-target:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app-context-menu {
     animation: none;

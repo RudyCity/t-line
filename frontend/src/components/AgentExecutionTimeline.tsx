@@ -3,7 +3,7 @@ import { AlertTriangle, Bot, ChevronDown, ChevronRight, Clock, Copy,
   ShieldAlert, Layers3 } from 'lucide-react';
 import { PermissionCard, type PendingPermission } from './SuperAgentInteractiveCards';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
-import { useContextMenu } from './ui/useContextMenu';
+import { useContextMenu, openContextMenuFromKeyboard } from './ui/useContextMenu';
 import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 import type { SubAgentItem } from './SubAgentTerminalModal';
 import type { ConsoleMessage } from './SuperAgentMessageItem';
@@ -360,8 +360,10 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
               {displayed.map(step => (
                 <li
                   key={step.id}
-                  className="relative pl-3.5 pb-2 text-xs"
+                  className="app-context-target relative pl-3.5 pb-2 text-xs"
                   onContextMenu={event => stepMenu.openContextMenu(event, step)}
+                  onKeyDown={event => openContextMenuFromKeyboard(event, stepMenu.openContextMenuAt, step)}
+                  tabIndex={0}
                 >
                   <span className={'absolute -left-[4.5px] top-1 h-2 w-2 rounded-full ' +
                     (step.state === 'review' || step.state === 'failed' ? 'bg-amber-400 ring-2 ring-amber-400/20' :

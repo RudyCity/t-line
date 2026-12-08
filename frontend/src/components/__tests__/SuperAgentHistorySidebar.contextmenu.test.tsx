@@ -78,4 +78,14 @@ describe('SuperAgentHistorySidebar right-click menu', () => {
 
     expect(screen.getByDisplayValue('Fix parser bug')).toBeDefined();
   });
+
+  it('opens the session menu with Shift+F10 on a focused row', () => {
+    renderSidebar();
+    const card = screen.getByText('Fix parser bug').closest('.app-context-target') as HTMLElement;
+
+    card.focus();
+    fireEvent.keyDown(card, { key: 'F10', shiftKey: true });
+
+    expect(screen.getByRole('menu', { name: 'Chat history actions' })).toBeDefined();
+  });
 });

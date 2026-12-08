@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Plus, MessageSquare, Trash2, Edit2, Check, X, Search, History, Download, Pin, PinOff, Copy } from 'lucide-react';
 import { cleanSessionTitle } from './SuperAgentConsoleUtils';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
-import { useContextMenu } from './ui/useContextMenu';
+import { useContextMenu, openContextMenuFromKeyboard } from './ui/useContextMenu';
 import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 
 export interface ChatSession {
@@ -269,7 +269,12 @@ export function SuperAgentHistorySidebar({
           if (isEditing || deletingId === session.id) return;
           sessionMenu.openContextMenu(event, session);
         }}
-        className={`group relative flex items-center justify-between p-2 rounded-lg cursor-pointer transition ${
+        onKeyDown={event => {
+          if (isEditing || deletingId === session.id) return;
+          openContextMenuFromKeyboard(event, sessionMenu.openContextMenuAt, session);
+        }}
+        tabIndex={0}
+        className={`app-context-target group relative flex items-center justify-between p-2 rounded-lg cursor-pointer transition ${
           isActive
             ? 'bg-[var(--color-primary-glow)] text-[var(--text-main)] font-medium border border-[var(--color-primary)]/30'
             : 'text-[var(--text-muted)] hover:bg-[var(--surface-overlay-hover)] hover:text-[var(--text-main)] border border-transparent'

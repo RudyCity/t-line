@@ -68,4 +68,14 @@ describe('SuperAgentToolItem right-click menu', () => {
     expect(screen.getByRole('button', { name: /Show .* tool details/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Arguments:')).toBeDefined();
   });
+
+  it('opens the menu with Shift+F10 from the focused tool line', () => {
+    renderTool(baseMsg);
+    const line = screen.getByRole('button', { name: /tool details/ });
+
+    line.focus();
+    fireEvent.keyDown(line, { key: 'F10', shiftKey: true });
+
+    expect(screen.getByRole('menu', { name: 'Tool actions' })).toBeDefined();
+  });
 });
