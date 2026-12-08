@@ -18,6 +18,7 @@ export async function initializeSuperAgentSession(
   sessionId?: string,
   timeoutMs: number = 15000,
   agentProfile?: 'studio',
+  browserTimeZone?: string,
 ): Promise<CoreInitResponse> {
   return new Promise((resolve) => {
     let settled = false;
@@ -37,6 +38,11 @@ export async function initializeSuperAgentSession(
     }
     if (agentProfile) {
       initPayload.agentProfile = agentProfile;
+    }
+    // Stored by Core on the session, so a first turn that arrives without its
+    // own zone still renders "now" in the user's zone.
+    if (browserTimeZone) {
+      initPayload.browserTimeZone = browserTimeZone;
     }
     const postData = JSON.stringify(initPayload);
 

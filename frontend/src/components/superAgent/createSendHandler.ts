@@ -7,11 +7,7 @@ import { prepareMultimodalPrompt } from '../superAgentMultimodalClient';
 import type { ChatSession } from '../SuperAgentHistorySidebar';
 import type { SuperAgentMessage } from '../useSuperAgentSessions';
 import type { ComposerAttachment, ModelPreset, SendHandler, SendOptions } from './types';
-
-/** The zone this window renders timestamps in; Core labels "now" with it. */
-const BROWSER_TIME_ZONE: string | undefined = (() => {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
-})();
+import { getBrowserTimeZone } from '../../utils/browserTimeZone';
 
 export interface PendingSend {
   sessionId: string;
@@ -204,7 +200,7 @@ export function createSendHandler({
       clientMessageId: crypto.randomUUID(),
       // Core renders the per-step time context in this zone; it validates the
       // value and falls back to the host zone when the field is absent.
-      browserTimeZone: BROWSER_TIME_ZONE,
+      browserTimeZone: getBrowserTimeZone(),
       parts: parts.length > 0 ? parts : undefined,
       engine: acpEngine,
       model: acpEngine !== 'superagent' ? acpModel : undefined,

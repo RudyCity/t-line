@@ -4,6 +4,7 @@ import { WorkspaceInfo } from '../hooks/useTerminals';
 import { type CoreReconnectNotice } from '../services/coreReconnectNotice';
 import { TurnRecord } from './chatTurnStatusReducer';
 import { getRuntimeSearchParams } from '../utils/runtimeQuery';
+import { getBrowserTimeZone } from '../utils/browserTimeZone';
 import { getAuthToken } from '../utils/tokenStorage';
 import { bridgeReconnectDelay, shouldResetBridgeRetryBudget } from '../services/bridgeReconnectPolicy';
 import { useCoreStatus } from './superAgent/useCoreStatus';
@@ -462,7 +463,7 @@ export function SuperAgentConsole({
 
     // Re-read current credentials on every attempt, including sessionStorage.
     const token = getAuthToken() || '';
-    const wsUrl = `${protocol}//${host}/api/superagent?workspace=${encodeURIComponent(workspace)}&agentMode=${encodeURIComponent(agentMode)}&customArgs=${encodeURIComponent(customArgs)}&sessionId=${encodeURIComponent(activeSessionId)}`;
+    const wsUrl = `${protocol}//${host}/api/superagent?workspace=${encodeURIComponent(workspace)}&agentMode=${encodeURIComponent(agentMode)}&customArgs=${encodeURIComponent(customArgs)}&sessionId=${encodeURIComponent(activeSessionId)}&browserTimeZone=${encodeURIComponent(getBrowserTimeZone() || '')}`;
 
     activeWsUrlRef.current = wsUrl;
     console.log('[SuperAgent] Connecting to bridge:', `${protocol}//${host}/api/superagent`, { workspace: workspace || 'Default', agentMode });

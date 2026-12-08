@@ -23,6 +23,7 @@ import {
   sendSuperAgentRequest,
 } from './superAgentCoreHttp';
 import { withCoreEventId } from './superAgentCoreEventFrame';
+import { resolveBrowserTimeZoneQuery } from './superAgentBrowserTimeZone';
 import {
   ensureSuperAgentServer,
   startSuperAgentEager,
@@ -88,6 +89,10 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
   const customArgs = parsedUrl.searchParams.get('customArgs') || '';
   const initialSessionId = parsedUrl.searchParams.get('sessionId') || undefined;
   const agentProfile = resolveStudioAgentProfile(parsedUrl.searchParams.get('agentProfile'));
+  // Renderer zone for Core's per-step time context. Optional and validated:
+  // the bridge forwards a plausible IANA id and otherwise sends nothing, so it
+  // never guesses the user's zone.
+  const browserTimeZone = resolveBrowserTimeZoneQuery(parsedUrl.searchParams.get('browserTimeZone'));
   const profileError = validateStudioAgentProfileQuery(agentProfile, initialSessionId);
   if (profileError) {
     // Refuse before any Core call: a Studio socket must never touch a normal chat.
@@ -218,7 +223,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
 
   async function performSessionInitAndSubscribe() {
     try {
-      const initRes = await initializeSuperAgentSession(workspacePath, agentMode, initialSessionId, undefined, agentProfile);
+      const initRes = await initializeSuperAgentSession(workspacePath, agentMode, initialSessionId, undefined, agentProfile, browserTimeZone);
       if (initRes.success) {
         consecutiveInitFailures = 0;
         reportCoreInitState('ready', 0);
@@ -347,6 +352,7 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
           workspace: workspacePath, mode: resolveSuperAgentAgentMode(agentMode),
           clientMode: 'tline', sessionId: initialSessionId, resume: initialSessionId,
           ...(agentProfile ? { agentProfile } : {}),
+          ...(browserTimeZone ? { browserTimeZone } : {}),
         }, workspacePath);
         if (result?.success === true && result.sessionId === initialSessionId) {
           ws.send(JSON.stringify(classifyCoreReconnect({
