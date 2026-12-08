@@ -4,6 +4,7 @@ import { RefreshCw, Sparkles, ArrowDown } from 'lucide-react';
 import { QuestionCard, PlanCard, TokenUsageCard, PendingPermission, PendingQuestion, TokenUsageData } from '../SuperAgentInteractiveCards';
 import { SessionIdBadge } from '../SessionIdBadge';
 import { SuperAgentGroupedMessages } from '../SuperAgentGroupedMessages';
+import { SuperAgentProgressNotice } from './SuperAgentProgressNotice';
 import { isSystemNoiseMsg, type SuperAgentMessage } from '../useSuperAgentSessions';
 import type { ModelPreset } from './types';
 
@@ -167,10 +168,7 @@ export function SuperAgentConsoleChatThread({
 
             {/* Live Progress Tool Message */}
             {toolProgressMsg && (
-              <div className="p-2 rounded bg-amber-950/30 border border-amber-900/50 text-amber-300 font-mono text-xs animate-pulse flex items-center gap-2">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-400" />
-                <span>{toolProgressMsg}</span>
-              </div>
+              <SuperAgentProgressNotice message={toolProgressMsg} />
             )}
 
             {/* Approval action belongs to the session-scoped Agent Timeline, not an unrelated tool log. */}

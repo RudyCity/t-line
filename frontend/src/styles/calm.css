@@ -86,6 +86,10 @@ html.theme-calm body {
   font-size: 14px;
   line-height: 1.65;
 }
+.theme-calm .sa-progress-notice {
+  font-size: 13px;
+  padding-right: 16px;
+}
 .theme-calm .sa-assistant-message {
   padding: 14px 2px;
   font-size: 14px;
