@@ -1,3 +1,13 @@
+## [1.3.806] - 2026-12-08
+
+### Appearance Settings Modal No Longer Clips
+
+- **The gap**: the Settings modal had no height bound and its overlay never scrolled, so the long Appearance panel pushed the dialog past both edges of the window — the title bar, the close button and the bottom controls were unreachable on shorter windows.
+- **Bounded shell, scrolling body**: `SettingsModal` is now a flex column capped at `88dvh`; the header and tab strip stay pinned (`flex-shrink: 0`) while the panel body owns the scroll (`flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain`). Short tabs still size to their content, so no empty space is forced.
+- **Dropdowns escape the scroll box**: `CustomSelect` now portals its listbox to `document.body` with a measured fixed position, flipping above the trigger when there is no room below and re-anchoring on scroll/resize. Without this, the font controls at the bottom of the panel would have been clipped by the new scroll container.
+- **Split for the length guard**: the Appearance tab moved to `frontend/src/components/settings/AppearanceSettingsPanel.tsx` (props-driven, no behaviour change), keeping `SettingsModal.tsx` at 845 lines inside the 1000-line limit.
+- **Verification**: frontend `tsc --noEmit` exit 0; full frontend suite 683/683 pass (115 files), including `CustomSelect`, `SettingsModalMotionControl`, `HybridCalmTheme` and `FileLengthGuard`; DOM measurements at a 1280x620 viewport put the modal at top 37 / bottom 583 with a scrollable 415px body, the bottom font-weight listbox fully visible (bottom 594) and portalled to `body`, and a 1280x420 viewport kept the modal (370px tall) and close button inside the window.
+
 ## [1.3.805] - 2026-12-08
 
 ### Plugin Panels Accept Live Core Shapes
