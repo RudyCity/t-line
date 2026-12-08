@@ -1,3 +1,13 @@
+## [1.3.807] - 2026-12-08
+
+### A Queued Assistant Prompt Can No Longer Wait Forever
+
+- **The gap**: the console only dispatches a prompt after the bridge reports `session_lifecycle: READY` for that session. Three paths could withhold that frame indefinitely - a Core that accepted the `/api/init` socket and never answered, a terminal init failure the client treated like a slow init, and a READY frame lost after a reconnect. The composer stayed on "Waiting for agent session to become ready..." with the thinking indicator running, no error and no retry.
+- **Init has a transport budget**: `initializeSuperAgentSession` now settles a retryable `503` after 15s instead of hanging, so the bridge's existing backoff re-initialises the session instead of leaving it in `INIT_IN_PROGRESS`.
+- **Failures are visible**: a `session_lifecycle` `ERROR` frame surfaces the Core's reason once ("Agent session could not be initialised: ...") instead of being swallowed by the "not READY" branch.
+- **Recovery is bounded**: `pendingSendWatchdog` gives a queued prompt 20s per attempt and reconnects at most three times. A reconnect re-runs init and re-emits READY for the still-queued prompt; after the budget the prompt is released, loading stops, and the console reports that the prompt was not sent.
+- **Verification**: backend `tests/superAgentCoreInit.test.ts` 3/3 (hung Core, normal init, refused connection); frontend `pendingSendWatchdog` 5/5, `superAgentLifecycleError` 4/4 and `superAgentSessionReady` 3/3; backend and frontend builds exit 0; a live WebSocket probe against the running Core still reaches READY in ~130ms. The live stall was not reproduced on this machine - the bridge was verified healthy end to end - so this release bounds and reports that path rather than claiming the original trigger was proved.
+
 ## [1.3.806] - 2026-12-08
 
 ### Appearance Settings Modal No Longer Clips
