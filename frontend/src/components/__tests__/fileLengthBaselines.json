@@ -2,6 +2,6 @@
   "frontend/src/App.tsx": 2560,
   "frontend/src/components/FileViewerTab.tsx": 1108,
   "frontend/src/components/StudioTab.tsx": 1224,
-  "frontend/src/components/TerminalInstance.tsx": 1050,
+  "frontend/src/components/TerminalInstance.tsx": 1046,
   "frontend/src/hooks/useTerminals.ts": 1076
 }

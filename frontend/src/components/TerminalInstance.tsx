@@ -200,10 +200,6 @@ export function TerminalInstance({
         setLocalPid(payload.pid);
       } else if (payload.type === 'exit') {
         term.write('\r\n\r\n[Process Exited]\r\n');
-      } else if (payload.type === 're-attached') {
-        window.dispatchEvent(new CustomEvent('tline-toast', {
-          detail: { message: `Session Re-attached (${tab.id})` }
-        }));
       }
     });
   }, [tab.id, resetIdleTimer, scheduleWrite]);
