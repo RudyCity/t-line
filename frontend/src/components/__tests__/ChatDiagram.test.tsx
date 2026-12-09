@@ -82,6 +82,43 @@ describe('ChatSequence', () => {
   });
 });
 
+const altSequence = `sequenceDiagram
+  participant A
+  participant B
+  A->>B: request
+  alt success
+    B-->>A: 200
+  else failure
+    B-->>A: 500
+  end
+  opt cached
+    A->>B: reuse
+  end
+`;
+
+describe('sequence fragments', () => {
+  it('parses alt/else/opt blocks with balanced end markers', () => {
+    const graph = parseSequenceDiagram(altSequence)!;
+    expect(graph.rows.filter(row => row.kind === 'fragment-start')).toHaveLength(2);
+    expect(graph.rows.filter(row => row.kind === 'fragment-else')).toHaveLength(1);
+    expect(graph.rows.filter(row => row.kind === 'fragment-end')).toHaveLength(2);
+  });
+
+  it('rejects unbalanced or orphaned fragment markers', () => {
+    expect(parseSequenceDiagram('sequenceDiagram\nA->>B: ping\nalt retry\nB-->>A: pong')).toBeNull();
+    expect(parseSequenceDiagram('sequenceDiagram\nA->>B: ping\nend')).toBeNull();
+    expect(parseSequenceDiagram('sequenceDiagram\nA->>B: ping\nelse retry')).toBeNull();
+  });
+
+  it('renders fragment labels and else sections', () => {
+    render(<ChatSequence graph={parseSequenceDiagram(altSequence)!} />);
+    expect(screen.getByText('alt success')).toBeTruthy();
+    expect(screen.getByText('else failure')).toBeTruthy();
+    expect(screen.getByText('opt cached')).toBeTruthy();
+    expect(screen.getByText('500')).toBeTruthy();
+  });
+});
+
 describe('sanitizeSvg', () => {
   it('keeps safe svg markup', () => {
     const clean = sanitizeSvg('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="8" /></svg>');

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-export type ChartType = 'bar' | 'line' | 'sparkline' | 'donut' | 'kpi';
+export type ChartType = 'bar' | 'line' | 'area' | 'sparkline' | 'donut' | 'kpi';
 
 export interface ChartPoint {
   label: string;
@@ -24,7 +24,7 @@ export interface ChartSpec {
   delta?: string;
 }
 
-const CHART_TYPES: ChartType[] = ['bar', 'line', 'sparkline', 'donut', 'kpi'];
+const CHART_TYPES: ChartType[] = ['bar', 'line', 'area', 'sparkline', 'donut', 'kpi'];
 const MAX_POINTS = 40;
 const MAX_SERIES = 6;
 
@@ -102,6 +102,13 @@ export function parseChartSpec(text: string): ChartSpec | null {
       points.push(...labels.map((label, index) => ({ label, value: series[0].values[index] })));
     }
   } else if (points.length > 0) {
+    labels = points.map(point => point.label);
+  }
+
+  // A single `data` series is enough for an area chart; promote it so the stacked
+  // renderer has one uniform code path.
+  if (type === 'area' && series.length === 0 && points.length > 0) {
+    series.push({ name: typeof source.title === 'string' ? source.title : 'value', values: points.map(point => point.value) });
     labels = points.map(point => point.label);
   }
 
@@ -341,6 +348,78 @@ function MultiLineBody({ spec }: { spec: ChartSpec }) {
   );
 }
 
+function AreaBody({ spec }: { spec: ChartSpec }) {
+  const geometry = useMemo(() => {
+    const cumulative = spec.labels.map(() => 0);
+    const layers: Array<{ fill: string; line: string; index: number }> = [];
+    const step = spec.labels.length > 1 ? 100 / (spec.labels.length - 1) : 0;
+
+    for (const series of spec.series) {
+      cumulative.forEach((_, index) => { cumulative[index] += Math.max(series.values[index], 0); });
+    }
+    const max = Math.max(...cumulative, 1);
+    const yFor = (value: number) => +(100 - (value / max) * 92 - 4).toFixed(2);
+
+    const stacked = spec.labels.map(() => 0);
+    for (let seriesIndex = 0; seriesIndex < spec.series.length; seriesIndex += 1) {
+      const series = spec.series[seriesIndex];
+      const bottoms = [...stacked];
+      stacked.forEach((value, index) => { stacked[index] = value + Math.max(series.values[index], 0); });
+      const topPoints = stacked.map((value, index) => `${+(index * step).toFixed(2)},${yFor(value)}`);
+      const bottomPoints = bottoms.map((value, index) => `${+(index * step).toFixed(2)},${yFor(value)}`).reverse();
+      layers.push({
+        index: seriesIndex,
+        line: `M ${topPoints.join(' L ')}`,
+        fill: `M ${topPoints.join(' L ')} L ${bottomPoints.join(' L ')} Z`,
+      });
+    }
+
+    return { max, layers };
+  }, [spec.labels, spec.series]);
+
+  return (
+    <div>
+      <div
+        className="relative h-[96px]"
+        style={{ backgroundImage: 'repeating-linear-gradient(to top, transparent 0 23px, var(--border-color) 23px 24px)' }}
+      >
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full overflow-visible" aria-hidden="true">
+          {geometry.layers.map(layer => (
+            <path
+              key={`area-${layer.index}`}
+              d={layer.fill}
+              fill="currentColor"
+              fillOpacity={0.22}
+              stroke="currentColor"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+              strokeLinejoin="round"
+              className={SERIES_LINE[layer.index % SERIES_LINE.length]}
+            />
+          ))}
+        </svg>
+        <div className="absolute inset-0 flex">
+          {spec.labels.map((label, index) => (
+            <span
+              key={`${index}-${label}-hover`}
+              className="h-full flex-1"
+              title={`${label}: ${spec.series.map(series => `${series.name} ${formatValue(series.values[index])}${spec.unit || ''}`).join(', ')}`}
+            />
+          ))}
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex flex-col justify-between py-0.5 text-right">
+          <span className="font-mono text-[8px] tabular-nums text-[var(--text-muted)]">{formatValue(geometry.max)}</span>
+          <span className="font-mono text-[8px] tabular-nums text-[var(--text-muted)]">0</span>
+        </div>
+      </div>
+      <div className="mt-1 flex justify-between font-sans text-[9px] text-[var(--text-muted)]">
+        <span className="truncate">{spec.labels[0]}</span>
+        <span className="truncate">{spec.labels[spec.labels.length - 1]}</span>
+      </div>
+    </div>
+  );
+}
+
 function DonutBody({ spec }: { spec: ChartSpec }) {
   const total = spec.data.reduce((sum, point) => sum + Math.abs(point.value), 0) || 1;
   let offset = 0;
@@ -428,7 +507,7 @@ function SeriesLegend({ spec }: { spec: ChartSpec }) {
 }
 
 export function ChatChart({ spec }: { spec: ChartSpec }) {
-  const multiSeries = spec.series.length > 1 && (spec.type === 'bar' || spec.type === 'line' || spec.type === 'sparkline');
+  const multiSeries = spec.series.length > 1 && (spec.type === 'bar' || spec.type === 'line' || spec.type === 'area' || spec.type === 'sparkline');
   return (
     <figure
       className="sa-chat-chart my-2 w-full max-w-[42rem] rounded-xl bg-[var(--bg-card)] px-3 py-2.5"
@@ -451,6 +530,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
 
       {spec.type === 'bar' && (multiSeries ? <MultiBarBody spec={spec} /> : <BarBody spec={spec} />)}
       {spec.type === 'line' && (multiSeries ? <MultiLineBody spec={spec} /> : <LineBody spec={spec} />)}
+      {spec.type === 'area' && <AreaBody spec={spec} />}
       {spec.type === 'sparkline' && <LineBody spec={spec} sparkline />}
       {spec.type === 'donut' && <DonutBody spec={spec} />}
       {spec.type === 'kpi' && <KpiBody spec={spec} />}

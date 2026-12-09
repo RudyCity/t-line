@@ -275,9 +275,36 @@ export interface SequenceNote {
   text: string;
 }
 
+export interface SequenceFragmentStart {
+  kind: 'fragment-start';
+  fragment: 'alt' | 'opt';
+  label: string;
+}
+
+export interface SequenceFragmentElse {
+  kind: 'fragment-else';
+  label: string;
+}
+
+export interface SequenceFragmentEnd {
+  kind: 'fragment-end';
+}
+
 export type SequenceRow =
   | ({ kind: 'message' } & SequenceMessage)
-  | ({ kind: 'note' } & SequenceNote);
+  | ({ kind: 'note' } & SequenceNote)
+  | SequenceFragmentStart
+  | SequenceFragmentElse
+  | SequenceFragmentEnd;
+
+export interface SequenceFragment {
+  start: number;
+  end: number;
+  tag: 'alt' | 'opt';
+  label: string;
+  depth: number;
+  sections: Array<{ label: string; start: number }>;
+}
 
 export interface SequenceGraph {
   participants: SequenceParticipant[];
@@ -287,12 +314,12 @@ export interface SequenceGraph {
 const SEQUENCE_HEADER = /^sequenceDiagram\b/i;
 const SEQUENCE_MESSAGE = /^([A-Za-z0-9_]+)\s*(-->>|->>|-->|->)\s*([A-Za-z0-9_]+)\s*:\s*(.+)$/;
 const SEQUENCE_NOTE = /^note\s+(?:over|left of|right of)\s+([^:]+):\s*(.+)$/i;
-const SEQUENCE_UNSUPPORTED = /^(?:loop|alt|else|opt|par|and|end|rect|critical|break|activate|deactivate|autonumber|box|create|destroy)\b/i;
+const SEQUENCE_UNSUPPORTED = /^(?:par|and|rect|critical|break|activate|deactivate|autonumber|box|create|destroy)\b/i;
 
 /**
  * Minimal Mermaid sequence subset: participant/actor declarations, solid and
- * dashed messages, and free-form notes. Block constructs (loop/alt/...) are not
- * guessed — the fence falls back to a code block instead.
+ * dashed messages, notes, and single-level `alt`/`opt` fragments with `else`
+ * sections. Unsupported constructs fall back to a code block instead of guessing.
  */
 export function parseSequenceDiagram(source: string): SequenceGraph | null {
   const lines = source.split('\n').map(line => line.trim()).filter(Boolean);
@@ -300,6 +327,7 @@ export function parseSequenceDiagram(source: string): SequenceGraph | null {
 
   const participants = new Map<string, SequenceParticipant>();
   const rows: SequenceRow[] = [];
+  const fragments: Array<{ start: number }> = [];
 
   const register = (id: string) => {
     if (!participants.has(id)) participants.set(id, { id, label: id });
@@ -310,6 +338,30 @@ export function parseSequenceDiagram(source: string): SequenceGraph | null {
     const line = rawLine.replace(/;+$/, '').trim();
     if (!line || line.startsWith('%%') || /^title\b/i.test(line)) continue;
     if (SEQUENCE_UNSUPPORTED.test(line)) return null;
+
+    const fragmentStart = line.match(/^(alt|opt)\b\s*(.*)$/i);
+    if (fragmentStart) {
+      fragments.push({ start: rows.length });
+      rows.push({
+        kind: 'fragment-start',
+        fragment: fragmentStart[1].toLowerCase() === 'opt' ? 'opt' : 'alt',
+        label: fragmentStart[2].trim(),
+      });
+      continue;
+    }
+
+    if (/^else\b/i.test(line)) {
+      if (fragments.length === 0) return null;
+      rows.push({ kind: 'fragment-else', label: line.replace(/^else\b\s*/i, '').trim() });
+      continue;
+    }
+
+    if (/^end\b/i.test(line)) {
+      if (fragments.length === 0) return null;
+      rows.push({ kind: 'fragment-end' });
+      fragments.pop();
+      continue;
+    }
 
     const declaration = line.match(/^(?:participant|actor)\s+([A-Za-z0-9_]+)(?:\s+as\s+(.+))?$/i);
     if (declaration) {
@@ -345,6 +397,7 @@ export function parseSequenceDiagram(source: string): SequenceGraph | null {
     return null;
   }
 
+  if (fragments.length > 0) return null;
   if (participants.size === 0 || rows.length === 0) return null;
   return { participants: [...participants.values()], rows };
 }
@@ -369,7 +422,28 @@ function sequenceLayout(graph: SequenceGraph) {
     return SEQUENCE_PAD + index * (SEQUENCE_COLUMN + SEQUENCE_GAP) + SEQUENCE_COLUMN / 2;
   };
   const rowY = (index: number) => SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_ROW + SEQUENCE_ROW / 2;
-  return { width, height, center, rowY };
+
+  const fragments: SequenceFragment[] = [];
+  const open: Array<{ start: number; tag: 'alt' | 'opt'; label: string; depth: number; sections: SequenceFragment['sections'] }> = [];
+  graph.rows.forEach((row, index) => {
+    if (row.kind === 'fragment-start') {
+      open.push({ start: index, tag: row.fragment, label: row.label, depth: open.length, sections: [] });
+      return;
+    }
+    if (row.kind === 'fragment-else') {
+      const current = open[open.length - 1];
+      if (current) current.sections.push({ label: row.label, start: index });
+      return;
+    }
+    if (row.kind === 'fragment-end') {
+      const current = open.pop();
+      if (current) {
+        fragments.push({ start: current.start, end: index, tag: current.tag, label: current.label, depth: current.depth, sections: current.sections });
+      }
+    }
+  });
+
+  return { width, height, center, rowY, fragments };
 }
 
 export function ChatSequence({ graph }: { graph: SequenceGraph }) {
@@ -429,6 +503,35 @@ export function ChatSequence({ graph }: { graph: SequenceGraph }) {
           })}
         </svg>
 
+        {layout.fragments.map((fragment, index) => {
+          const top = SEQUENCE_HEADER_HEIGHT + fragment.start * SEQUENCE_ROW;
+          const inset = 2 + fragment.depth * 10;
+          return (
+            <div
+              key={`fragment-${index}`}
+              style={{
+                left: SEQUENCE_PAD + inset,
+                top,
+                width: Math.max(layout.width - (SEQUENCE_PAD + inset) * 2, 80),
+                height: (fragment.end - fragment.start + 1) * SEQUENCE_ROW,
+              }}
+              className="pointer-events-none absolute rounded-md border border-[var(--border-color)]/45 bg-[var(--surface-overlay)]/15"
+              aria-hidden="true">
+              <span className="absolute -top-2 left-2 rounded bg-[var(--bg-card)] px-1 font-mono text-[9px] uppercase tracking-wider text-[var(--text-muted)]">
+                {fragment.tag}{fragment.label ? ` ${fragment.label}` : ''}
+              </span>
+              {fragment.sections.map((section, sectionIndex) => (
+                <span
+                  key={`fragment-${index}-section-${sectionIndex}`}
+                  style={{ top: (section.start - fragment.start) * SEQUENCE_ROW - 8, left: 2 }}
+                  className="absolute rounded bg-[var(--bg-card)] px-1 font-mono text-[9px] text-[var(--text-muted)]">
+                  else{section.label ? ` ${section.label}` : ''}
+                </span>
+              ))}
+            </div>
+          );
+        })}
+
         {graph.participants.map((participant, index) => (
           <div
             key={`participant-${participant.id}`}
@@ -461,6 +564,7 @@ export function ChatSequence({ graph }: { graph: SequenceGraph }) {
               </div>
             );
           }
+          if (row.kind !== 'message') return null;
           const midX = (layout.center(row.from) + layout.center(row.to)) / 2;
           return (
             <span

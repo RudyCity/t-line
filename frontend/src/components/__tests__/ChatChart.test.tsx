@@ -86,6 +86,31 @@ describe('multi-series charts', () => {
   });
 });
 
+describe('area charts', () => {
+  it('promotes a single data series and renders a stacked area per series', () => {
+    const single = parseChartSpec(JSON.stringify({
+      type: 'area', title: 'Open sessions', data: [{ label: 'mon', value: 4 }, { label: 'tue', value: 7 }],
+    }))!;
+    expect(single.series).toHaveLength(1);
+
+    const stacked = parseChartSpec(JSON.stringify({
+      type: 'area',
+      title: 'Traffic mix',
+      unit: 'rpm',
+      labels: ['09:00', '10:00', '11:00'],
+      series: [
+        { name: 'chat', values: [120, 138, 190] },
+        { name: 'tasks', values: [30, 44, 40] },
+      ],
+    }))!;
+
+    const { container } = render(<ChatChart spec={stacked} />);
+    expect(container.querySelectorAll('svg path')).toHaveLength(2);
+    expect(screen.getByRole('list', { name: 'Chart series' }).textContent).toContain('tasks');
+    expect(screen.getByRole('img', { name: /Traffic mix/ }).getAttribute('aria-label')).toContain('chat');
+  });
+});
+
 describe('ChatChart', () => {
   it('renders an accessible bar chart with labels and values', () => {
     render(<ChatChart spec={parseChartSpec(barSpec)!} />);
