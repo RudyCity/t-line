@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import {
+  clearComposerDraft,
   composerDraftStorageKey,
   MAX_COMPOSER_DRAFTS,
   useSessionComposerDraft,
@@ -18,8 +19,14 @@ function mountDraft(initialProps: DraftProps) {
   );
 }
 
-beforeEach(() => sessionStorage.clear());
-afterEach(() => sessionStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 describe('useSessionComposerDraft', () => {
   it('restores each chat’s draft and never carries one into another chat', () => {
@@ -60,7 +67,7 @@ describe('useSessionComposerDraft', () => {
       useSessionComposerDraft('ws-1', 'shared-id'),
     );
     expect(first.result.current[0]).toBe('draft from workspace one');
-    expect(sessionStorage.getItem(composerDraftStorageKey('ws-2', 'shared-id'))).toBeNull();
+    expect(localStorage.getItem(composerDraftStorageKey('ws-2', 'shared-id'))).toBeNull();
   });
 
   it('supports the functional updates the composer handlers use', () => {
@@ -78,7 +85,7 @@ describe('useSessionComposerDraft', () => {
     act(() => first.result.current[1](''));
     first.unmount();
 
-    expect(sessionStorage.getItem(composerDraftStorageKey('ws-1', 'chat-a'))).toBeNull();
+    expect(localStorage.getItem(composerDraftStorageKey('ws-1', 'chat-a'))).toBeNull();
     const second = mountDraft({ workspace: 'ws-1', sessionId: 'chat-a' });
     expect(second.result.current[0]).toBe('');
   });
@@ -99,24 +106,24 @@ describe('useSessionComposerDraft', () => {
     unmount();
 
     // The evicted chat must stay gone after a reload instead of resurfacing from storage.
-    expect(sessionStorage.getItem(composerDraftStorageKey('ws-1', 'chat-0'))).toBeNull();
+    expect(localStorage.getItem(composerDraftStorageKey('ws-1', 'chat-0'))).toBeNull();
     const reloaded = mountDraft({ workspace: 'ws-1', sessionId: 'chat-0' });
     expect(reloaded.result.current[0]).toBe('');
   });
 
   it('ignores and prunes a corrupt persisted draft instead of crashing', () => {
     const corruptKey = composerDraftStorageKey('ws-1', 'chat-a');
-    sessionStorage.setItem(corruptKey, 'not json at all');
+    localStorage.setItem(corruptKey, 'not json at all');
 
     const { result } = mountDraft({ workspace: 'ws-1', sessionId: 'chat-a' });
     expect(result.current[0]).toBe('');
-    expect(sessionStorage.getItem(corruptKey)).toBeNull();
+    expect(localStorage.getItem(corruptKey)).toBeNull();
   });
 
   it('prunes storage to the most recently typed drafts on mount', () => {
     const seeded = MAX_COMPOSER_DRAFTS + 5;
     for (let index = 0; index < seeded; index += 1) {
-      sessionStorage.setItem(
+      localStorage.setItem(
         composerDraftStorageKey('ws-1', `chat-${index}`),
         JSON.stringify({ text: `draft ${index}`, at: index }),
       );
@@ -124,10 +131,40 @@ describe('useSessionComposerDraft', () => {
 
     mountDraft({ workspace: 'ws-1', sessionId: `chat-${seeded - 1}` });
 
-    expect(sessionStorage.getItem(composerDraftStorageKey('ws-1', 'chat-0'))).toBeNull();
-    expect(sessionStorage.getItem(composerDraftStorageKey('ws-1', 'chat-4'))).toBeNull();
-    expect(sessionStorage.getItem(composerDraftStorageKey('ws-1', 'chat-5'))).not.toBeNull();
-    expect(sessionStorage.getItem(composerDraftStorageKey('ws-1', `chat-${seeded - 1}`)))
+    expect(localStorage.getItem(composerDraftStorageKey('ws-1', 'chat-0'))).toBeNull();
+    expect(localStorage.getItem(composerDraftStorageKey('ws-1', 'chat-4'))).toBeNull();
+    expect(localStorage.getItem(composerDraftStorageKey('ws-1', 'chat-5'))).not.toBeNull();
+    expect(localStorage.getItem(composerDraftStorageKey('ws-1', `chat-${seeded - 1}`)))
       .not.toBeNull();
+  });
+
+  it('migrates a legacy session draft once and lets a newer local copy win', () => {
+    const legacyOnly = composerDraftStorageKey('ws-1', 'legacy-chat');
+    sessionStorage.setItem(legacyOnly, JSON.stringify({ text: 'typed before the update', at: 1 }));
+
+    const migrated = mountDraft({ workspace: 'ws-1', sessionId: 'legacy-chat' });
+    expect(migrated.result.current[0]).toBe('typed before the update');
+    expect(sessionStorage.getItem(legacyOnly)).toBeNull();
+    expect(localStorage.getItem(legacyOnly)).not.toBeNull();
+
+    const conflicted = composerDraftStorageKey('ws-1', 'conflicted-chat');
+    localStorage.setItem(conflicted, JSON.stringify({ text: 'newer local draft', at: 2 }));
+    sessionStorage.setItem(conflicted, JSON.stringify({ text: 'stale window draft', at: 1 }));
+
+    const winner = mountDraft({ workspace: 'ws-1', sessionId: 'conflicted-chat' });
+    expect(winner.result.current[0]).toBe('newer local draft');
+    expect(sessionStorage.getItem(conflicted)).toBeNull();
+  });
+
+  it('forgets a deleted chat’s draft through clearComposerDraft', () => {
+    const first = mountDraft({ workspace: 'ws-1', sessionId: 'chat-to-delete' });
+    act(() => first.result.current[1]('draft that must not outlive its chat'));
+    first.unmount();
+
+    clearComposerDraft('ws-1', 'chat-to-delete');
+    expect(localStorage.getItem(composerDraftStorageKey('ws-1', 'chat-to-delete'))).toBeNull();
+
+    const reopened = mountDraft({ workspace: 'ws-1', sessionId: 'chat-to-delete' });
+    expect(reopened.result.current[0]).toBe('');
   });
 });

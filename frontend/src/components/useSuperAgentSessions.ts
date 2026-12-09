@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChatSession } from './SuperAgentHistorySidebar';
 import { getAuthHeader, cleanSessionTitle, GENERIC_GREETINGS_REGEX, GENERIC_STOP_CMDS_REGEX } from './SuperAgentConsoleUtils';
+import { clearComposerDraft } from './superAgent/useSessionComposerDraft';
 
 export interface SuperAgentMessage {
   role: 'user' | 'assistant' | 'system' | 'tool' | 'thought' | 'connection';
@@ -866,6 +867,9 @@ export function useSuperAgentSessions(workspace: string, isTurnActiveRef?: { rea
       }));
       return;
     }
+
+    // The chat is gone; its unsent draft must not survive on disk.
+    clearComposerDraft(workspace, id);
 
     let remainingSessions: ChatSession[] = [];
     setSessions(prev => {
