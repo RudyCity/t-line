@@ -1,3 +1,12 @@
+## [1.3.833] - 2026-12-09
+
+### The Tab Strip Lives in the Title Bar
+
+- **One row instead of two**: the tab list, the split new-terminal button, the browser/Studio/SuperAgent launchers, Quick Launch, the terminal-grid button and the tabs dropdown used to sit in their own 36px `.content-tabs-bar` row under the 38px `.top-bar`. `TabStrip` now renders as a direct child of `.top-bar` (`.top-bar-tabs`), so the desktop header is a single 38px bar and the workspace starts exactly at its bottom edge - 36px of terminal height recovered.
+- **Pills, not chrome tabs**: the old bar's bottom-joining tab treatment (32px active tab, accent top line, outward `::before`/`::after` curves) only made sense when the tabs touched the content below. Inside the title bar the shared `.tab` pill rules apply, so active tabs read as an 8% accent tint with a 25% accent hairline instead of a seam into the workspace.
+- **Window controls stay clear**: the strip flexes between the sidebar/status cluster and `AppHeader`; with `has-window-controls` the bar keeps its existing 138px right inset, so Quick Launch/grid/dropdown end before the minimize/maximize/close zone. On the tablet breakpoint the desktop strip hides and the existing mobile tab bar takes over, unchanged.
+- **Verification**: frontend `tsc --noEmit` exit 0, `bun run build` exit 0, `ratchet:file-length --check` clean, full frontend suite 790/790 across 134 files. Headless-Chrome geometry on the production bundle with six tabs: `.top-bar` 38px, `.top-bar-tabs` a child of `.top-bar`, first tab 28px tall and fully inside the bar, `.content-area` top equal to the bar bottom (81px), no `.content-tabs-bar` in the DOM; with a mocked Tauri shell the reserved window-control band starts at x=1302 and the last header action ends at x=1302; at 1024px the strip is `display:none` and the mobile wrapper is `flex`.
+
 ## [1.3.832] - 2026-12-09
 
 ### Re-attached Sessions Stop Toasting
