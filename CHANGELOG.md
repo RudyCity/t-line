@@ -1,3 +1,11 @@
+## [1.3.837] - 2026-12-09
+
+### Studio Header Leads With the Name Only
+
+- **Removed decoration**: the gradient clapperboard tile and the small `Desktop Edition` chip are gone from the Studio top bar. The header now shows just `SUPERAGENT STUDIO`, the workspace path, project revision, resolution and the action tools.
+- **Tighter alignment**: the title block starts flush at the 20px header gutter instead of behind an icon and a two-element label row, freeing horizontal space for the render and layout controls.
+- **Verification**: `tsc --noEmit` exit 0, `vite build` exit 0, `StudioTab.test.tsx` + `IdleMotionGuard.test.tsx` 29/29. Headless geometry at 1264: header 1264x107, title at x=20, `Desktop Edition` badge absent, header `overflowX: 0`.
+
 ## [1.3.836] - 2026-12-09
 
 ### Real Breathing Room Across the Studio Editor
