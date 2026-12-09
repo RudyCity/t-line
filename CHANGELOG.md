@@ -1,3 +1,12 @@
+## [1.3.831] - 2026-12-09
+
+### The SuperAgent Chat Entry Reads as a Chat, Not a Terminal
+
+- **The gap**: the tab-strip action and every open agent tab reused the terminal glyph, so the SuperAgent chat sat beside Browser and Studio looking like one more shell shortcut — the chat entry read as missing.
+- **Distinct affordance**: both now use a chat glyph (`MessageSquareText`), the action is titled **SuperAgent Chat** with an explicit `aria-label`, and a newly opened agent tab is named `SuperAgent Chat`, so the tab strip, the tab dropdown and the right sidebar all say what it is.
+- **Unchanged behaviour**: the `agent` tab type, the per-workspace single-tab reuse, the bridge session and `openAgentTab(workspaceId)` keep their contract; only the icon, tooltip and display name moved.
+- **Verification**: frontend `tsc --noEmit` exit 0; `WorkspaceList` + `useStudioHandoff` **11/11**; `bun run build` OK and the served bundle (`index-DyFDxnA6.js`) contains `SuperAgent Chat`.
+
 ## [1.3.830] - 2026-12-09
 
 ### Pinned Prompt Keeps the Canvas Visible
