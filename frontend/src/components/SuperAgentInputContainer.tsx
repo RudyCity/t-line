@@ -237,11 +237,7 @@ export function SuperAgentInputContainer({
         )}
 
         {/* Textarea Area */}
-        <div className="px-3 pt-2.5 pb-1 flex items-start gap-2 select-text">
-          <span className="text-[var(--color-primary)] font-bold select-none pt-0.5 text-xs font-mono">
-            ❯
-          </span>
-
+        <div className="px-3 pt-2.5 pb-1 flex items-start select-text">
           <textarea
             ref={textareaRef}
             value={input}
