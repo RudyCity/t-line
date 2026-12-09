@@ -16,6 +16,8 @@ export interface ComposerHandlerDeps {
   historyIndex: number;
   setHistoryIndex: Dispatch<SetStateAction<number>>;
   handleSend: SendHandler;
+  loading: boolean;
+  handleAbort: () => void;
 }
 
 export interface ComposerHandlers {
@@ -40,6 +42,8 @@ export function createComposerHandlers({
   historyIndex,
   setHistoryIndex,
   handleSend,
+  loading,
+  handleAbort,
 }: ComposerHandlerDeps): ComposerHandlers {
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
@@ -130,6 +134,11 @@ export function createComposerHandlers({
         }
       }
     } else if (e.key === 'Escape') {
+      if (loading) {
+        e.preventDefault();
+        handleAbort();
+        return;
+      }
       setInput('');
       setHistoryIndex(-1);
     }

@@ -266,7 +266,7 @@ export function SuperAgentInputContainer({
                 ? 'bg-rose-950/90 hover:bg-rose-900 text-rose-200 focus-visible:outline-rose-400'
                 : 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white disabled:bg-[var(--bg-card)] disabled:text-[var(--text-muted)] focus-visible:outline-[var(--color-primary)]'
             }`}
-            title={loading ? 'Stop the running turn' : 'Send message (↵)'}
+            title={loading ? 'Stop the running turn (Esc)' : 'Send message (↵)'}
             aria-label={loading ? 'Abort active run' : 'Send message'}
           >
             {loading

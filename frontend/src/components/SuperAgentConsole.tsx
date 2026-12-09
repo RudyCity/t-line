@@ -682,6 +682,8 @@ export function SuperAgentConsole({
     historyIndex,
     setHistoryIndex,
     handleSend,
+    loading,
+    handleAbort,
   });
 
   useComposerEffects({
