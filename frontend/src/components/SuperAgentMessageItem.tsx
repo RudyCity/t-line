@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Brain, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { SuperAgentToolItem } from './SuperAgentToolItem';
+import { ChatChart, parseChartSpec } from './superAgent/ChatChart';
+import { ChatImage } from './superAgent/ChatImage';
 import { AdvisorResultCard, AdvisorResultCardProps } from './SuperAgentInteractiveCards';
 import { ContextMenu } from './ui/ContextMenu';
 import { useContextMenu } from './ui/useContextMenu';
@@ -81,6 +83,21 @@ function renderInlineMarkdown(
   let keyIdx = 0;
 
   while (remaining.length > 0) {
+    // 0. Image: ![alt](url) — remote URLs preview inline, local paths open the file tab.
+    const imageMatch = remaining.match(/^!\[([^\]]*)\]\(([^)\s]+)\)/);
+    if (imageMatch) {
+      tokens.push(
+        <ChatImage
+          key={keyIdx++}
+          alt={imageMatch[1]}
+          url={imageMatch[2]}
+          onOpenFile={onOpenFile}
+        />
+      );
+      remaining = remaining.slice(imageMatch[0].length);
+      continue;
+    }
+
     // 1. Inline code: `code`
     const codeMatch = remaining.match(/^`([^`]+)`/);
     if (codeMatch) {
@@ -198,8 +215,8 @@ function renderInlineMarkdown(
       continue;
     }
 
-    // Next plain character/word up to next special char (` * _ [)
-    const nextSpecial = remaining.search(/[`*_[]/);
+    // Next plain character/word up to next special char (` * _ [ !)
+    const nextSpecial = remaining.search(/[`*_\[!]/);
     if (nextSpecial === -1) {
       tokens.push(remaining);
       break;
@@ -251,6 +268,14 @@ export function renderMessageContent(
       }
       if (i < rawLines.length) i++;
       const codeText = codeLines.join('\n');
+
+      // ```chart fences carry a small JSON spec instead of source code.
+      const chartSpec = lang.toLowerCase() === 'chart' ? parseChartSpec(codeText) : null;
+      if (chartSpec) {
+        blocks.push(<ChatChart key={`chart-${i}`} spec={chartSpec} />);
+        continue;
+      }
+
       blocks.push(
         <div key={`code-${i}`} className="my-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] overflow-hidden font-mono text-xs ">
           <div className="flex items-center justify-between px-3 py-1 bg-[var(--panel-header-bg)] border-b border-[var(--border-color)] text-[10px] text-[var(--text-muted)]">

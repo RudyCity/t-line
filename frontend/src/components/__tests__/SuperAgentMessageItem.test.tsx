@@ -140,4 +140,45 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
     fireEvent.click(link);
     expect(called).toBe(false);
   });
+
+  it('renders ```chart fences as charts and falls back to code for bad specs', () => {
+    render(
+      <SuperAgentMessageItem
+        index={5}
+        msg={{
+          role: 'assistant',
+          text: 'Status\n```chart\n{"type":"sparkline","title":"Latency","data":[{"label":"a","value":3},{"label":"b","value":8}]}\n```',
+        }}
+      />
+    );
+    expect(screen.getByRole('img', { name: /Latency/ })).toBeTruthy();
+    cleanup();
+
+    render(
+      <SuperAgentMessageItem
+        index={6}
+        msg={{ role: 'assistant', text: 'Broken\n```chart\n{not-json}\n```' }}
+      />
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('{not-json}')).toBeTruthy();
+  });
+
+  it('renders markdown images inline and routes local paths to onOpenFile', () => {
+    const onOpenFile = vi.fn();
+    render(
+      <SuperAgentMessageItem
+        index={7}
+        msg={{
+          role: 'assistant',
+          text: 'Trend: ![latency](https://cdn.example.com/l.png) and ![local](file:///D:/shots/local.png)',
+        }}
+        onOpenFile={onOpenFile}
+      />
+    );
+
+    expect(screen.getByRole('img', { name: 'latency' })).toBeTruthy();
+    fireEvent.click(screen.getByText('local'));
+    expect(onOpenFile).toHaveBeenCalledWith('D:/shots/local.png', 'local');
+  });
 });
