@@ -479,10 +479,12 @@ export const handleAgentEventPayload = (
     setPendingQuestion({ questionId: payload.questionId, question: payload.question, options: payload.options, isMultiSelect: payload.isMultiSelect });
     setSelectedQuestionAnswers([]);
     setCustomQuestionInput('');
-  } else if (payload.type === 'plan_approval_required') {
+  } else if (payload.type === 'plan_approval_required' || payload.type === 'plan_required') {
     if (isAbortedRef.current) return;
-    setPendingPlanApproval(payload.planState === 'PLANNING_PENDING');
+    setPendingPlanApproval(payload.type === 'plan_required' || payload.planState === 'PLANNING_PENDING');
     setMessages(prev => [...prev, { role: 'system', text: '⭐ Plan approval required! Please review and authorize execution below.' }]);
+  } else if (payload.type === 'plan_decided' || payload.type === 'plan_expired') {
+    setPendingPlanApproval(false);
   } else if (payload.type === 'tool_progress') {
     if (isAbortedRef.current) return;
     setToolProgressMsg(payload.content || payload.message || '');

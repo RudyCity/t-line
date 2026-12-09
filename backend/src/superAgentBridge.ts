@@ -606,9 +606,14 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
         logSuperAgentEvent('question_response', { questionId, answer });
         await sendSuperAgentRequest('/api/answer', { questionId, answer, sessionId: initialSessionId }, workspacePath);
       } else if (actionType === 'approve_plan') {
-        const { action } = parsed;
+        const { action, planId, feedback } = parsed;
         logSuperAgentEvent('plan_response', { action });
-        await sendSuperAgentRequest('/api/plan/approve', { action, sessionId: initialSessionId }, workspacePath);
+        await sendSuperAgentRequest('/api/plan/respond', {
+          planId: typeof planId === 'string' ? planId : undefined,
+          decision: action === 'approve' ? 'approve' : 'reject',
+          feedback: typeof feedback === 'string' ? feedback : undefined,
+          sessionId: initialSessionId,
+        }, workspacePath);
       } else if (actionType === 'abort') {
         logSuperAgentEvent('abort_request', { workspace: workspacePath });
         try {
