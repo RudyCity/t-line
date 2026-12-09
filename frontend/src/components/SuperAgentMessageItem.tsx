@@ -4,7 +4,7 @@ import { SuperAgentToolItem } from './SuperAgentToolItem';
 import { ChatChart, parseChartSpec } from './superAgent/ChatChart';
 import { ChatCard } from './superAgent/ChatCard';
 import { parseCardSpec } from './superAgent/cardSpec';
-import { ChatMermaid, ChatSvg, parseFlowchart, sanitizeSvg } from './superAgent/ChatDiagram';
+import { ChatMermaid, ChatSequence, ChatSvg, parseFlowchart, parseSequenceDiagram, sanitizeSvg } from './superAgent/ChatDiagram';
 import { ChatImage } from './superAgent/ChatImage';
 import { AdvisorResultCard, AdvisorResultCardProps } from './SuperAgentInteractiveCards';
 import { ContextMenu } from './ui/ContextMenu';
@@ -289,6 +289,11 @@ export function renderMessageContent(
         blocks.push(<ChatMermaid key={`diagram-${i}`} graph={graph} />);
         continue;
       }
+      const sequence = langLower === 'mermaid' || langLower === 'sequence' ? parseSequenceDiagram(codeText) : null;
+      if (sequence) {
+        blocks.push(<ChatSequence key={`sequence-${i}`} graph={sequence} />);
+        continue;
+      }
       const svgMarkup = langLower === 'svg' ? sanitizeSvg(codeText) : null;
       if (svgMarkup) {
         blocks.push(<ChatSvg key={`svg-${i}`} markup={svgMarkup} />);
@@ -506,25 +511,19 @@ export const SuperAgentUserPrompt: React.FC<{
       onContextMenu={event => handleMessageContextMenu(event, text)}
     >
       <div className="sa-user-message">
-        <div className="sa-user-message-meta">
-          <span className="sa-user-message-author">
-            <span className="sa-user-message-chevron" aria-hidden="true">❯</span>
-            <span>You</span>
-          </span>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="sa-user-message-copy"
-            aria-label={copied ? 'Prompt copied' : 'Copy prompt'}
-            title={copied ? 'Copied to clipboard' : 'Copy prompt'}
-            data-copied={copied ? 'true' : 'false'}
-          >
-            {copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}
-          </button>
-        </div>
         <div className="sa-user-message-body">
           {renderMessageContent(text, onOpenFile)}
         </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="sa-user-message-copy"
+          aria-label={copied ? 'Prompt copied' : 'Copy prompt'}
+          title={copied ? 'Copied to clipboard' : 'Copy prompt'}
+          data-copied={copied ? 'true' : 'false'}
+        >
+          {copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}
+        </button>
       </div>
       {messageContextMenu}
     </div>

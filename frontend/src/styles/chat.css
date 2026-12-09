@@ -63,38 +63,15 @@
 }
 
 .sa-user-message {
+  position: relative;
   width: fit-content;
   max-width: min(48rem, 100%);
-  padding: 12px 16px;
+  /* The bottom band holds the hover copy control, so it never covers a line. */
+  padding: 12px 16px 20px;
   border-radius: var(--r-ui-radius-lg, 16px);
   border-top-right-radius: var(--r-ui-radius-sm, 6px);
   background: var(--bg-card);
   box-shadow: var(--r-ui-shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.05));
-}
-
-.sa-user-message-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
-  user-select: none;
-}
-
-.sa-user-message-author {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-primary);
-}
-
-.sa-user-message-chevron {
-  opacity: 0.7;
 }
 
 .sa-user-message-body {
@@ -111,28 +88,39 @@
   line-height: 1.6;
 }
 
+/* Small, transparent, bottom-right: revealed by hovering the bubble. */
 .sa-user-message-copy {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 4px;
-  border: 1px solid transparent;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
   border-radius: var(--r-ui-radius-xs, 4px);
   background: transparent;
   color: var(--text-muted);
-  opacity: 0.8;
+  opacity: 0;
+  pointer-events: none;
   cursor: pointer;
   transition: opacity var(--r-ui-duration-fast, 180ms) ease,
     color var(--r-ui-duration-fast, 180ms) ease,
-    background-color var(--r-ui-duration-fast, 180ms) ease,
-    border-color var(--r-ui-duration-fast, 180ms) ease;
+    background-color var(--r-ui-duration-fast, 180ms) ease;
+}
+
+.sa-user-message:hover .sa-user-message-copy,
+.sa-user-message:focus-within .sa-user-message-copy {
+  opacity: 0.8;
+  pointer-events: auto;
 }
 
 .sa-user-message-copy:hover {
   opacity: 1;
   color: var(--text-main);
   background: var(--surface-overlay-hover);
-  border-color: var(--border-color);
 }
 
 .sa-user-message-copy:focus-visible {
@@ -143,7 +131,16 @@
 
 .sa-user-message-copy[data-copied="true"] {
   opacity: 1;
+  pointer-events: auto;
   color: var(--color-success);
+}
+
+/* No hover on touch: keep the control reachable instead of hiding it forever. */
+@media (hover: none) {
+  .sa-user-message-copy {
+    opacity: 0.8;
+    pointer-events: auto;
+  }
 }
 
 /*

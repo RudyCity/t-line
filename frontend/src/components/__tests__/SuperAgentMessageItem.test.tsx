@@ -73,11 +73,14 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
       />
     );
 
-    expect(screen.getByText('You')).toBeDefined();
+    expect(screen.queryByText('You')).toBeNull();
     expect(screen.queryByText('❯ USER')).toBeNull();
     expect(screen.getByText('Please start the server.')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    // The copy affordance floats in the bubble's own bottom-right corner.
+    const copyButton = screen.getByRole('button', { name: 'Copy prompt' });
+    expect(copyButton.closest('.sa-user-message')).not.toBeNull();
+    fireEvent.click(copyButton);
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Prompt copied' })).toBeDefined();
@@ -201,5 +204,26 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
     expect(screen.getByText('owner')).toBeTruthy();
     expect(screen.getByRole('img', { name: /Flowchart: Start/ })).toBeTruthy();
     expect(document.querySelector('.sa-chat-svg svg circle')).toBeTruthy();
+  });
+
+  it('renders sequence diagrams and multi-series charts from fences', () => {
+    const text = [
+      '```mermaid',
+      'sequenceDiagram',
+      '  participant U as User',
+      '  participant A as API',
+      '  U->>A: POST /chat',
+      '  A-->>U: 200 OK',
+      '```',
+      '```chart',
+      '{"type":"line","title":"Latency","labels":["a","b"],"series":[{"name":"p50","values":[1,2]},{"name":"p95","values":[5,4]}]}',
+      '```',
+    ].join('\n');
+
+    render(<SuperAgentMessageItem index={9} msg={{ role: 'assistant', text }} />);
+
+    expect(screen.getByRole('img', { name: /Sequence: U to A: POST \/chat/ })).toBeTruthy();
+    expect(screen.getByText('POST /chat')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Chart series' }).textContent).toContain('p95');
   });
 });

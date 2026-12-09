@@ -75,13 +75,9 @@ html.theme-calm body {
 .theme-calm .sa-user-message {
   background: var(--bg-card);
   border-radius: 12px;
-  padding: 12px 16px;
+  padding: 12px 16px 20px;
   font-size: 14px;
   line-height: 1.65;
-}
-.theme-calm .sa-user-message-author {
-  font-size: 11px;
-  letter-spacing: 0.06em;
 }
 .theme-calm .sa-user-message-body,
 .theme-calm .sa-user-message-body .text-xs {
