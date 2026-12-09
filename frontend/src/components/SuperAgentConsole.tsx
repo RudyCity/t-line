@@ -866,6 +866,7 @@ export function SuperAgentConsole({
               pendingPlanApproval={pendingPlanApproval}
               handlePlanApproval={handlePlanApproval}
               onOpenFile={onOpenFile}
+              onOpenDiff={onOpenDiffTab ? (filePath) => onOpenDiffTab('WORKTREE', filePath) : undefined}
             />
 
           {/* Active Tasks Widget — pinned above input, outside scroll area */}

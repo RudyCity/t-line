@@ -2,12 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Cpu, Sparkles } from 'lucide-react';
 import { ConsoleMessage, SuperAgentMessageItem, SuperAgentUserPrompt } from './SuperAgentMessageItem';
 import { dedupeRedundantThoughts } from './superAgentStreamDedupe';
+import { extractEditedFiles } from './superAgent/editedFiles';
+import { EditedFilesCard } from './superAgent/EditedFilesCard';
 
 interface SuperAgentGroupedMessagesProps {
   messages: ConsoleMessage[];
   isSystemNoiseMsg: (msg: ConsoleMessage) => boolean;
   isStreaming?: boolean;
   onOpenFile?: (filePath: string, fileName?: string) => void;
+  onOpenDiff?: (filePath: string) => void;
 }
 
 export interface TurnBlock {
@@ -142,7 +145,7 @@ function CollapsibleProcessBlock({
           Process steps ({summaryLabel})
         </span>
         {isLastTurn && isStreaming && (
-          <span className="ml-auto flex items-center gap-1 text-[10px] text-[var(--color-primary)] animate-pulse font-mono">
+          <span className="motion-transient ml-auto flex items-center gap-1 text-[10px] text-[var(--color-primary)] animate-pulse font-mono">
             <Cpu className="w-3 h-3 animate-spin" />
             <span>Running...</span>
           </span>
@@ -165,7 +168,8 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
   messages,
   isSystemNoiseMsg,
   isStreaming,
-  onOpenFile
+  onOpenFile,
+  onOpenDiff
 }) => {
   const turns = groupMessagesIntoTurns(messages, isSystemNoiseMsg);
 
@@ -173,6 +177,7 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
     <div className="space-y-6">
       {turns.map((turn, turnIdx) => {
         const isLastTurn = turnIdx === turns.length - 1;
+        const editedFiles = extractEditedFiles(turn.blocks.flatMap(block => block.messages));
         return (
           <div key={turn.id || turnIdx} className="relative space-y-2">
             {/* Pinned user prompt: the turn anchor stays visible while the reply scrolls. */}
@@ -207,6 +212,10 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
                 />
               ));
             })}
+
+            {editedFiles.length > 0 && (
+              <EditedFilesCard files={editedFiles} onOpenDiff={onOpenDiff} />
+            )}
           </div>
         );
       })}

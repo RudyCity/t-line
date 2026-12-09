@@ -34,6 +34,7 @@ export interface SuperAgentConsoleChatThreadProps {
   pendingPlanApproval: boolean;
   handlePlanApproval: (action: 'approve' | 'reject') => void;
   onOpenFile?: (filePath: string, fileName?: string) => void;
+  onOpenDiff?: (filePath: string) => void;
 }
 
 export function SuperAgentConsoleChatThread({
@@ -61,6 +62,7 @@ export function SuperAgentConsoleChatThread({
   pendingPlanApproval,
   handlePlanApproval,
   onOpenFile,
+  onOpenDiff,
 }: SuperAgentConsoleChatThreadProps) {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -166,6 +168,7 @@ export function SuperAgentConsoleChatThread({
               isSystemNoiseMsg={isSystemNoiseMsg}
               isStreaming={loading}
               onOpenFile={onOpenFile}
+              onOpenDiff={onOpenDiff}
             />
 
             {/* One live progress surface: runtime state plus a stopwatch, with no second "thinking" row. */}
