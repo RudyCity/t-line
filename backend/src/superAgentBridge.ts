@@ -618,7 +618,6 @@ export function handleSuperAgentConnection(ws: WebSocket, req: http.IncomingMess
         }
 
         ws.send(JSON.stringify({ type: 'status', text: 'Agent execution aborted by user.' }));
-        ws.send(JSON.stringify({ type: 'agent_event', event: { type: 'done' } }));
       }
     } catch (e) {
       console.error('[WS-Agent] Error parsing client message:', e);
