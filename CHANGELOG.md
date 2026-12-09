@@ -1,3 +1,11 @@
+## [1.3.849] - 2026-12-09
+
+### Process Steps Get Their Own Icon
+
+- **The duplication**: the collapsible process-step header reused the assistant `Sparkles` glyph, so the same mark meant both the "T-Line Assistant" brand in the toolbar and "intermediate thoughts and tool calls" in the transcript. Two roles, one icon.
+- **The replacement**: a `ListTree` icon now marks the expandable step group in `SuperAgentGroupedMessages.tsx`, reading as an ordered, expandable set of steps while the toolbar sparkle stays the single brand mark. Size (14px), primary-token color and collapse behaviour are unchanged.
+- **Verification**: `tsc --noEmit` exit 0; `bun run build` exit 0; `HybridCalmTheme` + `SuperAgentConsole.smoke` 13/13. Screenshot evidence omitted: no chat host or dev server was running in this session, and the active model cannot inspect image output.
+
 ## [1.3.848] - 2026-12-09
 
 ### Chat Drafts Stay With Their Session
