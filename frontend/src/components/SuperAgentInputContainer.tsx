@@ -264,7 +264,7 @@ export function SuperAgentInputContainer({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={!ws || ws.readyState !== WebSocket.OPEN || !hasActivePreset}
-              className="flex items-center justify-center text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] border border-[var(--border-color)] rounded-md p-1.5 transition cursor-pointer disabled:opacity-40 shrink-0"
+              className="flex items-center justify-center text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] bg-transparent hover:bg-[var(--bg-card-hover)] rounded-md p-1 transition cursor-pointer disabled:opacity-40 shrink-0"
               title="Attach Files"
             >
               <Paperclip className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -277,7 +277,7 @@ export function SuperAgentInputContainer({
                   type="button"
                   onClick={() => setShowPresetMenu(!showPresetMenu)}
                   disabled={loading || !ws || ws.readyState !== WebSocket.OPEN}
-                  className="flex items-center gap-1 bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] text-[var(--text-main)] border border-[var(--border-color)] rounded-md px-2 py-1 text-[10px] font-mono transition cursor-pointer"
+                  className="flex items-center gap-1 bg-transparent hover:bg-[var(--bg-card-hover)] text-[var(--text-main)] rounded-md px-1.5 py-0.5 text-[10px] font-mono transition cursor-pointer"
                   title="Switch Model for this ACP Engine"
                 >
                   <span className="text-[var(--text-muted)] font-normal">model:</span>
@@ -353,7 +353,7 @@ export function SuperAgentInputContainer({
                   type="button"
                   onClick={() => setShowPresetMenu(!showPresetMenu)}
                   disabled={loading || !ws || ws.readyState !== WebSocket.OPEN}
-                  className="flex items-center gap-1 min-w-0 bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] text-[var(--text-main)] border border-[var(--border-color)] rounded-md px-2 py-1 text-[10px] font-mono transition cursor-pointer"
+                  className="flex items-center gap-1 min-w-0 bg-transparent hover:bg-[var(--bg-card-hover)] text-[var(--text-main)] rounded-md px-1.5 py-0.5 text-[10px] font-mono transition cursor-pointer"
                 >
                   <span className="text-[var(--text-muted)] font-normal shrink-0">preset:</span>
                   <span className={`font-semibold truncate max-w-[160px] ${hasActivePreset ? 'text-[var(--color-primary)]' : 'text-amber-400'}`}>
@@ -450,7 +450,7 @@ export function SuperAgentInputContainer({
             {/* Model Badge */}
             {isSuperagentEngine && modelName && (
               <span
-                className="flex items-center gap-1 min-w-0 max-w-[200px] text-[10px] text-[var(--text-muted)] font-mono border border-[var(--border-color)] px-2 py-1 rounded-md bg-[var(--bg-card)]"
+                className="flex items-center gap-1 min-w-0 max-w-[200px] text-[10px] text-[var(--text-muted)] font-mono px-1.5 py-0.5 rounded-md"
                 title={mainModel}
               >
                 <Cpu className="w-2.5 h-2.5 text-[var(--text-muted)] shrink-0" />
@@ -461,7 +461,7 @@ export function SuperAgentInputContainer({
             {/* ACP Context / Capability Badge */}
             {!isSuperagentEngine && currentAcpModelInfo?.contextWindow && (
               <span
-                className="flex items-center gap-1 text-[10px] text-[var(--color-primary)] font-mono border border-[var(--color-primary)]/30 px-2 py-1 rounded-md bg-[var(--color-primary-glow)]"
+                className="flex items-center gap-1 text-[10px] text-[var(--color-primary)] font-mono px-1.5 py-0.5 rounded-md bg-[var(--color-primary-glow)]"
                 title={`${currentAcpEngineInfo?.name || acpEngine}: ${currentAcpModelInfo.name} (${currentAcpModelInfo.contextWindow})`}
               >
                 <Cpu className="w-2.5 h-2.5 text-[var(--color-primary)]" />
@@ -485,7 +485,7 @@ export function SuperAgentInputContainer({
                 title={attachments.length > 0
                   ? "Remove attachments before delegating; background tasks accept text only"
                   : "Create a background task from this message (review required, no automatic execution)"}
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-sans text-[var(--text-main)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]">
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-sans text-[var(--text-main)] hover:bg-[var(--bg-card-hover)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]">
                 <ListTodo className="h-3.5 w-3.5" aria-hidden="true"/>
                 <span className="sa-composer-action-label hidden sm:inline">Delegate</span>
               </button>
@@ -497,7 +497,7 @@ export function SuperAgentInputContainer({
                 disabled={compacting || !ws || ws.readyState !== WebSocket.OPEN}
                 aria-label="Compact context now"
                 title="Compact the conversation context now (same as /compact)"
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-sans text-[var(--text-main)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-sans text-[var(--text-main)] hover:bg-[var(--bg-card-hover)] hover:text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
               >
                 <Minimize2 className={`h-3.5 w-3.5 ${compacting ? 'animate-pulse' : ''}`} aria-hidden="true"/>
                 <span className="sa-composer-action-label hidden sm:inline">{compacting ? 'Compacting' : 'Compact'}</span>
