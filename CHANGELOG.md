@@ -1,3 +1,13 @@
+## [1.3.835] - 2026-12-09
+
+### The Tab Strip Scrolls Instead of Squeezing
+
+- **Readable floor**: tabs in the title bar stop shrinking at 104px and the row scrolls horizontally past that, with the scrollbar hidden. Seven tabs on a wide window still fit without scrolling; a crowded strip no longer collapses every label into an ellipsis.
+- **More tabs stay reachable**: the visible-tab cap rises from 7 to 12 (`MAX_VISIBLE_TABS`), so the scroll has something to reveal instead of handing the eighth tab straight to the dropdown. The dropdown still lists every open tab.
+- **Pinned launch actions**: the split new-terminal button and the browser/Studio/SuperAgent launchers moved out of the scrolling container into `.top-bar-tab-launchers`, so they never slide away with the list.
+- **Reach the active tab**: the strip maps a vertical mouse wheel to sideways movement, and switching to a tab that sits past the right edge scrolls it into view (plus a 4px margin) instead of leaving a sliver.
+- **Verification**: frontend build exit 0; full `tsc --noEmit` currently reports only `src/preview-studio.tsx` (an untracked harness from a concurrent task), and the same check excluding that file exits 0. Headless-Chrome geometry: six tabs plus branch badge fit exactly (list 718/718 at 1440), twelve tabs overflow and scroll (list 596/1360), selecting the twelfth tab auto-scrolls to `scrollLeft: 764` with its right edge equal to the list edge while the launchers stay at x=998; tablet breakpoint still hides the desktop strip. Full frontend suite 795/796 - the sole failure is the file-length ratchet flagging a concurrent `SuperAgentConsole.tsx` at 1002 lines, not this change.
+
 ## [1.3.834] - 2026-12-09
 
 ### One Runtime Bar for Every Core State
