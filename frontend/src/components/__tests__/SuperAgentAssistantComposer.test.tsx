@@ -31,16 +31,15 @@ function setup(loading: boolean, options: { attachment?: boolean; canDelegate?: 
 }
 
 describe('assistant composer during active work', () => {
-  it('allows follow-up instruction without aborting the active turn', () => {
+  it('keeps the composer typable during work and turns the send slot into abort', () => {
     const { handleSend, handleAbort } = setup(true);
     const text = screen.getByRole('textbox');
     expect((text as HTMLTextAreaElement).disabled).toBe(false);
     expect(screen.getByPlaceholderText(/Ask a follow-up or delegate a separate task/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Queue follow-up' }));
-    expect(handleSend).toHaveBeenCalledOnce();
-    expect(handleAbort).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /ABORT/ }));
+    expect(screen.queryByRole('button', { name: 'Send message' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Abort active run' }));
     expect(handleAbort).toHaveBeenCalledOnce();
+    expect(handleSend).not.toHaveBeenCalled();
   });
   it('delegates text without sending or aborting an active chat turn', () => {
     const { handleSend, handleAbort, handleDelegate } = setup(true);
@@ -62,6 +61,6 @@ describe('assistant composer during active work', () => {
     const { handleSend } = setup(false);
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     expect(handleSend).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: /ABORT/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Abort active run' })).toBeNull();
   });
 });

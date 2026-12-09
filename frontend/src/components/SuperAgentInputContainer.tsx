@@ -236,8 +236,8 @@ export function SuperAgentInputContainer({
           </div>
         )}
 
-        {/* Textarea Area */}
-        <div className="px-3 pt-2.5 pb-1 flex items-start select-text">
+        {/* Textarea Area — send/abort floats inside the field on the right */}
+        <div className="relative px-3 pt-2.5 pb-2 flex items-start select-text">
           <textarea
             ref={textareaRef}
             value={input}
@@ -250,16 +250,34 @@ export function SuperAgentInputContainer({
                   ? (loading ? "Ask a follow-up or delegate a separate task..." : "Ask anything, or delegate a task to work separately...")
                   : "Connecting to SuperAgent bridge..."
             }
-            className="flex-1 bg-transparent border-0 focus:outline-none focus:ring-0 text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] font-sans py-0.5 px-0 resize-none overflow-y-auto max-h-[220px] leading-relaxed"
+            className="flex-1 bg-transparent border-0 focus:outline-none focus:ring-0 text-sm text-[var(--text-main)] placeholder-[var(--text-muted)] font-sans py-0.5 pl-0 pr-11 resize-none overflow-y-auto max-h-[220px] leading-relaxed"
             rows={1}
             disabled={!ws || ws.readyState !== WebSocket.OPEN || !hasActivePreset}
             style={{ minHeight: '36px' }}
           />
+          <button
+            type="button"
+            onClick={loading ? handleAbort : () => handleSend()}
+            disabled={loading
+              ? !ws || ws.readyState !== WebSocket.OPEN
+              : (!input.trim() && attachments.length === 0) || !ws || ws.readyState !== WebSocket.OPEN || !hasActivePreset}
+            className={`absolute bottom-1.5 right-2 flex h-7 w-7 items-center justify-center rounded-lg transition-all cursor-pointer shrink-0 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed ${
+              loading
+                ? 'bg-rose-950/90 hover:bg-rose-900 text-rose-200 focus-visible:outline-rose-400'
+                : 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white disabled:bg-[var(--bg-card)] disabled:text-[var(--text-muted)] focus-visible:outline-[var(--color-primary)]'
+            }`}
+            title={loading ? 'Stop the running turn' : 'Send message (↵)'}
+            aria-label={loading ? 'Abort active run' : 'Send message'}
+          >
+            {loading
+              ? <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+              : <Send className="w-3.5 h-3.5" aria-hidden="true" />}
+          </button>
         </div>
 
         {/* Control Footer Toolbar with Presets & Model */}
-        <div className="sa-composer-footer flex items-center justify-between gap-2 px-2 py-1.5 bg-transparent border-t border-[var(--border-color)] overflow-visible">
-          <div className="sa-composer-meta flex items-center gap-1.5 min-w-0">
+        <div className="sa-composer-footer flex items-center justify-between gap-2 px-1.5 py-1 bg-transparent overflow-visible">
+          <div className="sa-composer-meta flex items-center gap-1 min-w-0">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -470,14 +488,7 @@ export function SuperAgentInputContainer({
             )}
           </div>
 
-          <div className="sa-composer-actions flex items-center gap-2 shrink-0">
-            <span className="sa-composer-hint text-[10px] text-[var(--text-muted)] font-mono hidden lg:inline">
-              ↵ • / cmds
-            </span>
-            <span className="sa-composer-counter text-[10px] text-[var(--text-muted)]/80 font-mono">
-              {input.length} chars
-            </span>
-
+          <div className="sa-composer-hints flex items-center gap-2 shrink-0">
             {onDelegateAsTask && (
               <button type="button" onClick={onDelegateAsTask}
                 disabled={!canDelegateAsTask || !input.trim() || attachments.length > 0}
@@ -503,26 +514,12 @@ export function SuperAgentInputContainer({
                 <span className="sa-composer-action-label hidden sm:inline">{compacting ? 'Compacting' : 'Compact'}</span>
               </button>
             )}
-            {loading && (
-              <button
-                onClick={handleAbort}
-                disabled={!ws || ws.readyState !== WebSocket.OPEN}
-                className="flex items-center gap-1.5 bg-rose-950/90 hover:bg-rose-900 border border-rose-800 text-rose-200 text-[10px] font-mono font-bold px-3 py-1 rounded-md transition cursor-pointer active:scale-95 focus:outline-none"
-                title="Abort active session execution"
-              >
-                <Square className="w-3 h-3 fill-current text-rose-400" />
-                <span>ABORT</span>
-              </button>
-            )}
-            <button
-              onClick={() => handleSend()}
-              disabled={(!input.trim() && attachments.length === 0) || !ws || ws.readyState !== WebSocket.OPEN || !hasActivePreset}
-              className="flex items-center justify-center bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:scale-95 disabled:bg-[var(--bg-card)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-color)] border border-[var(--color-primary)] text-white rounded-md p-1.5 transition-all cursor-pointer shrink-0 focus:outline-none"
-              title={loading ? "Queue follow-up instruction (↵)" : "Send message (↵)"}
-              aria-label={loading ? "Queue follow-up" : "Send message"}
-            >
-              <Send className="w-3.5 h-3.5" />
-            </button>
+            <span className="sa-composer-hint text-[10px] text-[var(--text-muted)] font-mono hidden lg:inline">
+              ↵ • / cmds
+            </span>
+            <span className="sa-composer-counter text-[10px] text-[var(--text-muted)]/80 font-mono">
+              {input.length} chars
+            </span>
           </div>
         </div>
       </div>

@@ -196,11 +196,6 @@
   row-gap: 4px;
 }
 
-.sa-composer-actions {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
-
 .calm-chat-workspace[data-sa-layout="drawer"] .sa-composer-hint,
 .calm-chat-workspace[data-sa-layout="narrow"] .sa-composer-hint,
 .calm-chat-workspace[data-sa-layout="narrow"] .sa-composer-counter,
