@@ -1,3 +1,13 @@
+## [1.3.836] - 2026-12-09
+
+### Real Breathing Room Across the Studio Editor
+
+- **The gap**: the editor ran on 4-8px gutters. The resource drawer body had no padding, list rows were `px-2/py-1`, collapsed section headers sat flush with their borders, and cards were `p-2/p-2.5`, so every panel read as cramped and the whole surface lacked vertical rhythm.
+- **One spacing scale**: 16px panel gutters and section stacks, 14px card padding, 10-12px list rows, 44px drawer/timeline headers, 64px timeline track lanes, and 8-10px control padding. The left rail, top bar, canvas monitor header, transport bar, inspector, keyframe editor, agent panel, render footer and every collapsible panel follow the same 4pt/8pt multiples.
+- **Room to use it**: default drawer 310→340px, inspector 280→320px, timeline 280→320px, with matching minimums, so the added padding never squeezes fields. Cinema/Timeline presets were lifted proportionally (240→280px).
+- **Overflow fixed, not hidden**: presets, templates, brand kit, effect stack and effects gallery used viewport `sm:/md:/lg:` columns inside the 340px drawer, forcing desktop grids into a side panel and overflowing its body by 468px. Those blocks now use drawer-safe 1/2-column layouts, the gallery clips long effect names with `min-w-0`/`overflow-hidden`, and the drawer no longer scrolls sideways.
+- **Verification**: `tsc --noEmit` exit 0, `vite build` exit 0, 87 Studio tests pass. Headless-Chrome geometry at 1680 and 1360: drawer header 44px, timeline toolbar 44px, track lanes 64px, inspector card padding 14px, top bar 110px, drawer content `overflowX: 0` (was +468px).
+
 ## [1.3.835] - 2026-12-09
 
 ### The Tab Strip Scrolls Instead of Squeezing
