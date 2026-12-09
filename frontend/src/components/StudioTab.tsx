@@ -484,8 +484,8 @@ export function StudioTab({ workspacePath, isActive }: Props) {
         redoDisabled={!s.project || s.busy || s.redoStack.length === 0}
         onUndo={() => s.restoreHistory('undo')}
         onRedo={() => s.restoreHistory('redo')}
-        renderWidth={s.renderWidth}
-        onChangeRenderWidth={s.setRenderWidth}
+        renderSize={s.renderSize}
+        onChangeRenderSize={s.setRenderSize}
         supervisedRender={s.supervisedRender}
         onToggleSupervisedRender={s.setSupervisedRender}
         onRender={s.render}
@@ -527,7 +527,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
             <StudioStoryboardPanel
               workspacePath={workspacePath}
               busy={s.busy}
-              renderWidth={s.renderWidth}
+              renderSize={s.renderSize}
               onCreated={result => {
                 s.setProjects(prev => [
                   { id: result.project.id, name: result.project.name, revision: result.project.revision },

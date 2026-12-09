@@ -7,6 +7,8 @@ import type {
   StudioStorageStatus,
   StudioQueueRecovery,
 } from '../../services/studioApi';
+import type { StudioRenderSizeId } from '../../services/studioRenderSizes';
+import { StudioRenderSizeSelect } from './StudioRenderSizeSelect';
 
 interface Props {
   projects: StudioProjectSummary[];
@@ -25,8 +27,8 @@ interface Props {
   redoDisabled: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  renderWidth: 640 | 1280 | 1920;
-  onChangeRenderWidth: (width: 640 | 1280 | 1920) => void;
+  renderSize: StudioRenderSizeId;
+  onChangeRenderSize: (size: StudioRenderSizeId) => void;
   supervisedRender: boolean;
   onToggleSupervisedRender: (val: boolean) => void;
   onRender: () => void;
@@ -60,8 +62,8 @@ export function StudioTopBar({
   redoDisabled,
   onUndo,
   onRedo,
-  renderWidth,
-  onChangeRenderWidth,
+  renderSize,
+  onChangeRenderSize,
   supervisedRender,
   onToggleSupervisedRender,
   onRender,
@@ -234,19 +236,12 @@ export function StudioTopBar({
 
           <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
 
-          <label htmlFor="motion-render-width" className="sr-only">Render resolution</label>
-          <select
-            id="motion-render-width"
-            aria-label="Render resolution"
-            className={control + ' w-auto font-mono text-[11px]'}
-            value={renderWidth}
-            onChange={event => onChangeRenderWidth(Number(event.target.value) as 640 | 1280 | 1920)}
+          <StudioRenderSizeSelect
+            value={renderSize}
+            aspect={project?.composition ?? null}
             disabled={busy}
-          >
-            <option value={640}>640p Preview</option>
-            <option value={1280}>720p HD</option>
-            <option value={1920}>1080p FHD</option>
-          </select>
+            onChange={onChangeRenderSize}
+          />
 
           <label
             className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-3 py-2 text-[11px] text-zinc-400 transition-colors hover:text-zinc-200"

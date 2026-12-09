@@ -17,6 +17,12 @@ import {
 import { evaluateLayer, fpsOf } from '../../services/studioScene';
 import { motionPlaybackFrame } from '../../services/studioTimelineClock';
 import { DEFAULT_MOTION_VIEWPORT, type StudioViewport } from '../../services/studioViewport';
+import {
+  DEFAULT_STUDIO_RENDER_SIZE_ID,
+  studioAspectFromRatio,
+  studioRenderWidth,
+  type StudioRenderSizeId,
+} from '../../services/studioRenderSizes';
 import { useStudioLifecycle } from './useStudioLifecycle';
 import { useStudioHistory } from './useStudioHistory';
 
@@ -53,7 +59,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
   const motionSnapshotsRef = useRef<Array<{ frame: number; url: string }>>([]);
   const [visionReview, setVisionReview] = useState<StudioVisionReview | null>(null);
   const [supervisedRender, setSupervisedRender] = useState(false);
-  const [renderWidth, setRenderWidth] = useState<640 | 1280 | 1920>(640);
+  const [renderSize, setRenderSize] = useState<StudioRenderSizeId>(DEFAULT_STUDIO_RENDER_SIZE_ID);
   const { undoStack, setUndoStack, redoStack, setRedoStack, record: recordHistory, reset: resetHistory, step: stepHistory } = useStudioHistory();
   const [draftText, setDraftText] = useState('');
   const [propertyDraft, setPropertyDraft] = useState<PropertyDraft>({ field: 'x', value: '0' });
@@ -114,6 +120,10 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
   const job = life.jobs.find(item => item.id === life.activeJobId) || null;
   const totalFrames = life.project?.composition.durationFrames ?? 1;
   const fps = life.project ? fpsOf(life.project) : 30;
+  // The encoder derives height from the composition, so the selected size class
+  // is converted to a width for whichever aspect is currently targeted.
+  const renderAspect = life.project?.composition ?? studioAspectFromRatio(promptAspectRatio);
+  const renderWidth = studioRenderWidth(renderSize, renderAspect);
 
   useEffect(() => {
     if (layer?.kind === 'text') setDraftText(layer.text);
@@ -902,8 +912,9 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     setSuccess,
     supervisedRender,
     setSupervisedRender,
+    renderSize,
+    setRenderSize,
     renderWidth,
-    setRenderWidth,
     undoStack,
     setUndoStack,
     redoStack,

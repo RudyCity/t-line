@@ -21,6 +21,8 @@ export interface CustomSelectProps {
   required?: boolean;
   align?: 'top' | 'bottom';
   variant?: 'default' | 'minimal';
+  /** Minimum popover width in px so long option descriptions are not truncated. */
+  popoverWidth?: number;
   /** Opts the trigger and popover into the WAI-ARIA combobox/listbox pattern. */
   ariaLabel?: string;
 }
@@ -51,6 +53,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   className = '',
   align = 'bottom',
   variant = 'default',
+  popoverWidth,
   ariaLabel,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -96,7 +99,11 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
       ? (fitsAbove || !fitsBelow ? 'top' : 'bottom')
       : (fitsBelow || !fitsAbove ? 'bottom' : 'top');
     const available = placement === 'top' ? spaceAbove : spaceBelow;
-    const width = Math.max(rect.width, variant === 'minimal' ? 120 : 0);
+    const width = Math.max(
+      rect.width,
+      variant === 'minimal' ? 120 : 0,
+      popoverWidth ?? 0
+    );
     const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN);
 
     setPopoverLayout({
@@ -106,7 +113,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
       placement,
       maxHeight: Math.max(POPOVER_MIN_HEIGHT, Math.min(POPOVER_MAX_HEIGHT, available)),
     });
-  }, [align, variant]);
+  }, [align, variant, popoverWidth]);
 
   useLayoutEffect(() => {
     if (!isOpen) {

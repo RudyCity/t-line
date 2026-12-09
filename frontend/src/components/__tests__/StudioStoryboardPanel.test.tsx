@@ -30,7 +30,7 @@ afterEach(() => cleanup());
 describe('AI Studio Director storyboard approval', () => {
   it('plans without rendering, allows review/edit, refreshes preview, and requires approval', async () => {
     const onCreated = vi.fn();
-    render(<StudioStoryboardPanel workspacePath="D:/studio" renderWidth={640} busy={false}
+    render(<StudioStoryboardPanel workspacePath="D:/studio" renderSize="360p" busy={false}
       onCreated={onCreated}/>);
     fireEvent.click(screen.getByText(/AI Studio Director 2.0/));
     fireEvent.change(screen.getByRole('textbox', { name: 'Storyboard creative brief' }),
@@ -55,7 +55,7 @@ describe('AI Studio Director storyboard approval', () => {
   it('does not report a successful project when the model fails', async () => {
     vi.mocked(studioApi.storyboardPlan).mockRejectedValue(new Error('AI model not connected'));
     const onCreated = vi.fn();
-    render(<StudioStoryboardPanel workspacePath="D:/studio" renderWidth={640} busy={false}
+    render(<StudioStoryboardPanel workspacePath="D:/studio" renderSize="360p" busy={false}
       onCreated={onCreated}/>);
     fireEvent.click(screen.getByText(/AI Studio Director 2.0/));
     fireEvent.change(screen.getByRole('textbox', { name: 'Storyboard creative brief' }),

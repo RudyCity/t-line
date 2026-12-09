@@ -3,18 +3,23 @@ import { Eye, Loader2, Sparkles, Video } from 'lucide-react';
 import {
   studioApi, type StudioDirectorResult, type StudioProject, type StudioStoryboardPlan,
 } from '../services/studioApi';
+import {
+  studioAspectFromRatio,
+  studioRenderWidth,
+  type StudioRenderSizeId,
+} from '../services/studioRenderSizes';
 import { StudioCanvas } from './StudioCanvas';
 
 interface Props {
   workspacePath: string;
   busy: boolean;
-  renderWidth: number;
+  renderSize: StudioRenderSizeId;
   onCreated: (result: StudioDirectorResult) => void;
 }
 const input = 'w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1.5 text-xs';
 const button = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-3 py-2 text-xs hover:bg-[var(--surface-overlay-hover)] disabled:opacity-40';
 
-export function StudioStoryboardPanel({ workspacePath, busy, renderWidth, onCreated }: Props) {
+export function StudioStoryboardPanel({ workspacePath, busy, renderSize, onCreated }: Props) {
   const [prompt, setPrompt] = useState('');
   const [plan, setPlan] = useState<StudioStoryboardPlan | null>(null);
   const [preview, setPreview] = useState<StudioProject | null>(null);
@@ -58,7 +63,10 @@ export function StudioStoryboardPanel({ workspacePath, busy, renderWidth, onCrea
     if (!plan || busy || working || !preview) return;
     const n = ++sequence.current; setWorking('render'); setError('');
     try {
-      const result = await studioApi.storyboardRender(workspacePath, plan, renderWidth);
+      // The plan owns the aspect ratio; resolve the size class against it rather
+      // than reusing the width of a possibly unrelated open project.
+      const width = studioRenderWidth(renderSize, studioAspectFromRatio(plan.aspectRatio ?? '16:9'));
+      const result = await studioApi.storyboardRender(workspacePath, plan, width);
       if (n === sequence.current) {
         onCreated(result);
         setPlan(null); setPreview(null);

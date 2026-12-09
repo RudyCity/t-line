@@ -251,8 +251,9 @@ describe('Native T-Line Studio Studio editor', () => {
     expect(screen.getByText(/FIFO 2 queued/)).toBeInTheDocument();
     expect(screen.getByText(/3 jobs/)).toBeInTheDocument();
     expect(screen.getByText(/Queue recovery: 1 eligible · 1 blocked/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Render resolution')).toHaveValue('640');
-    fireEvent.change(screen.getByLabelText('Render resolution'), { target: { value: '1920' } });
+    expect(screen.getByRole('combobox', { name: 'Render resolution' })).toHaveTextContent('360p Draft');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Render resolution' }));
+    fireEvent.click(screen.getByRole('option', { name: /1080p Full HD/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Render MP4' }));
     await waitFor(() => expect(studioApi.render).toHaveBeenCalledWith('D:/projects/studio', id, 1920, false));
     expect(await screen.findByText('Render queued at revision 1 · 1920px wide')).toBeInTheDocument();
