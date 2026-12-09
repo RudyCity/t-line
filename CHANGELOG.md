@@ -1,3 +1,13 @@
+## [1.3.852] - 2026-12-09
+
+### Expired Prompts Disappear Instead of Going Stale
+
+- **Expiry is an event**: the console now consumes Core's `permission_expired` and `question_expired` frames, clearing the pending card and adding one system note. Before this, a prompt whose TTL elapsed left a card the operator could still press, and the answer failed against a settled Core prompt.
+- **Polling replaced by the event stream**: `useApprovalActions` no longer re-asks Core every 5 seconds. A decision is authoritative through the bridge ack or the expiry frame; one delayed reconcile remains only to recover a lost ack while a decision is in flight. That is 12x fewer status requests per open prompt and no polling for a decision the operator never made.
+- **No stuck "submitting"**: when the card is cleared by an expiry or an abort, the in-flight decision state resets to idle instead of remaining disabled.
+- **Scope**: `SuperAgentConsoleUtils.ts` (two expiry branches) and `superAgent/useApprovalActions.ts` (one-shot reconcile + reset effect). No transport, bridge or Core change in this entry.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `coreEventIdDedupe.test.ts` 13/13 (2 new expiry-frame cases); `SuperAgentConsole.smoke` 7/7, `CoreApprovalStatusApi` 2/2, console layout/chat-thread suites green.
+
 ## [1.3.851] - 2026-12-09
 
 ### Drafts Outlive the App and Die With Their Chat
