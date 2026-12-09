@@ -1,3 +1,14 @@
+## [1.3.844] - 2026-12-09
+
+### Studio Renders Every Size, Not Just HD
+
+- **Seven tiers instead of three widths**: the render control replaces `640 / 720p / 1080p` with 360p Draft, 480p SD, 540p qHD, 720p HD, 1080p Full HD, 1440p QHD 2K and 2160p 4K UHD. The default stays 360p, so an untouched 16:9 project still renders at the previous 640px width and nobody's render time changes silently.
+- **A tier names the short side, so every aspect works**: the encoder height comes from the project composition, so 1080p resolves to 1920x1080 landscape, 1080x1920 portrait and 1080x1080 square. The old fixed 1920px width turned a 9:16 scene into a 1920x3414 frame; the new control asks the composition first.
+- **Limits are visible, not a failed render**: a tier that would exceed the Core's 3840px width or height cap (for example 4K on a 21:9 scene at 5120x2160) is disabled in the menu with its resolved size and the reason, and the readout badge turns amber with the same explanation if a resize makes the current pick invalid.
+- **Honest output dimensions**: every row shows the real `W × H`, sizes above 1920px wide are marked `MP4 only` because the GIF/WebM converter rejects wider clips, and the bar readout shows the resolved pixels from 1300px viewport width so the bar keeps one row at smaller widths.
+- **Reused, not duplicated**: the picker is the existing accessible `CustomSelect` behind a small Studio wrapper, which gains one optional `popoverWidth` so long dimension descriptions are not truncated. The storyboard approval path now resolves its width from the approved plan's own aspect ratio instead of a possibly unrelated open project.
+- **Verification**: `tsc --noEmit` exit 0, `bun run build` exit 0. `StudioTab` 23/23, `StudioStoryboardPanel` 2/2, `CustomSelect` 5/5, `studioRenderSizes` 7/7, `StudioRenderSizeSelect` 6/6. Full suite 860/862, the two reds being the pre-existing `FileLengthGuard` report on another agent's uncommitted `ChatChart.tsx`/`ChatDiagram.tsx`. Headless Playwright at 1280 and 1440: seven options, 240px menu with unclipped descriptions, `overflowX: 0`, header 63px, portrait rows resolving 360x640 -> 2160x3840, a 4K pick reading 3840x2160, and 4K on 21:9 disabled at 0.4 opacity; zero page errors.
+
 ## [1.3.843] - 2026-12-09
 
 ### The Prompt Bubble Loses Its Label, Keeps a Quiet Copy
