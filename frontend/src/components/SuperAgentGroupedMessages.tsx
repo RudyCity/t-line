@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronRight, ChevronDown, Cpu, Sparkles } from 'lucide-react';
+import { ChevronRight, ChevronDown, Cpu, ListTree } from 'lucide-react';
 import { ConsoleMessage, SuperAgentMessageItem, SuperAgentUserPrompt } from './SuperAgentMessageItem';
 import { dedupeRedundantThoughts } from './superAgentStreamDedupe';
 import { extractEditedFiles } from './superAgent/editedFiles';
@@ -140,7 +140,7 @@ function CollapsibleProcessBlock({
             <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-main)]" />
           )}
         </span>
-        <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+        <ListTree className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
         <span className="font-sans font-medium text-[11px] text-[var(--text-muted)]">
           Process steps ({summaryLabel})
         </span>
