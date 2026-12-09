@@ -25,15 +25,22 @@
   margin: 8px 0;
 }
 
-/* Pinned turn anchor: keeps the prompt in view while a long reply streams under it. */
+/*
+ * Pinned turn anchor: only the prompt bubble carries a surface. The row itself
+ * stays transparent over the canvas, and it is click-through so the transparent
+ * gutter cannot swallow clicks on content scrolling beside the bubble.
+ */
 .sa-user-turn--sticky {
   position: sticky;
   top: calc(-1 * var(--sa-thread-pad-block));
   z-index: 30;
   margin: calc(-1 * var(--sa-thread-pad-block)) calc(-1 * var(--sa-thread-pad-inline)) 16px;
   padding: 12px var(--sa-thread-pad-inline);
-  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 45%, transparent);
-  background: color-mix(in srgb, var(--bg-main) 96%, transparent);
+  pointer-events: none;
+}
+
+.sa-user-turn--sticky .sa-user-message {
+  pointer-events: auto;
 }
 
 .sa-user-message {
