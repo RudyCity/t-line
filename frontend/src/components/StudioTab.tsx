@@ -451,7 +451,6 @@ export function StudioTab({ workspacePath, isActive }: Props) {
       aria-label={STUDIO_DISPLAY_NAME}
     >
       <StudioTopBar
-        workspacePath={workspacePath}
         projects={s.projects}
         selectedId={s.selectedId}
         onSelectProject={s.setSelectedId}

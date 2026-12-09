@@ -1,5 +1,4 @@
 import { Film, Plus, RefreshCw, Undo2, Redo2, X, LayoutTemplate, Tv, Rows } from 'lucide-react';
-import { STUDIO_DISPLAY_NAME } from '../../services/studioBranding';
 import type {
   StudioProject,
   StudioProjectSummary,
@@ -10,7 +9,6 @@ import type {
 } from '../../services/studioApi';
 
 interface Props {
-  workspacePath: string;
   projects: StudioProjectSummary[];
   selectedId: string;
   onSelectProject: (id: string) => void;
@@ -46,7 +44,6 @@ const exportActionBtn = 'inline-flex items-center gap-2 rounded-md bg-gradient-t
 const primary = exportActionBtn;
 
 export function StudioTopBar({
-  workspacePath,
   projects,
   selectedId,
   onSelectProject,
@@ -79,18 +76,6 @@ export function StudioTopBar({
     <>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222533] bg-[#0e1017] px-5 py-3 shadow-sm select-none">
         <div className="flex min-w-0 items-center gap-3">
-          {/* Studio title */}
-          <div className="flex min-w-0 items-center pr-2">
-            <div className="min-w-0">
-              <h2 className="text-xs font-black tracking-wider text-zinc-100 uppercase font-mono">
-                {STUDIO_DISPLAY_NAME}
-              </h2>
-              <p className="max-w-[170px] truncate font-mono text-[10px] text-zinc-400" title={workspacePath}>
-                {workspacePath}
-              </p>
-            </div>
-          </div>
-
           {project && (
             <span className="rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300 shadow-inner">
               r{project.revision}
