@@ -3090,19 +3090,13 @@
   background: color-mix(in srgb, var(--bg-card) 90%, transparent);
   backdrop-filter: blur(var(--blur-amount, 8px));
   -webkit-backdrop-filter: blur(var(--blur-amount, 8px));
-  border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
   border-radius: 16px;
   box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.35);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: box-shadow 0.18s ease;
   overflow: visible;
 }
 
-.sa-input-floating-island:hover {
-  border-color: var(--border-color);
-}
-
 .sa-input-floating-island:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--color-primary-glow);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--color-primary);
 }
 

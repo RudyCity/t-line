@@ -47,18 +47,10 @@
   width: fit-content;
   max-width: min(48rem, 100%);
   padding: 12px 16px;
-  border: 1px solid var(--border-color);
   border-radius: var(--r-ui-radius-lg, 16px);
   border-top-right-radius: var(--r-ui-radius-sm, 6px);
   background: var(--bg-card);
   box-shadow: var(--r-ui-shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.05));
-  transition: border-color var(--r-ui-duration-fast, 180ms)
-    var(--r-ui-ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
-}
-
-.sa-user-message:hover,
-.sa-user-message:focus-within {
-  border-color: color-mix(in srgb, var(--color-primary) 36%, var(--border-color));
 }
 
 .sa-user-message-meta {
