@@ -1,3 +1,11 @@
+## [1.3.843] - 2026-12-09
+
+### The Prompt Bubble Loses Its Label, Keeps a Quiet Copy
+
+- **No label**: the `❯ You` meta row is gone, so the operator's message is just the bubble - no eyebrow, no header line, no extra chrome above the text.
+- **Hover-only copy**: the copy control moved out of the meta row into the bubble's own bottom-right corner as an 18x18 transparent button, 4px from the right edge and 1px from the bottom. It sits at `opacity: 0; pointer-events: none` until the bubble is hovered or focus-within, then fades to 0.8 and becomes clickable; the copied state stays visible. A 20px bottom pad gives the control its own band so it never covers the last line, and touch devices (`@media (hover: none)`) keep it reachable instead of hiding it forever.
+- **Verification**: computed styles report `position: absolute`, 18x18, 4px/1px corner gaps, `opacity 0 / pointer-events none` at idle and `opacity 0.8 / pointer-events auto` on hover, and the bubble text no longer contains the "You" label. `SuperAgentMessageItem` 8/8, the prompt context menu 3/3 and `IdleMotionGuard` 6/6 pass, and the touched component graph typechecks clean against a scoped project (exit 0). The repo-wide `tsc`/`build` and full suite are currently red from another agent's uncommitted `ChatChart.tsx`/`ChatDiagram.tsx` work (missing `ChartSpec.series`, undefined `parseSequenceDiagram`/`ChatSequence`) plus the standing FileLengthGuard baseline - none in files touched here.
+
 ## [1.3.842] - 2026-12-09
 
 ### Revision History, Flattened
