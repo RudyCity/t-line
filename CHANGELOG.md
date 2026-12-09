@@ -1,3 +1,11 @@
+## [1.3.840] - 2026-12-09
+
+### Full-Width Conversation and Composer
+
+- **The gap**: in the Calm palettes the transcript was pinned to a centered `--calm-reading-width` column and the composer capsule capped at 768px, so a wide window wasted both gutters and the conversation read like a narrow document.
+- **Full width**: the calm transcript drops its `max-width` and `margin-inline: auto` and fills the chat pane; the composer capsule and its inner wrapper lose the `48rem` cap, so the input spans the pane minus its 16px gutter. Base themes were already full-width in the transcript and are now full-width in the composer too.
+- **Verification**: runtime measurements in a 1200px pane give the thread a width of 1200 with `max-width: none` and `margin-inline: 0`, and the composer island 1168px (pane minus the 32px container gutter) with `max-width: none`; the prompt bubble still aligns to the thread padding (right edge 1277 against 1305 in Calm). Frontend `tsc --noEmit` and `bun run build` exit 0. Full suite 819/821: the two reds are the pre-existing `FileLengthGuard` report on `SuperAgentConsole.tsx` (1003 lines) and the `StudioTab.tsx` baseline ratchet, plus a Studio undo test that passes when re-run alone - none of those files are touched here.
+
 ## [1.3.839] - 2026-12-09
 
 ### Quiet Gutter Above the Pinned Prompt, Crisp Composer Capsule
