@@ -1,5 +1,12 @@
 ## [1.3.833] - 2026-12-09
 
+### One Bar for a Failed Session Attach
+
+- **The gap**: a Core that ran but could not attach the session rendered the incident twice - `CoreStatusBar` in `degraded` ("The Core is running but the session could not be initialised after 1 attempts…") stacked directly above `CoreReconnectBanner` ("Core returned an unexpected state…"), each with its own re-check button.
+- **Single owner**: `ConsoleRuntimeHeader` now skips the status bar whenever a reconnect notice for the bound session already reports the same failed attach (`degraded`/`error`); the notice keeps the action ("Check connection") and still returns to `connected`, which un-hides the status bar. Phases the banner cannot act on - `absent` (Start Core), `starting` (retry hint), `unconfigured`/`stopped` - keep rendering the status bar, so a genuinely absent Core still shows start plus recovery.
+- **Tighter chrome**: both bars move from `px-4 py-2` to `px-3 py-1.5` and their buttons from `px-3 py-1.5` to `px-2.5 py-1`.
+- **Verification**: new `ConsoleRuntimeHeader.test.tsx` 4/4 (single surface when both report it, status bar kept without a notice or for another session, absent Core still stacks start + recovery); `CoreStatusBar` 5/5 and `CoreReconnectBanner` 3/3; full frontend suite 790/790 across 134 files, `tsc --noEmit` and `bun run build` exit 0. Browser measurement of the harness: before = 2 bars (39px + 45px, `padding: 8px 16px`), after = 1 bar (45px, `padding: 6px 12px`, button `padding: 4px 10px`).
+
 ### The Tab Strip Lives in the Title Bar
 
 - **One row instead of two**: the tab list, the split new-terminal button, the browser/Studio/SuperAgent launchers, Quick Launch, the terminal-grid button and the tabs dropdown used to sit in their own 36px `.content-tabs-bar` row under the 38px `.top-bar`. `TabStrip` now renders as a direct child of `.top-bar` (`.top-bar-tabs`), so the desktop header is a single 38px bar and the workspace starts exactly at its bottom edge - 36px of terminal height recovered.
