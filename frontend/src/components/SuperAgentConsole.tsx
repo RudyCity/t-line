@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { WorkspaceInfo } from '../hooks/useTerminals';
 
 import { type CoreReconnectNotice } from '../services/coreReconnectNotice';
 import { TurnRecord } from './chatTurnStatusReducer';
@@ -28,10 +27,11 @@ import { usePendingSendRecovery } from './superAgent/usePendingSendRecovery';
 import { createComposerHandlers } from './superAgent/createComposerHandlers';
 import { useComposerEffects } from './superAgent/useComposerEffects';
 import { useApprovalActions } from './superAgent/useApprovalActions';
+import { useSessionComposerDraft } from './superAgent/useSessionComposerDraft';
 import { useSuperAgentConfig } from './superAgent/useSuperAgentConfig';
 import { useHandoffDispatch } from './superAgent/useHandoffDispatch';
 import { handleSocketPayload } from './superAgent/handleSocketPayload';
-import type { ComposerAttachment } from './superAgent/types';
+import type { ComposerAttachment, SuperAgentConsoleProps } from './superAgent/types';
 import { SuperAgentConsoleToolbar } from './superAgent/SuperAgentConsoleToolbar';
 import { SuperAgentConsoleChatThread } from './superAgent/SuperAgentConsoleChatThread';
 import { ConsoleRuntimeHeader } from './superAgent/ConsoleRuntimeHeader';
@@ -40,19 +40,6 @@ import { SuperAgentConsoleRightSidebar } from './superAgent/SuperAgentConsoleRig
 import { SuperAgentConsoleOverlays } from './superAgent/SuperAgentConsoleOverlays';
 import { SuperAgentPanelResizer } from './superAgent/SuperAgentPanelResizer';
 import { useConsolePanelLayout } from './superAgent/useConsolePanelLayout';
-interface SuperAgentConsoleProps {
-  activeWorkspacePath?: string;
-  workspaces?: WorkspaceInfo[];
-  onOpenSettings?: () => void;
-  onLoadingChange?: (isLoading: boolean) => void;
-  onOpenFile?: (filePath: string, fileName?: string) => void;
-  onOpenDiffTab?: (commitHash: string, filePath: string, worktreePath?: string) => void;
-  onOpenStudio?: () => void;
-  browserHandoff?: { id: string; workspacePath: string; instruction: string; createdAt: number } | null;
-  onBrowserHandoffConsumed?: (id: string) => void;
-  pdfHandoff?: { id: string; workspacePath: string; instruction: string; createdAt: number } | null;
-  onPdfHandoffConsumed?: (id: string) => void;
-}
 
 export function SuperAgentConsole({
   activeWorkspacePath,
@@ -96,7 +83,7 @@ export function SuperAgentConsole({
     handleTogglePinSession
   } = useSuperAgentSessions(workspace, isTurnActiveRef);
 
-  const [input, setInput] = useState('');
+  const [input, setInput] = useSessionComposerDraft(workspace, activeSessionId);
   const [delegateHandoff, setDelegateHandoff] = useState<AssistantTaskHandoff | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {

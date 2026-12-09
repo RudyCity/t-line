@@ -173,6 +173,46 @@ describe('SuperAgentConsole composition', () => {
     expect(composer).toHaveValue('Review the last turn');
   });
 
+  it('keeps an unsent draft inside the chat it was typed in', async () => {
+    localStorage.setItem(
+      'superagent_sessions_default',
+      JSON.stringify([
+        { id: 'sess-draft-a', title: 'Draft chat A', createdAt: 1, updatedAt: 1 },
+        { id: 'sess-draft-b', title: 'Draft chat B', createdAt: 2, updatedAt: 2 },
+      ]),
+    );
+    const { container } = render(<SuperAgentConsole />);
+    await flushMountEffects();
+
+    const sidebar = container.querySelector('.superagent-history-panel') as HTMLElement;
+    const composerIsland = container.querySelector('.sa-input-floating-island') as HTMLElement;
+    const composer = within(composerIsland).getByRole('textbox');
+
+    fireEvent.change(composer, { target: { value: 'unsent draft for A' } });
+    expect(composer).toHaveValue('unsent draft for A');
+
+    await act(async () => {
+      fireEvent.click(within(sidebar).getByText('Draft chat B'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    // The other chat must start empty instead of inheriting A's draft.
+    expect(composer).toHaveValue('');
+
+    fireEvent.change(composer, { target: { value: 'unsent draft for B' } });
+
+    await act(async () => {
+      fireEvent.click(within(sidebar).getByText('Draft chat A'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(composer).toHaveValue('unsent draft for A');
+
+    await act(async () => {
+      fireEvent.click(within(sidebar).getByText('Draft chat B'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(composer).toHaveValue('unsent draft for B');
+  });
+
   it('toggles the history sidebar surface from the toolbar control', async () => {
     const { container } = render(<SuperAgentConsole />);
     await flushMountEffects();
