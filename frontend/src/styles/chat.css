@@ -39,6 +39,25 @@
   pointer-events: none;
 }
 
+/*
+ * A light fade - not a band - softens transcript text scrolling past the pinned
+ * bubble. It is a gradient over the canvas, so the dot grid still shows through
+ * and the gutter stays click-through; the bubble paints above it.
+ */
+.sa-user-turn--sticky::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bg-main) 48%, transparent) 0%,
+    color-mix(in srgb, var(--bg-main) 18%, transparent) 52%,
+    transparent 88%
+  );
+}
+
 .sa-user-turn--sticky .sa-user-message {
   pointer-events: auto;
 }

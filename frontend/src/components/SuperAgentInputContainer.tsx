@@ -196,7 +196,7 @@ export function SuperAgentInputContainer({
         )}
 
         {/* Floating Island Input Capsule */}
-        <div className="sa-input-floating-island w-full bg-[var(--bg-card)]/90 backdrop-blur-md rounded-2xl shadow-xl transition-all duration-200 overflow-visible">
+        <div className="sa-input-floating-island">
         {/* Attachment Previews */}
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-2 px-3 pt-2 max-h-32 overflow-y-auto scrollbar-thin border-b border-[var(--border-color)]/60">
