@@ -1,3 +1,13 @@
+## [1.3.846] - 2026-12-09
+
+### Studio Header Folds Secondary Controls Into a Kebab
+
+- **What moved**: the Standard/Cinema/Timeline layout switcher, the opt-in FIFO supervisor checkbox and the four queue/recovery/storage status chips leave the action row and live behind a `⋯` menu at the far right. The header keeps what an operator touches constantly: revision and source resolution, project picker, refresh, New, Undo/Redo, render size and Render MP4.
+- **One row again**: with ~430px of secondary chrome gone, the header measures 63px at 1024, 1280 and 1440 instead of 110px at the smaller widths, with `overflowX: 0`. The fix is structural rather than another breakpoint hide, so the controls stay reachable on a narrow window.
+- **Warning survives the move**: the old amber recovery chip was the only at-a-glance failure signal, so the closed kebab now carries a 1.5px amber dot plus an `aria-describedby` note ("Queue recovery needs attention") whenever eligible or blocked jobs exist.
+- **Keyboard and semantics**: the panel is a labelled `menu` with `menuitemradio` layout rows (checked state follows the active preset), a `menuitemcheckbox` for FIFO, and read-only `menuitem` rows for the workspace diagnostics. Arrows/Home/End move focus, Escape closes and returns focus to the kebab, Tab also closes, and pointer presses outside dismiss it. Actions that the server does not own yet (no project, no supervisor status) are disabled rather than silently failing.
+- **Verification**: `tsc --noEmit` exit 0, `bun run build` exit 0. `StudioHeaderMenu` 10/10, `StudioTab` 23/23, `IdleMotionGuard` 6/6. Headless Playwright at 1024/1280/1440: header 63px, `overflowX: 0`, 288x334 panel fully inside the viewport and flush with the trigger, sections `LAYOUT / RENDER MODE / WORKSPACE`, statuses `2 queued · claim present (unverified)`, `1/12 queued · 1/2 rendering`, `1 eligible · 1 blocked`, `3 jobs · 1.0 MB · 0 stale`, focus lands on the checked layout row, Escape closes and returns focus to the kebab, and picking Cinema re-opens with Cinema checked; zero page errors.
+
 ## [1.3.845] - 2026-12-09
 
 ### The Sent Prompt Shows When It Was Sent
