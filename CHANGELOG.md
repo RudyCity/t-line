@@ -1,3 +1,11 @@
+## [1.3.839] - 2026-12-09
+
+### Quiet Gutter Above the Pinned Prompt, Crisp Composer Capsule
+
+- **Gutter fade**: transcript text scrolling past the pinned prompt now settles behind a light canvas gradient (48% at the top, 18% mid-row, transparent by 88%) instead of colliding with the bubble at full contrast. It is a gradient, not a band: the dot grid still shows through, the row stays click-through, and the bubble paints above it.
+- **Composer capsule**: `.sa-input-floating-island` no longer paints `--bg-card` at 90% over an 8px backdrop blur with a `0 10px 30px -5px rgba(0,0,0,0.35)` shadow - the halo that smeared the canvas around the input. It is now a solid `--bg-card` capsule with one crisp `--border-color` hairline, `--r-ui-shadow-sm`, no backdrop filter, and a primary border plus a 2px accent-glow focus ring. The redundant Tailwind utilities that duplicated the capsule styling were dropped so the class owns the look.
+- **Verification**: runtime computed styles report the fade as `linear-gradient(... 0.48 -> 0.18 -> transparent)` with `pointer-events: none`, and the capsule reports solid `rgb(17,20,29)` in Dark Nebula / `rgb(255,255,255)` in Hybrid Calm Light, `backdrop-filter: none`, a 1px border and an `0 1px 3px` shadow at 768px width. Sampling the screenshot found zero darkened halo pixels beside the capsule (the canvas stayed exactly `rgb(9,10,15)` / `rgb(248,249,251)`). Frontend `tsc --noEmit` and `bun run build` exit 0; full suite 819/820, with the only failure the pre-existing `FileLengthGuard` red on `SuperAgentConsole.tsx` (1003 lines) and the `StudioTab.tsx` baseline ratchet - both committed by another in-flight change and untouched here.
+
 ## [1.3.838] - 2026-12-09
 
 ### Studio Header Is Controls Only
