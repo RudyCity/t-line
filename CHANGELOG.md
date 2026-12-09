@@ -1,3 +1,13 @@
+## [1.3.847] - 2026-12-09
+
+### Studio Renders From the Kebab
+
+- **Header is navigation only**: the render-size picker and the primary Render MP4 button leave the action row, so the bar now holds just the revision and source resolution, the project picker, Refresh, New, Undo/Redo and the `⋯` menu. It measures 59px at 1024/1280/1440 with `overflowX: 0`.
+- **Size grid in the menu**: the seven tiers (360p Draft through 2160p 4K UHD) render as a two-column `menuitemradio` grid whose cells show the resolved `W × H` for the open project's aspect, and the section header repeats the current output (`EXPORT · 1920×1080`). A tier beyond the 3840px encoder limit stays disabled with the reason in its tooltip.
+- **One visit, size then render**: picking a size keeps the menu open, so the grid, the EXPORT header and the Render MP4 button update in place; pressing Render MP4 closes the menu, returns focus to the kebab and starts the job.
+- **Dead code removed**: the header-only `StudioRenderSizeSelect` combobox and its test are gone. The size ladder and aspect resolution stay in the service module, and the interaction is covered by the menu test suite.
+- **Verification**: `tsc --noEmit` exit 0, `bun run build` exit 0. `StudioHeaderMenu` 15/15, `StudioTab` 23/23. Headless Playwright at 1024/1280/1440: header 59px, 288x573 panel fully inside the viewport, `EXPORT · 640×360` -> pick 1080p -> `EXPORT · 1920×1080` with the radio checked and the menu still open -> Render MP4 closes the menu, renders 1, focus back on `More Studio options`; at a 560px-tall window the panel caps at 488px and scrolls internally; zero page errors.
+
 ## [1.3.846] - 2026-12-09
 
 ### Studio Header Folds Secondary Controls Into a Kebab
