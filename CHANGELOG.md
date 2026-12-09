@@ -8,6 +8,17 @@
 - **API client trimmed**: `generate`, `revise`, and the three `storyboard*` methods plus their interfaces and capability flags are removed from `studioApi`. Vision repair keeps working through an inline result type. Backend proxy routes are unchanged (generic endpoints, not UI).
 - **Verification**: `tsc --noEmit` exit 0; `StudioTab` 22/22 and `studioApi` 21/21; frontend build exit 0; zero Director/Storyboard references remain under `frontend/src`.
 
+### Idle CPU/RAM Optimizations
+
+- **Browser dock reporting**: the 160 ms layout polling loop in `useChatBrowserDock` is replaced by a `ResizeObserver` (element + parent) with rAF-throttled scroll/resize handling and a `document.hidden` guard; a 500 ms interval remains only as a fallback when `ResizeObserver` is unavailable. No layout reads happen while the document is hidden.
+- **Studio jobs polling**: the 1200 ms jobs poll now skips fetches while hidden and refetches immediately on `visibilitychange`; effect deps use a stable `hasActiveJobs` boolean plus a `messageRef`, so the interval is no longer recreated on every `jobs` array identity change.
+- **Team board ticker**: the lease countdown ticker drops from 1000 ms to 5000 ms (aligned with the board poll) and syncs `now` immediately on (re)open, so the whole board no longer re-renders every second.
+- **Backend log rotation check**: `logToFile` no longer runs `statSync` on every log line; the file size is estimated in memory and only verified against disk at the rotation threshold, every 1000 lines, or every 30 seconds. Rotation behavior (5 MB cap, rename to `.1`) is unchanged.
+- **Shared terminal pollers**: title (5 s) and active-process (10 s) polling is now one shared poller per terminal for all WebSocket subscribers instead of one interval pair per client; the poller starts with the first subscriber, stops with the last, replays the cached payload to late joiners, and unsubscribes explicitly on terminal close and socket close. Wire format is unchanged.
+- **Chat list rendering**: `SuperAgentGroupedMessages` wraps message items in `React.memo` and memoizes turn grouping / edited-files extraction, so streaming updates no longer re-render the entire transcript. The upstream 500-message in-memory cap is unchanged; no virtualization dependency was added.
+- **Invisible backdrop blur removed**: a `backdrop-blur-md` on the file viewer zoom overlay sat on an opaque `--bg-card` background where the blur could never be visible; the class is removed with zero visual change. A full `animate-*`/`backdrop-blur` audit classified the remaining usages as legitimate transient states; permanent frosted chrome (footer/sidebar) was left as an intentional design decision.
+- **Verification**: frontend suite for touched areas 84/84 (TeamBoard, FileViewerTab, IdleMotionGuard, HybridCalmTheme, browser, studio); backend tests 202 passed via vitest plus 14 passed via `bun test` for the `bun:test` files; backend `tsc --noEmit` exit 0.
+
 ## [1.3.852] - 2026-12-09
 
 ### Expired Prompts Disappear Instead of Going Stale
