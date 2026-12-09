@@ -84,9 +84,24 @@ export function useApprovalActions({
       } catch { /* Offline/older Core: retain unresolved decision; never replay. */ }
     };
     void reconcile();
-    const timer = window.setInterval(() => { if (!document.hidden) void reconcile(); }, 5000);
-    return () => { controller.abort(); window.clearInterval(timer); };
+    // A decision is authoritative through the bridge ack or a prompt-expiry
+    // event. One delayed reconcile replaces the previous 5s poll: it can only
+    // recover a lost ack, and it never keeps asking Core about a decision the
+    // operator has not made.
+    const timer = window.setTimeout(() => {
+      if (!document.hidden && approvalInFlight.current) void reconcile();
+    }, 8000);
+    return () => { controller.abort(); window.clearTimeout(timer); };
   }, [pendingPermission?.permissionId, workspace, activeSessionId]);
+
+  // A prompt can settle without an ack (TTL expiry or abort). Once the card is
+  // gone nothing may stay "submitting": that decision is no longer actionable.
+  useEffect(() => {
+    if (pendingPermission) return;
+    approvalInFlight.current = null;
+    alwaysRuleForAck.current = null;
+    setApprovalDispatch('idle');
+  }, [pendingPermission?.permissionId]);
 
   const handlePermissionDecision = (approval: boolean | 'session' | 'always') => {
     if (!pendingPermission || approvalDispatch !== 'idle' || approvalInFlight.current ||

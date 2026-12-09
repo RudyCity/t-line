@@ -159,3 +159,43 @@ describe('console frame pipeline', () => {
     expect(socketEffect).toContain('{ authoritativeFrame }');
   });
 });
+
+describe('Core prompt expiry frames', () => {
+  const runHandler = (payload: any, overrides: Record<number, any> = {}) => {
+    const messages: any[] = [];
+    const setMessages = (updater: any) => {
+      messages.splice(0, messages.length, ...(typeof updater === 'function' ? updater(messages) : updater));
+    };
+    const args: any[] = [
+      payload, vi.fn(), vi.fn(), setMessages, vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(),
+      { current: false }, 'sess_1',
+    ];
+    for (const [index, value] of Object.entries(overrides)) args[Number(index)] = value;
+    handleAgentEventPayload(...(args as Parameters<typeof handleAgentEventPayload>));
+    return messages;
+  };
+
+  it('clears the approval card and explains that the prompt expired', () => {
+    const setPendingPermission = vi.fn();
+    const messages = runHandler(
+      { type: 'permission_expired', sessionId: 'sess_1', permissionId: 'perm_1' },
+      { 5: setPendingPermission },
+    );
+
+    expect(setPendingPermission).toHaveBeenCalledWith(null);
+    expect(messages.some(message => message.role === 'system' && /approval expired/i.test(message.text))).toBe(true);
+  });
+
+  it('clears the question card when Core expires it', () => {
+    const setPendingQuestion = vi.fn();
+    const setSelectedQuestionAnswers = vi.fn();
+    const messages = runHandler(
+      { type: 'question_expired', sessionId: 'sess_1', questionId: 'q_1' },
+      { 6: setPendingQuestion, 7: setSelectedQuestionAnswers },
+    );
+
+    expect(setPendingQuestion).toHaveBeenCalledWith(null);
+    expect(setSelectedQuestionAnswers).toHaveBeenCalledWith([]);
+    expect(messages.some(message => message.role === 'system' && /question expired/i.test(message.text))).toBe(true);
+  });
+});

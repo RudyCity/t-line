@@ -474,11 +474,23 @@ export const handleAgentEventPayload = (
       description,
       ...(payload.target ? { target: payload.target } : {}),
     });
+  } else if (payload.type === 'permission_expired') {
+    // The Core prompt TTL elapsed or the run was aborted: the card is no longer
+    // actionable, so it must disappear instead of lingering as a dead decision.
+    if (isAbortedRef.current) return;
+    setPendingPermission(null);
+    setMessages(prev => [...prev, { role: 'system', text: 'Tool approval expired before a decision. Re-run the request to ask again.' }]);
   } else if (payload.type === 'question_required') {
     if (isAbortedRef.current) return;
     setPendingQuestion({ questionId: payload.questionId, question: payload.question, options: payload.options, isMultiSelect: payload.isMultiSelect });
     setSelectedQuestionAnswers([]);
     setCustomQuestionInput('');
+  } else if (payload.type === 'question_expired') {
+    if (isAbortedRef.current) return;
+    setPendingQuestion(null);
+    setSelectedQuestionAnswers([]);
+    setCustomQuestionInput('');
+    setMessages(prev => [...prev, { role: 'system', text: 'Question expired before it was answered.' }]);
   } else if (payload.type === 'plan_approval_required' || payload.type === 'plan_required') {
     if (isAbortedRef.current) return;
     setPendingPlanApproval(payload.type === 'plan_required' || payload.planState === 'PLANNING_PENDING');
