@@ -1,3 +1,12 @@
+## [1.3.845] - 2026-12-09
+
+### The Sent Prompt Shows When It Was Sent
+
+- **The gap**: the prompt bubble carried no datetime at all, so the console never said when the operator sent a message.
+- **Core time, not a client guess**: Core history already persists `timestamp` per row; `sessionManager.getSessionMessages` now forwards it (finite number or parseable string) into the GUI message, and a freshly sent prompt stamps `Date.now()` at append time. Rows persisted before timestamps show nothing rather than a fabricated time.
+- **Small, bottom-right**: `SuperAgentUserPrompt` renders a muted mono `HH:mm` in the bubble's bottom-right corner (older rows add the day), with the full local datetime in `title` and an ISO `datetime` attribute. The hover copy button sits immediately to its left in the same footer, so the time does not shift when the icon fades in.
+- **Verification**: measured on the live dev page - label `10:30`, 6px from the bubble's right edge, `datetime="2026-12-09T03:30:24.720Z"`, full locale in `title`; copy sits 43px from the right (before the time), `opacity 0` idle and `0.8` on hover; a legacy row renders no `<time>`. `SuperAgentMessageItem` 9/9, composer/send-path and console tests 31/31, backend build exit 0, frontend `tsc --noEmit` and `bun run build` exit 0, full suite 860/862 with only the standing `FileLengthGuard` red on another change's chart modules.
+
 ## [1.3.844] - 2026-12-09
 
 ### Studio Renders Every Size, Not Just HD
