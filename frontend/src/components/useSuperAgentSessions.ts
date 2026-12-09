@@ -5,6 +5,8 @@ import { getAuthHeader, cleanSessionTitle, GENERIC_GREETINGS_REGEX, GENERIC_STOP
 export interface SuperAgentMessage {
   role: 'user' | 'assistant' | 'system' | 'tool' | 'thought' | 'connection';
   text: string;
+  /** Epoch ms; present on freshly sent or Core-persisted rows, absent on legacy ones. */
+  timestamp?: number;
   toolName?: string;
   args?: any;
   result?: any;

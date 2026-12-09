@@ -183,7 +183,7 @@ export function createSendHandler({
     const { promptText, parts, cleanDisplayText } = prepResult.submission;
 
     setToolProgressMsg('');
-    setMessages(prev => [...prev, { role: 'user', text: cleanDisplayText }]);
+    setMessages(prev => [...prev, { role: 'user', text: cleanDisplayText, timestamp: Date.now() }]);
 
     // Save to history: clean text only, never raw base64 data URLs
     if (!options?.skipHistory && cleanDisplayText && !history.includes(cleanDisplayText)) {

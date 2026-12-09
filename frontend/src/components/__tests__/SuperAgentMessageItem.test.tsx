@@ -62,13 +62,15 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
     expect(screen.getByText('Here is the completed implementation plan.')).toBeDefined();
   });
 
-  it('renders standard user message as a sent bubble with a copy action', async () => {
+  it('renders standard user message as a sent bubble with a timestamp and copy action', async () => {
+    const sentAt = Date.now();
     render(
       <SuperAgentMessageItem
         index={2}
         msg={{
           role: 'user',
           text: 'Please start the server.',
+          timestamp: sentAt,
         }}
       />
     );
@@ -76,6 +78,12 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
     expect(screen.queryByText('You')).toBeNull();
     expect(screen.queryByText('❯ USER')).toBeNull();
     expect(screen.getByText('Please start the server.')).toBeDefined();
+
+    const bubble = screen.getByText('Please start the server.').closest('.sa-user-message') as HTMLElement;
+    const timestamp = bubble.querySelector('time');
+    expect(timestamp).not.toBeNull();
+    expect(timestamp?.getAttribute('datetime')).toBe(new Date(sentAt).toISOString());
+    expect(timestamp?.textContent).toMatch(/^\d{2}:\d{2}$/);
 
     // The copy affordance floats in the bubble's own bottom-right corner.
     const copyButton = screen.getByRole('button', { name: 'Copy prompt' });

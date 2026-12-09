@@ -184,6 +184,7 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
             {turn.userMsg && (
               <SuperAgentUserPrompt
                 text={turn.userMsg.text}
+                timestamp={turn.userMsg.timestamp}
                 sticky
                 onOpenFile={onOpenFile}
               />

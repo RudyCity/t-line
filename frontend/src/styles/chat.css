@@ -89,10 +89,27 @@
 }
 
 /* Small, transparent, bottom-right: revealed by hovering the bubble. */
-.sa-user-message-copy {
+.sa-user-message-footer {
   position: absolute;
-  right: 4px;
-  bottom: 1px;
+  right: 6px;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.sa-user-message-time {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sa-user-message-copy {
   display: inline-flex;
   align-items: center;
   justify-content: center;

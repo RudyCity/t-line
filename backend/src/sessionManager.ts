@@ -14,6 +14,8 @@ export interface ChatSession {
 export interface SuperAgentMessage {
   role: 'user' | 'assistant' | 'system' | 'tool' | 'thought';
   text: string;
+  /** Epoch ms from the Core history row; absent on legacy rows. */
+  timestamp?: number;
   toolName?: string;
   args?: any;
   result?: any;
@@ -327,18 +329,29 @@ logE2E("TLINE-BACKEND", `getSessionMessages response: ${actualId}`, { count: res
         const role = rawMsg.role || 'assistant';
         const content = rawMsg.content || rawMsg.text || '';
 
+        // Core history rows carry the persisted send time; keep it so the console
+        // can render a real timestamp instead of inventing one on the client.
+        const rawTimestamp = rawMsg.timestamp ?? rawMsg.createdAt ?? rawMsg.time;
+        const timestamp =
+          typeof rawTimestamp === 'number' && Number.isFinite(rawTimestamp)
+            ? rawTimestamp
+            : typeof rawTimestamp === 'string' && !Number.isNaN(Date.parse(rawTimestamp))
+              ? Date.parse(rawTimestamp)
+              : undefined;
+        const stamped = <T extends object>(message: T): T => (timestamp ? { ...message, timestamp } : message);
+
         if (role !== 'tool' && role !== 'thought' && isNoiseMessageContent(content)) continue;
 
         const thoughtText = rawMsg.reasoning || rawMsg.thought || rawMsg.thinking || (role === 'thought' ? content : null);
         if (thoughtText) {
-          guiMsgs.push({ role: 'thought', text: thoughtText });
+          guiMsgs.push(stamped({ role: 'thought', text: thoughtText }));
         }
 
         if (content && role !== 'thought') {
           if (role === 'user') {
-            guiMsgs.push({ role: 'user', text: content });
+            guiMsgs.push(stamped({ role: 'user', text: content }));
           } else if (role === 'assistant') {
-            guiMsgs.push({ role: 'assistant', text: content });
+            guiMsgs.push(stamped({ role: 'assistant', text: content }));
           } else if (role === 'system') {
             guiMsgs.push({ role: 'system', text: content });
           }

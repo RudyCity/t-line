@@ -14,6 +14,8 @@ import { buildMessageContextMenuItems, messageMenuTitle, type MessageRole } from
 export interface ConsoleMessage {
   role: 'user' | 'assistant' | 'system' | 'tool' | 'thought' | 'connection';
   text: string;
+  /** Epoch ms of the send; rendered as the prompt bubble's datetime. */
+  timestamp?: number;
   toolName?: string;
   args?: any;
   result?: any;
@@ -470,18 +472,36 @@ function useMessageContextMenu(role: MessageRole) {
   return { handleMessageContextMenu, messageContextMenu };
 }
 
+/** Local clock label for a sent prompt; today shows HH:mm, older rows add the day. */
+function formatPromptTimestamp(timestamp?: number): { label: string; title: string; iso: string } | null {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) return null;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const isToday = date.toDateString() === new Date().toDateString();
+  const day = date.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+  return {
+    label: isToday ? `${hh}:${mm}` : `${day} ${hh}:${mm}`,
+    title: date.toLocaleString(),
+    iso: date.toISOString(),
+  };
+}
+
 /**
  * The operator's own prompt. One bubble shape is shared by the transcript
  * (sticky turn anchor) and the standalone message list so both read the same.
  */
 export const SuperAgentUserPrompt: React.FC<{
   text: string;
+  timestamp?: number;
   sticky?: boolean;
   onOpenFile?: (filePath: string, fileName?: string) => void;
-}> = ({ text, sticky = false, onOpenFile }) => {
+}> = ({ text, timestamp, sticky = false, onOpenFile }) => {
   const [copied, setCopied] = useState(false);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { handleMessageContextMenu, messageContextMenu } = useMessageContextMenu('user');
+  const sentAt = formatPromptTimestamp(timestamp);
 
   useEffect(() => () => {
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
@@ -514,16 +534,23 @@ export const SuperAgentUserPrompt: React.FC<{
         <div className="sa-user-message-body">
           {renderMessageContent(text, onOpenFile)}
         </div>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="sa-user-message-copy"
-          aria-label={copied ? 'Prompt copied' : 'Copy prompt'}
-          title={copied ? 'Copied to clipboard' : 'Copy prompt'}
-          data-copied={copied ? 'true' : 'false'}
-        >
-          {copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}
-        </button>
+        <div className="sa-user-message-footer">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="sa-user-message-copy"
+            aria-label={copied ? 'Prompt copied' : 'Copy prompt'}
+            title={copied ? 'Copied to clipboard' : 'Copy prompt'}
+            data-copied={copied ? 'true' : 'false'}
+          >
+            {copied ? <Check aria-hidden="true" size={12} /> : <Copy aria-hidden="true" size={12} />}
+          </button>
+          {sentAt && (
+            <time className="sa-user-message-time" dateTime={sentAt.iso} title={sentAt.title}>
+              {sentAt.label}
+            </time>
+          )}
+        </div>
       </div>
       {messageContextMenu}
     </div>
@@ -599,7 +626,7 @@ export const SuperAgentMessageItem: React.FC<{
   }
 
   if (msg.role === 'user') {
-    return <SuperAgentUserPrompt key={index} text={msg.text} onOpenFile={onOpenFile} />;
+    return <SuperAgentUserPrompt key={index} text={msg.text} timestamp={msg.timestamp} onOpenFile={onOpenFile} />;
   }
 
   if (msg.role === 'thought') {
