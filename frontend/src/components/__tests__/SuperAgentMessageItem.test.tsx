@@ -181,4 +181,25 @@ describe('SuperAgentMessageItem - Thought Accordion & Message Rendering', () => 
     fireEvent.click(screen.getByText('local'));
     expect(onOpenFile).toHaveBeenCalledWith('D:/shots/local.png', 'local');
   });
+
+  it('renders card, flowchart and svg fences from assistant markdown', () => {
+    const text = [
+      '```card',
+      '{"type":"facts","items":[{"label":"owner","value":"platform"}]}',
+      '```',
+      '```mermaid',
+      'graph LR',
+      '  A[Start] --> B[End]',
+      '```',
+      '```svg',
+      '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" /></svg>',
+      '```',
+    ].join('\n');
+
+    render(<SuperAgentMessageItem index={8} msg={{ role: 'assistant', text }} />);
+
+    expect(screen.getByText('owner')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Flowchart: Start/ })).toBeTruthy();
+    expect(document.querySelector('.sa-chat-svg svg circle')).toBeTruthy();
+  });
 });

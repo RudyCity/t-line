@@ -90,67 +90,104 @@ function describe(spec: ChartSpec): string {
 function BarBody({ spec }: { spec: ChartSpec }) {
   const max = Math.max(...spec.data.map(point => Math.abs(point.value)), 1);
   return (
-    <div className="flex h-32 items-end gap-1.5">
-      {spec.data.map((point, index) => (
-        <div key={`${index}-${point.label}`} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-          <span className="font-mono text-[9px] tabular-nums text-[var(--text-muted)]">
-            {formatValue(point.value)}
-          </span>
-          <div
-            className="w-full rounded-t-[3px] bg-[var(--color-primary)]/80 transition-colors hover:bg-[var(--color-primary)]"
-            style={{ height: `${Math.max(4, (Math.abs(point.value) / max) * 100)}%` }}
-            title={`${point.label}: ${formatValue(point.value)}${spec.unit || ''}`}
-          />
-          <span className="w-full truncate text-center font-sans text-[9px] text-[var(--text-muted)]">
-            {point.label}
-          </span>
-        </div>
-      ))}
+    <div>
+      <div
+        className="flex h-[104px] items-end gap-1.5 border-b border-[var(--border-color)]/40"
+        style={{ backgroundImage: 'repeating-linear-gradient(to top, transparent 0 25px, var(--border-color) 25px 26px)' }}
+      >
+        {spec.data.map((point, index) => (
+          <div key={`${index}-${point.label}`} className="group flex h-full min-w-0 flex-1 flex-col justify-end">
+            <div
+              className="w-full rounded-t-[3px] bg-[var(--color-primary)]/80 transition-colors group-hover:bg-[var(--color-primary)]"
+              style={{ height: `${Math.max(4, (Math.abs(point.value) / max) * 100)}%` }}
+              title={`${point.label}: ${formatValue(point.value)}${spec.unit || ''}`}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex items-start gap-1.5">
+        {spec.data.map((point, index) => (
+          <div key={`${index}-${point.label}-label`} className="min-w-0 flex-1 text-center">
+            <div className="truncate font-mono text-[9px] tabular-nums text-[var(--text-muted)]">
+              {formatValue(point.value)}
+            </div>
+            <div className="truncate font-sans text-[9px] text-[var(--text-muted)]">{point.label}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 function LineBody({ spec, sparkline = false }: { spec: ChartSpec; sparkline?: boolean }) {
-  const { path, last } = useMemo(() => {
+  const { path, last, min, max } = useMemo(() => {
     const values = spec.data.map(point => point.value);
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const span = max - min || 1;
+    const lowest = Math.min(...values);
+    const highest = Math.max(...values);
+    const span = highest - lowest || 1;
     const step = values.length > 1 ? 100 / (values.length - 1) : 0;
     const points = values.map((value, index) => ({
       x: +(index * step).toFixed(2),
-      y: +(100 - ((value - min) / span) * 92 - 4).toFixed(2),
+      y: +(100 - ((value - lowest) / span) * 92 - 4).toFixed(2),
     }));
     return {
       path: points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x} ${point.y}`).join(' '),
       last: points[points.length - 1],
+      min: lowest,
+      max: highest,
     };
   }, [spec.data]);
 
   return (
-    <div className="relative" style={{ height: sparkline ? 36 : 96 }}>
-      <svg
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        className="h-full w-full overflow-visible"
-        aria-hidden="true"
+    <div>
+      <div
+        className="relative"
+        style={{
+          height: sparkline ? 36 : 96,
+          backgroundImage: sparkline
+            ? undefined
+            : 'repeating-linear-gradient(to top, transparent 0 23px, var(--border-color) 23px 24px)',
+        }}
       >
-        <path
-          d={path}
-          fill="none"
-          stroke="var(--color-primary)"
-          strokeWidth={sparkline ? 2 : 1.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      {!sparkline && last && (
-        <span
-          className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-primary)]"
-          style={{ left: `${last.x}%`, top: `${last.y}%` }}
-          aria-hidden="true"
-        />
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full overflow-visible" aria-hidden="true">
+          <path
+            d={path}
+            fill="none"
+            stroke="var(--color-primary)"
+            strokeWidth={sparkline ? 2 : 1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        {!sparkline && last && (
+          <span
+            className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-primary)]"
+            style={{ left: `${last.x}%`, top: `${last.y}%` }}
+            aria-hidden="true"
+          />
+        )}
+        <div className="absolute inset-0 flex">
+          {spec.data.map((point, index) => (
+            <span
+              key={`${index}-${point.label}-hover`}
+              className="h-full flex-1"
+              title={`${point.label}: ${formatValue(point.value)}${spec.unit || ''}`}
+            />
+          ))}
+        </div>
+        {!sparkline && (
+          <div className="pointer-events-none absolute inset-y-0 right-0 flex flex-col justify-between py-0.5 text-right">
+            <span className="font-mono text-[8px] tabular-nums text-[var(--text-muted)]">{formatValue(max)}</span>
+            <span className="font-mono text-[8px] tabular-nums text-[var(--text-muted)]">{formatValue(min)}</span>
+          </div>
+        )}
+      </div>
+      {!sparkline && (
+        <div className="mt-1 flex justify-between font-sans text-[9px] text-[var(--text-muted)]">
+          <span className="truncate">{spec.data[0]?.label}</span>
+          <span className="truncate">{spec.data[spec.data.length - 1]?.label}</span>
+        </div>
       )}
     </div>
   );
@@ -240,8 +277,9 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
           <span className="truncate font-sans text-[11px] font-medium text-[var(--text-main)]">
             {spec.title || (spec.type === 'sparkline' ? 'Trend' : 'Chart')}
           </span>
-          <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-[var(--text-muted)]">
-            {spec.type}
+          <span className="flex shrink-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-[var(--text-muted)]">
+            <span>{spec.type}</span>
+            {spec.unit && <span className="normal-case tracking-normal">· {spec.unit}</span>}
           </span>
         </figcaption>
       )}

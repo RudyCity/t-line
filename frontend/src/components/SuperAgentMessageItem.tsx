@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Brain, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { SuperAgentToolItem } from './SuperAgentToolItem';
 import { ChatChart, parseChartSpec } from './superAgent/ChatChart';
+import { ChatCard } from './superAgent/ChatCard';
+import { parseCardSpec } from './superAgent/cardSpec';
+import { ChatMermaid, ChatSvg, parseFlowchart, sanitizeSvg } from './superAgent/ChatDiagram';
 import { ChatImage } from './superAgent/ChatImage';
 import { AdvisorResultCard, AdvisorResultCardProps } from './SuperAgentInteractiveCards';
 import { ContextMenu } from './ui/ContextMenu';
@@ -269,10 +272,26 @@ export function renderMessageContent(
       if (i < rawLines.length) i++;
       const codeText = codeLines.join('\n');
 
-      // ```chart fences carry a small JSON spec instead of source code.
-      const chartSpec = lang.toLowerCase() === 'chart' ? parseChartSpec(codeText) : null;
+      // ```chart / ```card / ```mermaid / ```svg fences carry structured payloads.
+      const langLower = lang.toLowerCase();
+      const chartSpec = langLower === 'chart' ? parseChartSpec(codeText) : null;
       if (chartSpec) {
         blocks.push(<ChatChart key={`chart-${i}`} spec={chartSpec} />);
+        continue;
+      }
+      const cardSpec = langLower === 'card' ? parseCardSpec(codeText) : null;
+      if (cardSpec) {
+        blocks.push(<ChatCard key={`card-${i}`} spec={cardSpec} />);
+        continue;
+      }
+      const graph = langLower === 'mermaid' || langLower === 'flowchart' ? parseFlowchart(codeText) : null;
+      if (graph) {
+        blocks.push(<ChatMermaid key={`diagram-${i}`} graph={graph} />);
+        continue;
+      }
+      const svgMarkup = langLower === 'svg' ? sanitizeSvg(codeText) : null;
+      if (svgMarkup) {
+        blocks.push(<ChatSvg key={`svg-${i}`} markup={svgMarkup} />);
         continue;
       }
 
