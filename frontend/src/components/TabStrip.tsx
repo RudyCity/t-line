@@ -69,8 +69,9 @@ export interface TabStripProps {
   moveTab: TabUiApi['moveTab'];
 }
 
-/** Desktop tab strip: worktree badge, chrome-style tab list, new-tab actions,
- *  Quick Launch dropdown and the grid/tabs dropdown controls. */
+/** Desktop tab strip docked inside the unified title bar: worktree badge,
+ *  compact tab list, new-tab actions, Quick Launch dropdown and the grid/tabs
+ *  dropdown controls. */
 export function TabStrip({
   filteredTabs,
   visibleTabs,
@@ -118,8 +119,8 @@ export function TabStrip({
   moveTab
 }: TabStripProps) {
   return (
-    <div className="content-tabs-bar flex items-center justify-between desktop-only">
-      <div className="chrome-tabs-container mx-3" style={{ WebkitAppRegion: 'no-drag' } as any}>
+    <div className="top-bar-tabs desktop-only">
+      <div className="chrome-tabs-container" style={{ WebkitAppRegion: 'no-drag' } as any}>
         {panelWorktreePath !== null && (() => {
           const activeWt = panelWorkspace?.worktrees?.find(wt => wt.path === panelWorktreePath);
           const branchName = activeWt?.branch || 'worktree';
@@ -299,7 +300,7 @@ export function TabStrip({
       </div>
 
       {/* Right-side actions: Quick Launch + Grid + Tabs Dropdown */}
-      <div className="flex items-center gap-1 mr-2" style={{ WebkitAppRegion: 'no-drag' } as any}>
+      <div className="top-bar-tabs-actions flex items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as any}>
         {/* Quick Launch icon + dropdown */}
         <div className="tabs-dropdown-wrapper" style={{ position: 'relative', display: 'inline-flex' }}>
           <button

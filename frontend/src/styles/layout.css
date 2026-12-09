@@ -354,6 +354,7 @@ body.is-resizing .sidebar-resizer {
   background: var(--bg-main);
   border-bottom: 1px solid color-mix(in srgb, var(--border-color) 35%, transparent);
   position: relative;
+  z-index: 20;
 }
 
 .top-bar.has-window-controls {
@@ -866,129 +867,37 @@ body.tab-dragging .drag-drop-overlay {
   color: var(--text-main);
 }
 
-/* Content Tabs Bar (Unified Monolithic Surface) */
-.content-tabs-bar {
+/* Tab strip docked inside the unified title bar */
+.top-bar-tabs {
   display: flex;
-  align-items: flex-end; /* Align tabs to the bottom */
+  align-items: center;
   justify-content: space-between;
-  height: 36px;
-  min-height: 36px;
-  background: var(--bg-main);
-  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 35%, transparent);
-  padding: 0 8px;
-  user-select: none;
-  position: relative;
-}
-
-/* Ensure chrome-tabs-container behaves correctly in the content-tabs-bar */
-.content-tabs-bar .chrome-tabs-container {
-  height: calc(100% + 1px); /* Extend 1px below to cover bottom border */
-  position: relative;
-  bottom: -1px;
-  display: flex;
-  align-items: flex-end; /* Push tabs to the bottom to join content */
-  gap: 0px; /* Tabs touch/overlap for Chrome look */
-  overflow: hidden; /* Prevent text overflow wrap */
-}
-
-/* Base style for tabs inside content-tabs-bar */
-.content-tabs-bar .tab {
-  height: 28px;
-  padding: 0 12px;
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  margin-bottom: 0;
-  border: none !important;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  transition: background-color 0.15s ease, color 0.15s ease;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  position: relative;
-}
-
-/* Inactive tabs hover state */
-.content-tabs-bar .tab:hover {
-  background: var(--surface-overlay);
-  color: var(--text-main);
-}
-
-/* Active tab style: merges seamlessly with content area in Chrome style */
-.content-tabs-bar .tab-active {
-  height: 32px; /* Taller active tab */
-  background: var(--bg-main) !important; /* Matches main workspace background */
-  border-top: 2px solid var(--color-primary) !important; /* Accent indicator line at the top */
-  border-top-left-radius: 8px !important;
-  border-top-right-radius: 8px !important;
-  border-bottom-left-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
-  color: var(--text-main) !important;
-  position: relative;
-  z-index: 2; /* Sit on top of the border-bottom */
-  margin-bottom: 0; /* Aligned with shifted container bottom */
-}
-
-/* Left Chrome-like outward curve */
-.content-tabs-bar .tab-active::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: -8px;
-  width: 8px;
-  height: 9px;
-  background: radial-gradient(circle at 0 0, transparent 8px, var(--bg-main) 8px);
-  pointer-events: none;
-}
-
-/* Right Chrome-like outward curve */
-.content-tabs-bar .tab-active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  right: -8px;
-  width: 8px;
-  height: 9px;
-  background: radial-gradient(circle at 100% 0, transparent 8px, var(--bg-main) 8px);
-  pointer-events: none;
-}
-
-/* Plus button alignment */
-.content-tabs-bar .chrome-tabs-container .action-btn {
-  margin-bottom: 5px; /* Center it vertically relative to tabs */
-}
-
-/* Dropdown list button container alignment */
-.content-tabs-bar .tabs-dropdown-wrapper {
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
   height: 100%;
-  display: flex;
-  align-items: flex-end;
-}
-
-.content-tabs-bar .tabs-dropdown-wrapper .action-btn {
-  margin-bottom: 5px; /* Center it vertically relative to tabs */
-}
-
-/* Styling for Git branch group badge inside content-tabs-bar */
-.content-tabs-bar .tab-group-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 10px;
-  height: 20px;
-  border-radius: 10px; /* Modern pill shape */
-  font-size: 0.65rem;
-  font-weight: 600;
-  color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
-  margin-bottom: 5px; /* Floats off the bottom border for a clean, aligned look */
-  margin-right: 6px;
-  margin-left: 2px;
+  padding: 0 4px 0 8px;
   user-select: none;
+}
+
+/* Base .tab rules in components.css already supply the compact pill, hover and
+   active states; the title bar only owns the row geometry. */
+.top-bar-tabs .chrome-tabs-container {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.top-bar-tabs-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  flex-shrink: 0;
 }
 
 

@@ -2003,6 +2003,55 @@ export default function App() {
             </span>
           </div>
 
+          {filteredTabs.length > 0 && (
+            <TabStrip
+              filteredTabs={filteredTabs}
+              visibleTabs={visibleTabs}
+              activeTabId={activeTabId}
+              setActiveTabId={setActiveTabId}
+              panelWorkspace={panelWorkspace}
+              panelWorktreePath={panelWorktreePath}
+              terminalInstances={terminalInstances}
+              workspaces={workspaces}
+              browserPresenceByProfile={browserPresenceByProfile}
+              getTabGitBranch={getTabGitBranch}
+              draggingTabId={draggingTabId}
+              dragOverTabId={dragOverTabId}
+              dragOverSide={dragOverSide}
+              handleTabMouseDown={handleTabMouseDown}
+              handleTabClick={handleTabClick}
+              handleTabMouseEnter={handleTabMouseEnter}
+              handleTabMouseLeave={handleTabMouseLeave}
+              handleTabContextMenu={handleTabContextMenu}
+              buildDetachedTabQuery={buildDetachedTabQuery}
+              isAgentLoading={isAgentLoading}
+              closeTerminal={closeTerminal}
+              shellAvailability={shellAvailability}
+              recentShells={recentShells}
+              defaultShell={defaultShell}
+              setDefaultShell={setDefaultShell}
+              openTerminal={openTerminal}
+              openBrowserTab={openBrowserTab}
+              openStudioTab={openStudioTab}
+              openAgentTab={openAgentTab}
+              openGridTab={openGridTab}
+              showQuickLaunchDropdown={showQuickLaunchDropdown}
+              setShowQuickLaunchDropdown={setShowQuickLaunchDropdown}
+              showTabsDropdown={showTabsDropdown}
+              setShowTabsDropdown={setShowTabsDropdown}
+              activeWorkspacePrompts={activeWorkspacePrompts}
+              setSavePromptDefaultCwd={setSavePromptDefaultCwd}
+              setSavePromptDefaultShell={setSavePromptDefaultShell}
+              setSavePromptInitialName={setSavePromptInitialName}
+              setShowSavePromptModal={setShowSavePromptModal}
+              handleRunSavedPrompt={handleRunSavedPrompt}
+              handleDeleteSavedPrompt={handleDeleteSavedPrompt}
+              handleCloseOtherTabs={handleCloseOtherTabs}
+              handleCloseAllTabs={handleCloseAllTabs}
+              moveTab={moveTab}
+            />
+          )}
+
           <AppHeader
             filteredTabs={filteredTabs}
             activeTabId={activeTabId}
@@ -2035,56 +2084,6 @@ export default function App() {
 
         {/* Dynamic Panels */}
         <div className={`content-area ${filteredTabs.length > 0 ? 'content-area-tabs' : 'content-area-empty'}`}>
-          {filteredTabs.length > 0 && (
-            <>
-              <TabStrip
-                filteredTabs={filteredTabs}
-                visibleTabs={visibleTabs}
-                activeTabId={activeTabId}
-                setActiveTabId={setActiveTabId}
-                panelWorkspace={panelWorkspace}
-                panelWorktreePath={panelWorktreePath}
-                terminalInstances={terminalInstances}
-                workspaces={workspaces}
-                browserPresenceByProfile={browserPresenceByProfile}
-                getTabGitBranch={getTabGitBranch}
-                draggingTabId={draggingTabId}
-                dragOverTabId={dragOverTabId}
-                dragOverSide={dragOverSide}
-                handleTabMouseDown={handleTabMouseDown}
-                handleTabClick={handleTabClick}
-                handleTabMouseEnter={handleTabMouseEnter}
-                handleTabMouseLeave={handleTabMouseLeave}
-                handleTabContextMenu={handleTabContextMenu}
-                buildDetachedTabQuery={buildDetachedTabQuery}
-                isAgentLoading={isAgentLoading}
-                closeTerminal={closeTerminal}
-                shellAvailability={shellAvailability}
-                recentShells={recentShells}
-                defaultShell={defaultShell}
-                setDefaultShell={setDefaultShell}
-                openTerminal={openTerminal}
-                openBrowserTab={openBrowserTab}
-                openStudioTab={openStudioTab}
-                openAgentTab={openAgentTab}
-                openGridTab={openGridTab}
-                showQuickLaunchDropdown={showQuickLaunchDropdown}
-                setShowQuickLaunchDropdown={setShowQuickLaunchDropdown}
-                showTabsDropdown={showTabsDropdown}
-                setShowTabsDropdown={setShowTabsDropdown}
-                activeWorkspacePrompts={activeWorkspacePrompts}
-                setSavePromptDefaultCwd={setSavePromptDefaultCwd}
-                setSavePromptDefaultShell={setSavePromptDefaultShell}
-                setSavePromptInitialName={setSavePromptInitialName}
-                setShowSavePromptModal={setShowSavePromptModal}
-                handleRunSavedPrompt={handleRunSavedPrompt}
-                handleDeleteSavedPrompt={handleDeleteSavedPrompt}
-                handleCloseOtherTabs={handleCloseOtherTabs}
-                handleCloseAllTabs={handleCloseAllTabs}
-                moveTab={moveTab}
-              />
-            </>
-          )}
           {filteredTabs.length === 0 ? (
             
             // Empty Dashboard Welcome View
