@@ -13,7 +13,7 @@ interface Props {
   onPreview: (project: StudioProject | null) => void;
   onApply: (input: StudioBeatSyncInput) => void;
 }
-const control = 'rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1 text-xs';
+const control = 'rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2.5 py-1.5 text-xs';
 const btn = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-2 py-1.5 text-xs hover:bg-[var(--surface-overlay-hover)] disabled:opacity-40';
 
 export function StudioBeatSyncPanel({ workspacePath, project, selectedLayer, busy, preview, onPreview, onApply }: Props) {
@@ -53,22 +53,22 @@ export function StudioBeatSyncPanel({ workspacePath, project, selectedLayer, bus
   };
   const apply = () => { if (valid) { cancelPreview(); onApply(input); } };
   return (
-    <details aria-label="Studio audio beat sync" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3">
+    <details aria-label="Studio audio beat sync" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
         <AudioLines size={14}/> Audio Beat Sync
         <span className="ml-auto text-[10px] font-normal text-[var(--text-muted)]">
           Detect local WAV transients · Preview · Apply opacity pulses
         </span>
       </summary>
-      <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-[10px] text-[var(--text-muted)]">Audio clip
+      <div className="mt-4 flex flex-wrap items-end gap-2.5">
+        <label className="grid gap-1.5 text-[10px] text-[var(--text-muted)]">Audio clip
           <select aria-label="Beat sync audio clip" className={control} disabled={busy}
             value={audioTrackIndex} onChange={event => { setAudioTrackIndex(Number(event.target.value)); cancelPreview(); }}>
             {clips.map((clip, i) => <option key={clip.assetId + i} value={i}>Clip {i + 1} · {clip.role ?? 'audio'}</option>)}
             {!clips.length && <option value={0}>No WAV attached</option>}
           </select>
         </label>
-        <label className="grid gap-1 text-[10px] text-[var(--text-muted)]">Pulse intensity
+        <label className="grid gap-1.5 text-[10px] text-[var(--text-muted)]">Pulse intensity
           <input aria-label="Beat sync intensity" type="number" min={.1} max={.8} step={.05}
             className={control + ' w-24'} value={intensity} disabled={busy}
             onChange={event => { setIntensity(Number(event.target.value)); cancelPreview(); }}/>

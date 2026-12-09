@@ -184,7 +184,7 @@ export function StudioVideoToCodePanel({
       if(seq===runSeq.current) setRecoveryError(err instanceof Error?err.message:String(err));
     }finally{if(seq===runSeq.current) setRecoveryBusy(false);}
   };
-  return <section className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-3 py-2"
+  return <section className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3"
     aria-label="Studio Video to Code prototype">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">

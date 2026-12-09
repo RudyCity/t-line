@@ -42,17 +42,17 @@ export function StudioExtraExportPanel({ workspacePath, jobId, filename }: Props
     }
   };
   return (
-    <div aria-label="Studio extra export formats" className="flex flex-wrap items-center gap-2 border-t border-[var(--border-color)] px-3 py-2">
+    <div aria-label="Studio extra export formats" className="flex flex-wrap items-center gap-2.5 border-t border-[var(--border-color)] px-4 py-3">
       <FileVideo2 size={13} className="text-[var(--color-primary)]"/>
       <span className="text-xs text-[var(--text-muted)]">Other formats (clips ≤20s)</span>
       {formats.map(format => urls[format] ? (
         <a key={format} href={urls[format]} download={filename + '.' + format}
-          className="inline-flex items-center gap-1 rounded border border-[var(--border-color)] px-2 py-1 text-xs">
+          className="inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-2.5 py-1.5 text-xs">
           <Download size={12}/> Download {format.toUpperCase()}
         </a>
       ) : (
         <button key={format} type="button" disabled={Boolean(pending)}
-          className="inline-flex items-center gap-1 rounded border border-[var(--border-color)] px-2 py-1 text-xs disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-2.5 py-1.5 text-xs disabled:opacity-40"
           onClick={() => void exportOne(format)}>
           {pending === format && <Loader2 size={12} className="animate-spin"/>}
           Convert to {format.toUpperCase()}

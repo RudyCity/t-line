@@ -26,9 +26,9 @@ interface Props {
 }
 
 const idle = new Set<StudioJob['status']>(['completed', 'failed', 'cancelled', 'interrupted']);
-const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-xs text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
-const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#181b26] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#202330] hover:border-cyan-500/40 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
-const primary = 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3 py-1.5 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
+const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-3 py-2 text-xs text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
+const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#181b26] px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#202330] hover:border-cyan-500/40 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+const primary = 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 
 export function StudioRenderFooter({
   workspacePath,
@@ -55,8 +55,8 @@ export function StudioRenderFooter({
 
   return (
     <footer className="border-t border-[#222533] bg-[#0e1017] select-none">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2" aria-label="Render jobs">
-        <div className="flex min-w-0 items-center gap-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3" aria-label="Render jobs">
+        <div className="flex min-w-0 items-center gap-3 text-xs">
           <Film size={14} className="text-cyan-400 shrink-0" />
           <select
             className={control + ' max-w-[210px] font-mono text-[11px]'}

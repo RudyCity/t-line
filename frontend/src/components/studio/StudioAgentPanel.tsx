@@ -44,7 +44,7 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
       aria-label="Studio agent"
       className="flex h-full min-h-[320px] flex-col overflow-hidden rounded-lg border border-[#26293a] bg-[#0e1017]"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#222533] bg-[#11131c] px-3 py-2">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#222533] bg-[#11131c] px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Bot size={14} className="shrink-0 text-cyan-400" />
           <span className="truncate text-xs font-bold uppercase tracking-wider text-zinc-100 font-mono">Studio Agent</span>
@@ -60,9 +60,9 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
         )}
       </header>
 
-      <div ref={listRef} aria-live="polite" className="min-h-0 flex-1 space-y-2 overflow-y-auto custom-scrollbar px-3 py-2">
+      <div ref={listRef} aria-live="polite" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto custom-scrollbar px-4 py-3">
         {messages.length === 0 && (
-          <div className="space-y-2 py-2">
+          <div className="space-y-2.5 py-2">
             <p className="text-[11px] leading-relaxed text-zinc-400">
               A dedicated Studio conversation. It runs on its own SuperAgent session and toolset, so it never blocks the
               main SuperAgent chat.
@@ -73,7 +73,7 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
                 type="button"
                 disabled={connection !== 'ready'}
                 onClick={() => send(suggestion)}
-                className="block w-full rounded-md border border-[#2a2d3d] bg-[#141620] px-2.5 py-1.5 text-left text-[11px] text-zinc-300 transition-colors hover:border-cyan-500/40 hover:text-white disabled:opacity-40"
+                className="block w-full rounded-md border border-[#2a2d3d] bg-[#141620] px-3 py-2 text-left text-[11px] text-zinc-300 transition-colors hover:border-cyan-500/40 hover:text-white disabled:opacity-40"
               >
                 {suggestion}
               </button>
@@ -93,7 +93,7 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
           }
           if (message.role === 'system') {
             return (
-              <p key={message.id} className="rounded-md border border-amber-800/50 bg-amber-950/30 px-2 py-1 text-[10px] text-amber-200">
+              <p key={message.id} className="rounded-md border border-amber-800/50 bg-amber-950/30 px-3 py-2 text-[10px] text-amber-200">
                 {message.text}
               </p>
             );
@@ -102,7 +102,7 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
           return (
             <div key={message.id} className={isUser ? 'flex justify-end' : 'flex justify-start'}>
               <p
-                className={`max-w-[92%] whitespace-pre-wrap break-words rounded-lg px-2.5 py-1.5 text-[11px] leading-relaxed ${
+                className={`max-w-[92%] whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-[11px] leading-relaxed ${
                   isUser
                     ? 'border border-cyan-700/50 bg-cyan-950/40 text-cyan-50'
                     : 'border border-[#26293a] bg-[#141620] text-zinc-100'
@@ -123,7 +123,7 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
       </div>
 
       {permission && (
-        <div className="shrink-0 border-t border-amber-800/50 bg-amber-950/30 px-3 py-2">
+        <div className="shrink-0 border-t border-amber-800/50 bg-amber-950/30 px-4 py-2.5">
           <p className="flex items-center gap-1.5 text-[10px] text-amber-200">
             <ShieldQuestion size={12} /> {permission.description}
           </p>
@@ -147,7 +147,7 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
       )}
 
       {error && (
-        <div role="alert" className="shrink-0 border-t border-red-800/60 bg-red-950/40 px-3 py-1.5">
+        <div role="alert" className="shrink-0 border-t border-red-800/60 bg-red-950/40 px-4 py-2">
           <div className="flex items-start gap-1.5">
             <p className="min-w-0 flex-1 break-words text-[10px] text-red-200">{error}</p>
             <button type="button" aria-label="Dismiss Studio agent error" onClick={clearError} className="rounded p-0.5 text-red-300 hover:bg-white/10">
@@ -157,11 +157,11 @@ export function StudioAgentPanel({ workspacePath, project }: Props) {
         </div>
       )}
 
-      <div className="shrink-0 border-t border-[#222533] bg-[#11131c] p-2">
+      <div className="shrink-0 border-t border-[#222533] bg-[#11131c] p-3">
         <div className="flex items-end gap-1.5">
           <textarea
             aria-label="Message the Studio agent"
-            className="min-h-[52px] flex-1 resize-none rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus-visible:outline-2 focus-visible:outline-cyan-400"
+            className="min-h-[52px] flex-1 resize-none rounded-md border border-[#2a2d3d] bg-[#161822] px-3 py-2 text-[11px] text-zinc-100 placeholder:text-zinc-500 focus-visible:outline-2 focus-visible:outline-cyan-400"
             placeholder={connection === 'ready' ? 'Tell the Studio agent what to change…' : 'Waiting for the Studio agent session…'}
             value={draft}
             disabled={connection === 'closed'}

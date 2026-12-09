@@ -40,9 +40,9 @@ interface Props {
   onLayoutPreset?: (preset: 'default' | 'cinema' | 'timeline') => void;
 }
 
-const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-xs text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
-const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-all hover:bg-[#232736] hover:border-cyan-500/50 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
-const exportActionBtn = 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3.5 py-1.5 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
+const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-3 py-2 text-xs text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
+const action = 'inline-flex items-center gap-2 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-3 py-2 text-xs font-medium text-zinc-200 transition-all hover:bg-[#232736] hover:border-cyan-500/50 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+const exportActionBtn = 'inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-4 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 const primary = exportActionBtn;
 
 export function StudioTopBar({
@@ -77,11 +77,11 @@ export function StudioTopBar({
 }: Props) {
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222533] bg-[#0e1017] px-4 py-2 shadow-sm select-none">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222533] bg-[#0e1017] px-5 py-3 shadow-sm select-none">
+        <div className="flex min-w-0 items-center gap-3">
           {/* Studio Brand Icon & Title */}
-          <div className="flex items-center gap-2 pr-1">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500/20 to-cyan-500/20 border border-cyan-500/30 text-cyan-400 shadow-xs">
+          <div className="flex items-center gap-2.5 pr-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500/20 to-cyan-500/20 border border-cyan-500/30 text-cyan-400 shadow-xs">
               <Clapperboard size={15} />
             </span>
             <div className="min-w-0">
@@ -89,7 +89,7 @@ export function StudioTopBar({
                 <h2 className="text-xs font-black tracking-wider text-zinc-100 uppercase font-mono">
                   {STUDIO_DISPLAY_NAME}
                 </h2>
-                <span className="rounded bg-cyan-400/15 border border-cyan-400/30 px-1.5 py-0.2 text-[9px] font-bold tracking-wider text-cyan-300 uppercase">
+                <span className="rounded bg-cyan-400/15 border border-cyan-400/30 px-2.5 py-1 text-[9px] font-bold tracking-wider text-cyan-300 uppercase">
                   Desktop Edition
                 </span>
               </div>
@@ -100,24 +100,24 @@ export function StudioTopBar({
           </div>
 
           {project && (
-            <span className="rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-300 shadow-inner">
+            <span className="rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300 shadow-inner">
               r{project.revision}
             </span>
           )}
 
           {project && (
-            <span className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-0.5 font-mono text-[10px] text-zinc-300 md:inline-block">
+            <span className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-300 md:inline-block">
               {project.composition.width}×{project.composition.height} · {Math.round(project.composition.fps.numerator / project.composition.fps.denominator)}fps
             </span>
           )}
 
           {/* Dynamic Layout Presets Switcher */}
           {project && onLayoutPreset && (
-            <div className="hidden sm:flex items-center rounded-md border border-[#2a2d3d] bg-[#141620] p-0.5 text-[10px] font-mono gap-0.5">
+            <div className="hidden sm:flex items-center rounded-md border border-[#2a2d3d] bg-[#141620] p-1 text-[10px] font-mono gap-1">
               <button
                 type="button"
                 onClick={() => onLayoutPreset('default')}
-                className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors ${
+                className={`flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
                   layoutPreset === 'default'
                     ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1f2230]'
@@ -130,7 +130,7 @@ export function StudioTopBar({
               <button
                 type="button"
                 onClick={() => onLayoutPreset('cinema')}
-                className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors ${
+                className={`flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
                   layoutPreset === 'cinema'
                     ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1f2230]'
@@ -143,7 +143,7 @@ export function StudioTopBar({
               <button
                 type="button"
                 onClick={() => onLayoutPreset('timeline')}
-                className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors ${
+                className={`flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
                   layoutPreset === 'timeline'
                     ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1f2230]'
@@ -159,7 +159,7 @@ export function StudioTopBar({
           {supervisor && (
             <span
               role="status"
-              className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-0.5 font-mono text-[10px] text-zinc-400 xl:inline-block"
+              className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-400 xl:inline-block"
               title="Opt-in FIFO supervisor is a separate SuperAgent process; this status never starts one"
             >
               FIFO {supervisor.queuedSupervised} queued · {supervisor.leader === 'claimed_unverified' ? 'claim present (unverified)' : supervisor.leader === 'free' ? 'not running' : 'unsafe claim'}
@@ -169,7 +169,7 @@ export function StudioTopBar({
           {scheduler && (
             <span
               role="status"
-              className="rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-0.5 font-mono text-[10px] text-zinc-300"
+              className="rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-300"
               title="Workspace render queue and rendering capacity"
             >
               Queue {scheduler.queued}/{scheduler.queueLimit} · Render {scheduler.slots.filter(item => item.state === 'claimed_unverified').length}/{scheduler.maxConcurrentRenders}
@@ -179,7 +179,7 @@ export function StudioTopBar({
           {queueRecovery && (queueRecovery.eligible > 0 || queueRecovery.blocked > 0) && (
             <span
               role="status"
-              className="hidden rounded-md border border-amber-500/30 bg-amber-950/30 px-2 py-0.5 font-mono text-[10px] text-amber-300 lg:inline-block"
+              className="hidden rounded-md border border-amber-500/30 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] text-amber-300 lg:inline-block"
               title="Read-only recovery diagnosis. Use the SuperAgent CLI and inspect worker identity before any queued job redispatch."
             >
               Queue recovery: {queueRecovery.eligible} eligible · {queueRecovery.blocked} blocked
@@ -189,7 +189,7 @@ export function StudioTopBar({
           {storage && (
             <span
               role="status"
-              className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-0.5 font-mono text-[10px] text-zinc-400 2xl:inline-block"
+              className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-400 2xl:inline-block"
               title="Read-only workspace render storage; existing completed exports are preserved"
             >
               {storage.jobs.total} jobs · {(storage.completedArtifactBytes / (1024 * 1024)).toFixed(1)} MB · {storage.maintenance.candidates} old cleanup candidates
@@ -198,7 +198,7 @@ export function StudioTopBar({
         </div>
 
         {/* Right Action Tools: Project Picker, History, Render Settings & Export Button */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="motion-project-picker">Studio project</label>
           <select
             id="motion-project-picker"
@@ -232,7 +232,7 @@ export function StudioTopBar({
             <Plus size={12} className="text-cyan-400" /> New
           </button>
 
-          <div className="mx-0.5 h-4 w-px bg-[#2a2d3d]" />
+          <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
 
           {/* Undo / Redo buttons */}
           <button
@@ -255,7 +255,7 @@ export function StudioTopBar({
             <Redo2 size={12} />
           </button>
 
-          <div className="mx-0.5 h-4 w-px bg-[#2a2d3d]" />
+          <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
 
           <label htmlFor="motion-render-width" className="sr-only">Render resolution</label>
           <select
@@ -272,7 +272,7 @@ export function StudioTopBar({
           </select>
 
           <label
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-2 py-1.5 text-[11px] text-zinc-400 transition-colors hover:text-zinc-200"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-3 py-2 text-[11px] text-zinc-400 transition-colors hover:text-zinc-200"
             title="Opt-in FIFO mode requires a separately running SuperAgent motion supervisor --watch process"
           >
             <input
@@ -301,7 +301,7 @@ export function StudioTopBar({
 
       {creating && (
         <form
-          className="flex flex-wrap items-center gap-2 border-b border-[var(--border-color)] bg-[var(--bg-card)] px-4 py-2.5 animate-fadeIn"
+          className="flex flex-wrap items-center gap-2.5 border-b border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-3 animate-fadeIn"
           onSubmit={event => {
             event.preventDefault();
             if (projectName.trim()) onCreateProject();

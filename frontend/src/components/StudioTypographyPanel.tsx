@@ -11,8 +11,8 @@ interface Props {
   onPreview: (next: StudioProject | null) => void;
   onApply: (input: StudioTypographyInput) => void;
 }
-const inputClass = 'rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1 text-xs';
-const button = 'inline-flex items-center gap-1 rounded border border-[var(--border-color)] px-2 py-1.5 text-xs disabled:opacity-40';
+const inputClass = 'rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2.5 py-1.5 text-xs';
+const button = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-2.5 py-1.5 text-xs disabled:opacity-40';
 
 export function StudioTypographyPanel({ workspacePath, project, selectedLayer, busy, preview, onPreview, onApply }: Props) {
   const [style, setStyle] = useState<StudioTypographyInput['style']>('letter-reveal');
@@ -49,26 +49,26 @@ export function StudioTypographyPanel({ workspacePath, project, selectedLayer, b
     } finally { if (serial === generation.current) setPending(false); }
   };
   return (
-    <details aria-label="Studio advanced typography" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3">
+    <details aria-label="Studio advanced typography" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
         <Type size={14}/> Advanced Typography
         <span className="ml-auto text-[10px] font-normal text-[var(--text-muted)]">
           Per-letter reveal · Word rise · Native text layers
         </span>
       </summary>
-      <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-[10px] text-[var(--text-muted)]">Animation style
+      <div className="mt-4 flex flex-wrap items-end gap-2.5">
+        <label className="grid gap-1.5 text-[10px] text-[var(--text-muted)]">Animation style
           <select className={inputClass} aria-label="Studio typography style" value={style}
             disabled={busy || pending} onChange={e => { setStyle(e.target.value as StudioTypographyInput['style']); invalidate(); }}>
             <option value="letter-reveal">Letter Reveal</option><option value="word-rise">Word Rise</option>
           </select>
         </label>
-        <label className="grid gap-1 text-[10px] text-[var(--text-muted)]">Start frame
+        <label className="grid gap-1.5 text-[10px] text-[var(--text-muted)]">Start frame
           <input className={inputClass + ' w-20'} aria-label="Typography start frame" type="number" min={0} step={1}
             disabled={busy || pending} value={startFrame}
             onChange={e => { setStartFrame(Number(e.target.value)); invalidate(); }}/>
         </label>
-        <label className="grid gap-1 text-[10px] text-[var(--text-muted)]">Duration frames
+        <label className="grid gap-1.5 text-[10px] text-[var(--text-muted)]">Duration frames
           <input className={inputClass + ' w-24'} aria-label="Typography duration" type="number" min={1} step={1}
             disabled={busy || pending} value={durationFrames}
             onChange={e => { setDurationFrames(Number(e.target.value)); invalidate(); }}/>

@@ -13,7 +13,7 @@ interface Props {
   onPreview: (project: StudioProject | null) => void;
   onApply: (input: CompoundPresetApplication) => void;
 }
-const field = 'mt-1 w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1.5 text-xs text-[var(--text-main)] focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]';
+const field = 'mt-1.5 w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2.5 py-1.5 text-xs text-[var(--text-main)] focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]';
 const button = 'inline-flex items-center justify-center gap-1.5 rounded border border-[var(--border-color)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-overlay-hover)] focus-visible:outline-2 disabled:opacity-40';
 
 /** Render-safe catalog editor: server compiles previews without incrementing revisions.
@@ -103,21 +103,21 @@ export function StudioPresetPanel({ workspacePath, project, selectedLayer, busy,
   };
 
   return (
-    <section className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3" aria-label="Studio compound preset browser">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <section className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4" aria-label="Studio compound preset browser">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-semibold">
           <Clapperboard size={14} /> Studio presets
-          <span className="rounded border border-[var(--border-color)] px-1.5 py-0.5 text-[10px] font-normal text-[var(--text-muted)]">{items.length} styles</span>
+          <span className="rounded border border-[var(--border-color)] px-2 py-1 text-[10px] font-normal text-[var(--text-muted)]">{items.length} styles</span>
         </div>
         <div className="text-[10px] text-[var(--text-muted)]">Entrance · Kinetic · Exit · Accent</div>
       </div>
-      <div className="grid gap-2 md:grid-cols-[minmax(125px,1fr)_minmax(175px,1.3fr)_85px_85px_85px_auto] md:items-end">
-        <label className="text-[10px] text-[var(--text-muted)]">
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="col-span-2 text-[10px] text-[var(--text-muted)]">
           Find style
           <input aria-label="Search Studio presets" className={field} placeholder="neon, elegant…" value={search}
             onChange={event => { setSearch(event.target.value); invalidate(); }} />
         </label>
-        <label className="text-[10px] text-[var(--text-muted)]">
+        <label className="col-span-2 text-[10px] text-[var(--text-muted)]">
           Preset
           <select aria-label="Select Studio preset" className={field} value={activePreset}
             onChange={event => { setPresetId(event.target.value); invalidate(); }}>
@@ -140,7 +140,7 @@ export function StudioPresetPanel({ workspacePath, project, selectedLayer, busy,
           <input aria-label="Preset duration" className={field} type="number" step="1" min="12" max="420"
             value={durationFrames} onChange={event => { setDurationFrames(Number(event.target.value)); invalidate(); }} />
         </label>
-        <div className="flex gap-1">
+        <div className="col-span-2 flex flex-wrap gap-1.5">
           <button type="button" className={button} disabled={!canEdit} onClick={() => void showPreview()}>
             {pending ? <Loader2 size={13} className="animate-spin" /> : <Eye size={13} />} Preview
           </button>
@@ -150,7 +150,7 @@ export function StudioPresetPanel({ workspacePath, project, selectedLayer, busy,
             onClick={invalidate}><X size={13} /></button>}
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+      <p className="mt-3 text-[11px] text-[var(--text-muted)]">
         {error || (!selectedIsText ? 'Select a text layer to apply a preset.' :
           (visible.find(item => item.id === activePreset)?.description ?? 'Choose a preset.'))}
         {preview ? ' · Preview only — not saved. Scrub or play the timeline to inspect.' : ''}

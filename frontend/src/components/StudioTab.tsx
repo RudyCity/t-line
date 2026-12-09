@@ -502,7 +502,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
         <div
           role={s.error ? 'alert' : 'status'}
           className={
-            'flex items-center gap-2 border-b px-4 py-2 text-xs font-medium transition-all ' +
+            'flex items-center gap-2.5 border-b px-5 py-2.5 text-xs font-medium transition-all ' +
             (s.error ? 'border-red-800 bg-red-950/60 text-red-300' : 'border-teal-800 bg-teal-950/50 text-teal-300')
           }
         >
@@ -523,7 +523,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
 
       {/* Tools & Reconstruct Drawers */}
       {(s.storyboardAvailable || s.multiVideoAvailable) && (
-        <div className="border-b border-[#222533] bg-[#0d0f16] px-4 py-1.5 text-xs space-y-1">
+        <div className="border-b border-[#222533] bg-[#0d0f16] px-5 py-3 text-xs space-y-2">
           {s.storyboardAvailable && (
             <StudioStoryboardPanel
               workspacePath={workspacePath}
@@ -602,8 +602,8 @@ export function StudioTab({ workspacePath, isActive }: Props) {
       {!s.project ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[320px_minmax(0,1fr)]">
           {/* Left Column: Project Browser & Creator */}
-          <div className="flex min-h-0 flex-col border-b border-[#222533] bg-[#0e1017] lg:border-b-0 lg:border-r overflow-y-auto p-3 space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#222533]">
+          <div className="flex min-h-0 flex-col border-b border-[#222533] bg-[#0e1017] lg:border-b-0 lg:border-r overflow-y-auto p-4 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#222533]">
               <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider font-mono">
                 Studio Projects
               </span>
@@ -619,20 +619,20 @@ export function StudioTab({ workspacePath, isActive }: Props) {
             </div>
 
             {s.projects.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#2a2d3d] p-5 text-center text-xs text-zinc-400 space-y-2 bg-[#12141e]">
+              <div className="rounded-lg border border-dashed border-[#2a2d3d] p-6 text-center text-xs text-zinc-400 space-y-3 bg-[#12141e]">
                 <p>No Studio projects found in this workspace.</p>
                 <p className="text-[11px] text-zinc-500">Click "New Project" above or ask the Assistant in chat to create one.</p>
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-2.5">
                 {s.projects.map(p => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => s.setSelectedId(p.id)}
-                    className="w-full text-left rounded-lg border border-[#222533] bg-[#141620] hover:bg-[#1a1e2b] hover:border-cyan-500/40 p-2.5 transition-all group flex items-center justify-between shadow-xs"
+                    className="w-full text-left rounded-lg border border-[#222533] bg-[#141620] hover:bg-[#1a1e2b] hover:border-cyan-500/40 p-3.5 transition-all group flex items-center justify-between shadow-xs"
                   >
-                    <div className="min-w-0 pr-2">
+                    <div className="min-w-0 pr-3">
                       <div className="text-xs font-bold text-zinc-200 truncate group-hover:text-cyan-400">
                         {p.name}
                       </div>
@@ -649,19 +649,19 @@ export function StudioTab({ workspacePath, isActive }: Props) {
 
           {/* Center & Bottom: Video Monitor Stage + Timeline Standby */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#07080c]">
-            <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 relative">
-              <div className="w-full max-w-2xl aspect-video rounded-2xl border border-[#222533] bg-[#10121a] shadow-2xl shadow-cyan-950/20 flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-950/40 shadow-lg text-cyan-400 mb-3">
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-8 relative">
+              <div className="w-full max-w-2xl aspect-video rounded-2xl border border-[#222533] bg-[#10121a] shadow-2xl shadow-cyan-950/20 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-950/40 shadow-lg text-cyan-400 mb-4">
                   <Film size={26} />
                 </div>
                 <h3 className="text-sm font-bold tracking-wide text-zinc-100">
                   {s.projects.length ? 'Choose a scene to edit' : 'Your motion workspace is empty'}
                 </h3>
-                <p className="max-w-md mt-1.5 text-xs text-zinc-400 leading-relaxed">
+                <p className="max-w-md mt-2.5 text-xs text-zinc-400 leading-relaxed">
                   Create a project to edit built-in text and rectangle layers, animate keyframes, and render a local MP4 preview.
                 </p>
 
-                <div className="mt-4 flex items-center gap-2">
+                <div className="mt-6 flex items-center gap-3">
                   <button
                     onClick={() => s.setCreating(true)}
                     className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 hover:brightness-110 active:scale-95 transition-all"
@@ -680,7 +680,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
             </div>
 
             {/* Timeline Standby Dock */}
-            <div className="border-t border-[#222533] bg-[#0e1017] p-3 text-xs text-zinc-400 flex items-center justify-between">
+            <div className="border-t border-[#222533] bg-[#0e1017] px-4 py-3 text-xs text-zinc-400 flex items-center justify-between">
               <div className="flex items-center gap-2 font-mono text-[11px]">
                 <span className="flex h-2 w-2 rounded-full bg-cyan-400 ring-2 ring-cyan-400/20" />
                 <span className="text-zinc-300">Timeline Standby · Tracks and keyframes will populate upon scene creation</span>
@@ -694,8 +694,8 @@ export function StudioTab({ workspacePath, isActive }: Props) {
           {/* Main Workstation: NLE Workstation Layout (Left Rail + Context Drawer + Center Monitor + Right Inspector) */}
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* 1. Slim Left Activity Rail (56px) */}
-            <aside className="w-14 shrink-0 flex flex-col items-center py-2.5 border-r border-[#222533] bg-[#0c0d13] z-10 gap-1 select-none">
-              <div className="flex flex-col items-center gap-1.5 w-full px-1 flex-1">
+            <aside className="w-14 shrink-0 flex flex-col items-center py-3 border-r border-[#222533] bg-[#0c0d13] z-10 gap-1.5 select-none">
+              <div className="flex flex-col items-center gap-2 w-full px-1 flex-1">
                 {railTabs.map(tab => {
                   const Icon = tab.icon;
                   const isActive = activeRailTab === tab.id;
@@ -707,7 +707,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                         setActiveRailTab(prev => (prev === tab.id ? 'all' : tab.id));
                         if (!drawerOpen) setDrawerOpen(true);
                       }}
-                      className={`flex flex-col items-center justify-center w-full py-2 rounded-lg text-xs font-medium transition-all ${
+                      className={`flex flex-col items-center justify-center w-full py-2.5 rounded-lg text-xs font-medium transition-all ${
                         isActive
                           ? 'bg-cyan-950/60 text-cyan-300 font-semibold shadow-xs border border-cyan-500/40'
                           : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#161822]'
@@ -715,7 +715,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                       title={tab.label}
                     >
                       <Icon size={18} className={isActive ? 'text-cyan-400' : 'text-zinc-400'} />
-                      <span className="text-[9px] mt-1 font-mono tracking-tight">{tab.label}</span>
+                      <span className="text-[9px] mt-1.5 font-mono tracking-tight">{tab.label}</span>
                     </button>
                   );
                 })}
@@ -725,7 +725,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(v => !v)}
-                className="p-2 text-zinc-500 hover:text-zinc-200 hover:bg-[#161822] rounded-lg transition-colors"
+                className="p-2.5 text-zinc-500 hover:text-zinc-200 hover:bg-[#161822] rounded-lg transition-colors"
                 title={drawerOpen ? 'Collapse Drawer' : 'Expand Drawer'}
                 aria-label={drawerOpen ? 'Collapse Drawer' : 'Expand Drawer'}
               >
@@ -741,8 +741,8 @@ export function StudioTab({ workspacePath, isActive }: Props) {
               style={{ width: drawerOpen ? `${layout.drawerWidth}px` : 0 }}
             >
               {/* Drawer Top Header */}
-              <div className="h-9 shrink-0 px-3.5 border-b border-[#222533] bg-[#11131c] flex items-center justify-between text-xs font-bold uppercase tracking-wider font-mono text-zinc-200">
-                <span className="flex items-center gap-1.5">
+              <div className="h-11 shrink-0 px-4 border-b border-[#222533] bg-[#11131c] flex items-center justify-between text-xs font-bold uppercase tracking-wider font-mono text-zinc-200">
+                <span className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 ring-2 ring-cyan-400/20" />
                   {railTabs.find(t => t.id === activeRailTab)?.label}
                 </span>
@@ -752,7 +752,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
               </div>
 
               {/* Drawer Body with Category Panels (All kept in DOM for full accessibility & test coverage) */}
-              <div className="flex-1 overflow-y-auto custom-scrollbar">
+              <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar">
                 {/* Media Suite */}
                 <div style={{ display: activeRailTab === 'all' || activeRailTab === 'media' ? 'block' : 'none' }} className="h-full">
                   <StudioMediaBin
@@ -781,7 +781,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                 </div>
 
                 {/* Text & Typography Suite */}
-                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'text' ? 'block' : 'none' }} className="p-3 space-y-3">
+                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'text' ? 'block' : 'none' }} className="p-4 space-y-4">
                   {s.typographyAvailable && (
                     <StudioTypographyPanel
                       key={s.project.id}
@@ -806,7 +806,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                 </div>
 
                 {/* Audio & BeatSync Suite */}
-                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'audio' ? 'block' : 'none' }} className="p-3 space-y-3">
+                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'audio' ? 'block' : 'none' }} className="p-4 space-y-4">
                   {s.beatAvailable && (
                     <StudioBeatSyncPanel
                       key={s.project.id}
@@ -848,9 +848,9 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                 </div>
 
                 {/* Effects & Particles Suite */}
-                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'effects' ? 'block' : 'none' }} className="p-3 space-y-3">
+                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'effects' ? 'block' : 'none' }} className="p-4 space-y-4">
                   {s.stackAvailable && (
-                    <div className="flex flex-wrap items-center gap-2 border-b border-[#222533] bg-[#11131c] px-3 py-2 rounded-lg">
+                    <div className="flex flex-wrap items-center gap-2.5 border-b border-[#222533] bg-[#11131c] px-4 py-3 rounded-lg">
                       <label htmlFor="motion-resize-ratio" className="text-xs text-zinc-300 font-medium">
                         Smart Resize
                       </label>
@@ -940,7 +940,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                 </div>
 
                 {/* Templates & Brand Suite */}
-                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'templates' ? 'block' : 'none' }} className="p-3 space-y-3">
+                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'templates' ? 'block' : 'none' }} className="p-4 space-y-4">
                   {s.brandAvailable && <StudioBrandKitPanel workspacePath={workspacePath} />}
 
                   {s.templatesAvailable && (
@@ -1001,9 +1001,9 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                 </div>
 
                 {/* Agent & Revision History Suite */}
-                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'ai' ? 'block' : 'none' }} className="p-3 space-y-3">
+                <div style={{ display: activeRailTab === 'all' || activeRailTab === 'ai' ? 'block' : 'none' }} className="p-4 space-y-4">
                   {activeRailTab === 'ai' && (
-                    <div className="h-[440px] min-h-[320px]">
+                    <div className="h-[480px] min-h-[360px]">
                       <StudioAgentPanel
                         workspacePath={workspacePath}
                         project={{ id: s.project.id, name: s.project.name, revision: s.project.revision }}

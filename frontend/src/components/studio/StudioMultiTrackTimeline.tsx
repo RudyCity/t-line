@@ -474,13 +474,13 @@ export function StudioMultiTrackTimeline({
       data-project={projectId}
     >
       {/* NLE Toolbar */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#222533] bg-[#0e1017] px-3 text-xs">
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#222533] bg-[#0e1017] px-4 text-xs">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="flex h-6 w-6 items-center justify-center rounded-md bg-[#181b26] hover:bg-[#232738] border border-[#2a2d3d] text-zinc-200 hover:text-white transition-colors"
+            className="flex h-7 w-7 items-center justify-center rounded-md bg-[#181b26] hover:bg-[#232738] border border-[#2a2d3d] text-zinc-200 hover:text-white transition-colors"
           >
             {isPlaying ? <Pause className="w-3 h-3 fill-zinc-200" /> : <Play className="w-3 h-3 ml-0.5 fill-zinc-200" />}
           </button>
@@ -489,7 +489,7 @@ export function StudioMultiTrackTimeline({
             type="button"
             onClick={() => onSeek(Math.max(0, currentFrame - (fps > 0 ? fps : 30)))}
             aria-label="Step back 1s"
-            className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-[#1f2230] text-zinc-400 hover:text-zinc-200 transition-colors"
+            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-[#1f2230] text-zinc-400 hover:text-zinc-200 transition-colors"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -497,13 +497,13 @@ export function StudioMultiTrackTimeline({
             type="button"
             onClick={() => onSeek(Math.min(totalDuration, currentFrame + (fps > 0 ? fps : 30)))}
             aria-label="Step forward 1s"
-            className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-[#1f2230] text-zinc-400 hover:text-zinc-200 transition-colors"
+            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-[#1f2230] text-zinc-400 hover:text-zinc-200 transition-colors"
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
 
           {/* Timecode display */}
-          <div className="ml-2 flex items-baseline gap-1 font-mono text-[11px] bg-[#161822] px-2 py-0.5 rounded-md border border-[#2a2d3d]">
+          <div className="ml-2.5 flex items-baseline gap-1 font-mono text-[11px] bg-[#161822] px-2.5 py-1 rounded-md border border-[#2a2d3d]">
             <span className="text-cyan-400 font-bold">{formatTimecode(currentFrame)}</span>
             <span className="text-zinc-500 text-[9px]">/ {formatTimecode(totalDuration)}</span>
           </div>
@@ -516,7 +516,7 @@ export function StudioMultiTrackTimeline({
             onClick={handleSplitAtPlayhead}
             title="Split Clip at Playhead (S)"
             aria-label="Split clip at playhead"
-            className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#181b26] hover:bg-[#232738] border border-[#2a2d3d] hover:border-cyan-500/40 text-zinc-200 hover:text-white text-[10px] font-sans font-medium transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#181b26] hover:bg-[#232738] border border-[#2a2d3d] hover:border-cyan-500/40 text-zinc-200 hover:text-white text-[10px] font-sans font-medium transition-all"
           >
             <Scissors className="w-3 h-3 text-cyan-400" />
             <span className="font-semibold">Split</span>
@@ -551,7 +551,7 @@ export function StudioMultiTrackTimeline({
             aria-pressed={snapEnabled}
             title="Magnetic Snap"
             aria-label="Toggle magnetic snapping"
-            className={`flex h-6 w-6 items-center justify-center rounded-md border transition-all ${
+            className={`flex h-7 w-7 items-center justify-center rounded-md border transition-all ${
               snapEnabled
                 ? 'bg-cyan-950/70 border-cyan-500/60 text-cyan-300 ring-1 ring-cyan-400/30'
                 : 'bg-[#181b26] border-[#2a2d3d] text-zinc-400 hover:text-zinc-200'
@@ -588,9 +588,9 @@ export function StudioMultiTrackTimeline({
       {/* Track List + Canvas Container */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left Track Header Column */}
-        <div className="w-38 shrink-0 border-r border-[#222533] bg-[#0e1017] flex flex-col">
+        <div className="w-44 shrink-0 border-r border-[#222533] bg-[#0e1017] flex flex-col">
           {/* Top spacer matching ruler height */}
-          <div className="h-6 shrink-0 border-b border-[#222533] px-2.5 flex items-center justify-between text-[10px] text-zinc-400 font-mono bg-[#11131c]">
+          <div className="h-7 shrink-0 border-b border-[#222533] px-3.5 flex items-center justify-between text-[10px] text-zinc-400 font-mono bg-[#11131c]">
             <span className="font-semibold tracking-wider uppercase text-[9px]">Tracks</span>
             <span className="text-[9px] text-cyan-400/80">{tracks.length} lanes</span>
           </div>
@@ -600,7 +600,7 @@ export function StudioMultiTrackTimeline({
             {tracks.map(track => (
               <div
                 key={track.id}
-                className="h-14 border-b border-[#222533] px-2.5 flex items-center justify-between text-xs bg-[#10121a] hover:bg-[#151722] transition-colors"
+                className="h-16 border-b border-[#222533] px-3.5 flex items-center justify-between text-xs bg-[#10121a] hover:bg-[#151722] transition-colors"
               >
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="font-mono text-[11px] font-bold text-zinc-200 uppercase truncate">
@@ -653,7 +653,7 @@ export function StudioMultiTrackTimeline({
             <div
               ref={timelineRulerRef}
               onMouseDown={handleRulerMouseDown}
-              className="h-6 shrink-0 border-b border-[#222533] bg-[#11131c] cursor-pointer relative"
+              className="h-7 shrink-0 border-b border-[#222533] bg-[#11131c] cursor-pointer relative"
             >
               {rulerMarks.map(m => (
                 <div
@@ -696,7 +696,7 @@ export function StudioMultiTrackTimeline({
                       onTimelineContextMenu?.(e, frameAtMouse);
                     }
                   }}
-                  className={`h-14 border-b border-[#1c1f2b] relative ${
+                  className={`h-16 border-b border-[#1c1f2b] relative ${
                     track.locked ? 'bg-black/40 opacity-70' : 'bg-[#0b0d14]'
                   }`}
                 >
@@ -745,7 +745,7 @@ export function StudioMultiTrackTimeline({
                           left: `${left}px`,
                           width: `${width}px`,
                         }}
-                        className={`group absolute top-1.5 bottom-1.5 rounded-md border px-2 py-1 flex items-center justify-between text-xs cursor-move transition-all shadow-[var(--r-ui-shadow-sm)] select-none ${
+                        className={`group absolute top-2 bottom-2 rounded-md border px-2.5 py-1.5 flex items-center justify-between text-xs cursor-move transition-all shadow-[var(--r-ui-shadow-sm)] select-none ${
                           isSelected
                             ? 'border-cyan-400 bg-cyan-950/70 ring-2 ring-cyan-400/50 text-white'
                             : clip.kind === 'audio'

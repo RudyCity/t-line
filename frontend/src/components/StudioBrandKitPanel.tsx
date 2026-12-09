@@ -4,7 +4,7 @@ import {
   studioApi, type StudioBrandKit, type StudioBrandKitInput,
 } from '../services/studioApi';
 
-const inputClass = 'mt-1 w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1.5 text-xs';
+const inputClass = 'mt-1.5 w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2.5 py-1.5 text-xs';
 const btnClass = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-3 py-2 text-xs hover:bg-[var(--surface-overlay-hover)] disabled:opacity-40';
 const fonts: StudioBrandKitInput['fontFamily'][] = ['Arial','Helvetica','Georgia','Verdana','sans-serif','serif','monospace'];
 const fields: Array<{ key: 'primary' | 'accent' | 'background' | 'textColor'; name: string }> = [
@@ -56,7 +56,7 @@ export function StudioBrandKitPanel({ workspacePath }: Props) {
     } finally { setBusy(false); }
   };
   return (
-    <details aria-label="Studio workspace Brand Kit" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3">
+    <details aria-label="Studio workspace Brand Kit" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
         <Palette size={14} /> Workspace Brand Kit
         <span className="ml-auto text-[10px] font-normal text-[var(--text-muted)]">
@@ -64,8 +64,8 @@ export function StudioBrandKitPanel({ workspacePath }: Props) {
         </span>
       </summary>
       {form && current ? (
-        <div className="mt-3 space-y-3">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
             <label className="text-[10px] text-[var(--text-muted)]">Brand name
               <input aria-label="Studio brand name" className={inputClass} value={form.name} maxLength={80}
                 onChange={e => set('name', e.target.value)} disabled={busy} />
@@ -79,7 +79,7 @@ export function StudioBrandKitPanel({ workspacePath }: Props) {
             </label>
             {fields.map(field => (
               <label key={field.key} className="text-[10px] text-[var(--text-muted)]">{field.name}
-                <div className="mt-1 flex items-center gap-1.5">
+                <div className="mt-1.5 flex items-center gap-2">
                   <input aria-label={'Studio brand ' + field.key} type="color"
                     value={form[field.key]} onChange={e => set(field.key, e.target.value)}
                     disabled={busy} className="h-8 w-10 rounded border border-[var(--border-color)]" />
@@ -88,7 +88,7 @@ export function StudioBrandKitPanel({ workspacePath }: Props) {
               </label>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <label className={btnClass + ' cursor-pointer'}>
               <ImagePlus size={13} /> Upload logo
               <input aria-label="Upload Studio brand logo" type="file" accept="image/png,image/jpeg,image/webp"

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Layers, Save, Trash2 } from 'lucide-react';
 import type { StudioProject, StudioStackEntry, StudioStackOperation } from '../services/studioApi';
 
-const btn = 'inline-flex items-center gap-1 rounded border border-[var(--border-color)] px-2 py-1 text-xs hover:bg-[var(--surface-overlay-hover)] disabled:opacity-40';
-const input = 'w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1 text-xs';
+const btn = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-2.5 py-1.5 text-xs hover:bg-[var(--surface-overlay-hover)] disabled:opacity-40';
+const input = 'w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2.5 py-1.5 text-xs';
 
 interface Props {
   project: StudioProject;
@@ -28,8 +28,8 @@ function StackItem({ item, index, total, busy, maxFrames, onChange }: {
     Number.isSafeInteger(durationNum) && durationNum >= 1 &&
     startNum + durationNum <= maxFrames;
   return (
-    <div className="rounded border border-[var(--border-color)] p-2" data-testid={'motion-stack-' + item.id}>
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="rounded border border-[var(--border-color)] p-3" data-testid={'motion-stack-' + item.id}>
+      <div className="flex flex-wrap items-center gap-2">
         <label className="inline-flex items-center gap-1 text-xs">
           <input aria-label={'Enable effect ' + item.id} type="checkbox" checked={item.enabled} disabled={busy}
             onChange={event => onChange({ type: 'toggle', id: item.id, enabled: event.target.checked })} />
@@ -45,7 +45,7 @@ function StackItem({ item, index, total, busy, maxFrames, onChange }: {
             onClick={() => onChange({ type: 'remove', id: item.id })}><Trash2 size={12}/></button>
         </div>
       </div>
-      <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-2.5 grid grid-cols-2 gap-2.5">
         <label className="text-[10px] text-[var(--text-muted)]">Start frame
           <input className={input} type="number" min={0} step={1}
             aria-label={'Stack start ' + item.id} value={start}
@@ -87,14 +87,14 @@ export function StudioEffectStackPanel({ project, busy, onChange }: Props) {
     <details aria-label="Non-destructive Studio effect stack" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
         <Layers size={14} /> Effect Stack
-        <span className="rounded border border-[var(--border-color)] px-1.5 py-0.5 text-[10px] font-normal">
+        <span className="rounded border border-[var(--border-color)] px-2 py-1 text-[10px] font-normal">
           {items.length} effects
         </span>
         <span className="ml-auto text-[10px] font-normal text-[var(--text-muted)]">
           Reorder · Toggle · Edit · Undo
         </span>
       </summary>
-      <div className="mt-2 space-y-2">
+      <div className="mt-3 space-y-3">
         {!items.length && <p className="text-xs text-[var(--text-muted)]">
           Choose an effect in Effects Library and click Apply to add it here.
         </p>}

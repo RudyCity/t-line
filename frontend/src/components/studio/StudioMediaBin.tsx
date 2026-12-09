@@ -125,7 +125,7 @@ export function StudioMediaBin({
       aria-label="Studio Media Bin"
     >
       {/* Category Navigation Tabs */}
-      <div className="flex shrink-0 items-center border-b border-[#222533] bg-[#11131c] px-2 py-1.5 gap-1.5">
+      <div className="flex shrink-0 items-center border-b border-[#222533] bg-[#11131c] px-3 py-2 gap-2">
         {tabs.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -135,7 +135,7 @@ export function StudioMediaBin({
               type="button"
               onClick={() => setActiveTab(tab.id)}
               aria-pressed={isActive}
-              className={`flex-1 flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+              className={`flex-1 flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-semibold transition-all ${
                 isActive
                   ? 'bg-cyan-950/80 text-cyan-300 shadow-xs border border-cyan-500/50'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1a1d29] border border-transparent'
@@ -172,7 +172,7 @@ export function StudioMediaBin({
         )}
 
         {activeTab === 'assets' && (
-          <div className="p-3 space-y-3">
+          <div className="p-4 space-y-4">
             {/* Hidden file inputs */}
             <input
               type="file"
@@ -201,14 +201,14 @@ export function StudioMediaBin({
               }}
             />
 
-            <div className="flex items-center justify-between border-b border-[#222533] pb-2">
+            <div className="flex items-center justify-between border-b border-[#222533] pb-2.5">
               <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider font-mono">Project Media ({projectAssets.length})</span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
                   disabled={busy}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-1 text-xs text-zinc-300 hover:bg-[#202330] hover:text-white disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-[#202330] hover:text-white disabled:opacity-50 transition-colors"
                 >
                   <Upload size={11} className="text-cyan-400" />
                   <span>Image</span>
@@ -217,7 +217,7 @@ export function StudioMediaBin({
                   type="button"
                   onClick={() => audioInputRef.current?.click()}
                   disabled={busy}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-1 text-xs text-zinc-300 hover:bg-[#202330] hover:text-white disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-[#202330] hover:text-white disabled:opacity-50 transition-colors"
                 >
                   <Music size={11} className="text-emerald-400" />
                   <span>Audio</span>
@@ -226,13 +226,13 @@ export function StudioMediaBin({
             </div>
 
             {/* Filter pills */}
-            <div className="flex items-center gap-1 text-[10px]">
+            <div className="flex items-center gap-1.5 text-[10px]">
               {(['all', 'video', 'image', 'audio'] as const).map(filter => (
                 <button
                   key={filter}
                   type="button"
                   onClick={() => setAssetFilter(filter)}
-                  className={`rounded-md px-2 py-0.5 capitalize transition-all font-medium ${
+                  className={`rounded-md px-2.5 py-1 capitalize transition-all font-medium ${
                     assetFilter === filter
                       ? 'bg-cyan-500 text-zinc-950 font-bold shadow-xs'
                       : 'bg-[#161822] text-zinc-400 hover:text-zinc-200 border border-[#2a2d3d]'
@@ -245,7 +245,7 @@ export function StudioMediaBin({
 
             {/* Assets List */}
             {filteredAssets.length > 0 ? (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {filteredAssets.map(item => (
                   <div
                     key={item.id}
@@ -276,7 +276,7 @@ export function StudioMediaBin({
                       }
                       onMediaContextMenu?.(e, item);
                     }}
-                    className={`group flex items-center justify-between rounded-md border border-[#222533] bg-[#141620] p-2 text-xs transition-all cursor-grab active:cursor-grabbing hover:border-cyan-500/50 hover:bg-[#181b26] ${
+                    className={`group flex items-center justify-between rounded-md border border-[#222533] bg-[#141620] p-2.5 text-xs transition-all cursor-grab active:cursor-grabbing hover:border-cyan-500/50 hover:bg-[#181b26] ${
                       item.layerId && selectedLayer === item.layerId
                         ? 'border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/40'
                         : ''
@@ -325,7 +325,7 @@ export function StudioMediaBin({
                 ))}
               </div>
             ) : (
-              <div className="rounded-lg border border-dashed border-[#2a2d3d] p-5 text-center bg-[#11131c]">
+              <div className="rounded-lg border border-dashed border-[#2a2d3d] p-6 text-center bg-[#11131c]">
                 <FolderOpen className="mx-auto h-6 w-6 text-zinc-600 mb-1" />
                 <p className="text-xs font-semibold text-zinc-300">No media assets found</p>
                 <p className="text-[10px] text-zinc-500 mt-1">

@@ -36,8 +36,8 @@ interface Props {
   onCanvasContextMenu?: (event: React.MouseEvent) => void;
 }
 
-const action = 'inline-flex items-center gap-1 rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-[#202330] hover:border-cyan-500/40 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
-const primaryAction = 'inline-flex items-center gap-1 rounded-md border border-cyan-500/50 bg-cyan-950/40 px-2 py-1 text-xs font-medium text-cyan-300 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
+const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-[#202330] hover:border-cyan-500/40 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+const primaryAction = 'inline-flex items-center gap-1.5 rounded-md border border-cyan-500/50 bg-cyan-950/40 px-2.5 py-1.5 text-xs font-medium text-cyan-300 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
 
 export function StudioCanvasStage({
   project,
@@ -69,7 +69,7 @@ export function StudioCanvasStage({
   return (
     <div className="flex min-h-[320px] min-w-0 flex-1 flex-col bg-[#0b0c10] select-none">
       {/* Monitor Viewport Header */}
-      <div className="flex items-center justify-between border-b border-[#222533] bg-[#0e1017] px-4 py-2 text-[10px] uppercase tracking-[0.12em] text-zinc-400">
+      <div className="flex items-center justify-between gap-3 border-b border-[#222533] bg-[#0e1017] px-4 py-2.5 text-[10px] uppercase tracking-[0.12em] text-zinc-400">
         <div className="flex items-center gap-2">
           <span className="flex h-2 w-2 rounded-full bg-cyan-400 ring-2 ring-cyan-400/20" />
           <span
@@ -145,7 +145,7 @@ export function StudioCanvasStage({
 
       {/* Viewport Canvas Stage */}
       <div
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#07080c] p-4 md:p-8"
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#07080c] p-6 md:p-10"
         data-testid="motion-viewport"
         onWheel={event => {
           if (!isActive) return;
@@ -213,7 +213,7 @@ export function StudioCanvasStage({
       </div>
 
       {/* Integrated Transport Bar */}
-      <div className="flex items-center gap-3 border-t border-[#222533] bg-[#0e1017] px-4 py-2.5 shadow-sm">
+      <div className="flex items-center gap-3.5 border-t border-[#222533] bg-[#0e1017] px-4 py-3 shadow-sm">
         {/* Step Prev Frame */}
         <button
           type="button"
@@ -222,14 +222,14 @@ export function StudioCanvasStage({
             setFrame(Math.max(0, frame - 1));
           }}
           title="Step back 1 frame"
-          className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2a2d3d] bg-[#161822] text-zinc-300 hover:bg-[#202330] hover:text-white transition-colors"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-[#2a2d3d] bg-[#161822] text-zinc-300 hover:bg-[#202330] hover:text-white transition-colors"
         >
           <SkipBack size={12} />
         </button>
 
         {/* Circular Play/Pause Button */}
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-400 text-zinc-950 shadow-md shadow-cyan-400/25 hover:bg-cyan-300 active:scale-95 transition-all"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-400 text-zinc-950 shadow-md shadow-cyan-400/25 hover:bg-cyan-300 active:scale-95 transition-all"
           aria-label={playing ? 'Pause playback' : 'Play scene'}
           onClick={() => setPlaying(!playing)}
           title={playing ? 'Pause' : 'Play'}
@@ -245,7 +245,7 @@ export function StudioCanvasStage({
             setFrame(Math.min(totalFrames - 1, frame + 1));
           }}
           title="Step forward 1 frame"
-          className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2a2d3d] bg-[#161822] text-zinc-300 hover:bg-[#202330] hover:text-white transition-colors"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-[#2a2d3d] bg-[#161822] text-zinc-300 hover:bg-[#202330] hover:text-white transition-colors"
         >
           <SkipForward size={12} />
         </button>

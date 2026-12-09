@@ -136,7 +136,7 @@ export function StudioCodeToVideoPanel({ workspacePath, projectId, disabled = fa
         setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
-  return <section className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-3 py-2"
+  return <section className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3"
     aria-label="Studio Code to Video">
     <div className="flex flex-wrap items-center gap-2">
       <h3 className="text-xs font-semibold text-[var(--text-main)]">Code → MP4</h3>

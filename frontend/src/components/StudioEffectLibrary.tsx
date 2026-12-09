@@ -238,7 +238,7 @@ export function StudioEffectLibrary({
 
   return (
     <details
-      className="border-b border-[#222533] bg-[#0c0e15] px-4 py-3 text-zinc-100"
+      className="border-b border-[#222533] bg-[#0c0e15] px-4 py-4 text-zinc-100"
       aria-label="Studio Effects Library"
     >
       {/* Dynamic Keyframes for 60fps hardware-accelerated motion previews */}
@@ -361,7 +361,7 @@ export function StudioEffectLibrary({
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-zinc-200">
         <Layers3 size={14} className="text-cyan-400" />
         <span>Effects Library</span>
-        <span className="rounded border border-[#2a2d3d] bg-[#161822] px-1.5 py-0.5 text-[10px] font-normal text-zinc-400 font-mono">
+        <span className="rounded border border-[#2a2d3d] bg-[#161822] px-2 py-1 text-[10px] font-normal text-zinc-400 font-mono">
           {effects.length} effects
         </span>
         <span className="ml-auto text-[10px] font-normal text-zinc-500 font-mono">
@@ -371,14 +371,14 @@ export function StudioEffectLibrary({
       </summary>
 
       {/* Main Effects Browser & Gallery */}
-      <div className="mt-3 space-y-3">
+      <div className="mt-4 space-y-4">
         {/* Search bar & Category select for test automation / accessibility */}
-        <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
+        <div className="flex flex-col gap-2.5">
           <div className="relative flex-1">
-            <Search size={13} className="absolute left-2.5 top-2.5 text-zinc-500" />
+            <Search size={13} className="absolute left-3 top-2.5 text-zinc-500" />
             <input
               aria-label="Search individual Studio effects"
-              className="w-full rounded-md border border-[#2a2d3d] bg-[#12141e] pl-8 pr-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus-visible:outline-2 focus-visible:outline-cyan-500"
+              className="w-full rounded-md border border-[#2a2d3d] bg-[#12141e] pl-9 pr-3 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus-visible:outline-2 focus-visible:outline-cyan-500"
               value={search}
               onChange={event => {
                 setSearch(event.target.value);
@@ -390,12 +390,12 @@ export function StudioEffectLibrary({
           </div>
 
           {/* Quick jump select & category combobox for full keyboard/automation parity */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="text-[10px] text-zinc-400 flex items-center gap-1 font-mono">
               <span className="sr-only">Category</span>
               <select
                 aria-label="Studio effect category"
-                className="rounded border border-[#2a2d3d] bg-[#161822] px-2 py-1 text-xs text-zinc-300 focus-visible:outline-cyan-500"
+                className="rounded border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-xs text-zinc-300 focus-visible:outline-cyan-500"
                 value={category}
                 onChange={event => {
                   setCategory(event.target.value as StudioEffectCategory | '');
@@ -415,7 +415,7 @@ export function StudioEffectLibrary({
               <span className="sr-only">Effect</span>
               <select
                 aria-label="Select individual Studio effect"
-                className="max-w-[150px] truncate rounded border border-[#2a2d3d] bg-[#161822] px-2 py-1 text-xs text-zinc-300 focus-visible:outline-cyan-500"
+                className="max-w-[150px] truncate rounded border border-[#2a2d3d] bg-[#161822] px-2.5 py-1.5 text-xs text-zinc-300 focus-visible:outline-cyan-500"
                 value={activeId}
                 onChange={event => chooseEffect(event.target.value)}
               >
@@ -431,7 +431,7 @@ export function StudioEffectLibrary({
         </div>
 
         {/* Category Pills with live counter */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 custom-scrollbar">
           {categories.map(item => {
             const isSelected = category === item.value;
             const count = categoryCounts[item.value] ?? 0;
@@ -444,7 +444,7 @@ export function StudioEffectLibrary({
                   setParams({});
                   invalidate();
                 }}
-                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all shrink-0 ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all shrink-0 ${
                   isSelected
                     ? 'bg-cyan-500 text-zinc-950 font-bold shadow-xs'
                     : 'bg-[#161822] text-zinc-400 hover:text-zinc-200 border border-[#2a2d3d]'
@@ -464,7 +464,7 @@ export function StudioEffectLibrary({
         </div>
 
         {/* Visual Effect Cards Gallery with Live Animated Motion Thumbnails */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto custom-scrollbar p-0.5">
+        <div className="grid grid-cols-2 gap-3 max-h-[380px] overflow-y-auto custom-scrollbar p-1">
           {available.map(ef => {
             const isActive = ef.id === activeId;
             const color = categoryColors[ef.category] || {
@@ -476,7 +476,7 @@ export function StudioEffectLibrary({
               <div
                 key={ef.id}
                 onClick={() => chooseEffect(ef.id)}
-                className={`group relative flex flex-col justify-between rounded-lg border p-2 transition-all cursor-pointer ${
+                className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border p-3 transition-all cursor-pointer ${
                   isActive
                     ? 'border-cyan-400 bg-[#161d2b] shadow-sm shadow-cyan-950/40 ring-1 ring-cyan-500/50'
                     : 'border-[#222533] bg-[#12141e] hover:border-cyan-500/40 hover:bg-[#181b28]'
@@ -509,7 +509,7 @@ export function StudioEffectLibrary({
                   </div>
                 </div>
 
-                <div className="pt-1.5 border-t border-[#222533]/80">
+                <div className="pt-2.5 border-t border-[#222533]/80">
                   <span className="font-mono text-zinc-500 text-[9px] uppercase font-medium truncate block">
                     {ef.targetKinds.join(' · ')}
                   </span>
@@ -526,8 +526,8 @@ export function StudioEffectLibrary({
         </div>
 
         {/* Config & Action Inspector Panel */}
-        <div className="rounded-lg border border-[#222533] bg-[#10121a] p-3 space-y-3 shadow-inner">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222533] pb-2">
+        <div className="rounded-lg border border-[#222533] bg-[#10121a] p-3.5 space-y-3.5 shadow-inner">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222533] pb-2.5">
             <div>
               {selected ? (
                 <>
@@ -583,7 +583,7 @@ export function StudioEffectLibrary({
           </div>
 
           {/* Timing parameters */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <label className="text-[10px] text-zinc-400 font-medium">
               Start frame
               <input
@@ -619,7 +619,7 @@ export function StudioEffectLibrary({
           {/* Dynamic Effect Parameters */}
           {selected && Object.keys(selected.parameters).length > 0 && (
             <div
-              className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 pt-1"
+              className="grid grid-cols-2 gap-2.5 pt-1.5"
               aria-label="Studio effect parameters"
             >
               {Object.entries(selected.parameters).map(([name, def]) => (

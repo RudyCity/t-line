@@ -16,7 +16,7 @@ interface Props {
   busy: boolean;
 }
 
-const action = 'inline-flex items-center gap-1 rounded border border-[var(--border-color)] bg-[var(--bg-card)] px-2 py-1 text-xs font-medium text-[var(--text-main)] transition-colors hover:bg-[var(--bg-card-hover)] hover:border-[var(--color-primary)]/40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] disabled:opacity-40 disabled:pointer-events-none';
+const action = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-main)] transition-colors hover:bg-[var(--bg-card-hover)] hover:border-[var(--color-primary)]/40 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] disabled:opacity-40 disabled:pointer-events-none';
 
 export function StudioLayersSection({
   layers,
@@ -38,7 +38,7 @@ export function StudioLayersSection({
 
   return (
     <aside className="flex flex-col h-full bg-[var(--bg-sidebar)]" aria-label="Studio layers">
-      <div className="flex items-center justify-between border-b border-[var(--border-color)] px-3 py-2.5">
+      <div className="flex items-center justify-between border-b border-[var(--border-color)] px-4 py-3">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-main)]">
           <Layers3 size={14} className="text-[var(--color-primary)]" />
           <span>Layers</span>
@@ -78,7 +78,7 @@ export function StudioLayersSection({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-color)] p-2 bg-[var(--bg-main)]/40">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-color)] p-3 bg-[var(--bg-main)]/40">
         <button
           className={action}
           disabled={busy}
@@ -121,7 +121,7 @@ export function StudioLayersSection({
       </div>
 
       <div
-        className="flex-1 overflow-y-auto p-2 space-y-1"
+        className="flex-1 overflow-y-auto p-3 space-y-1.5"
         onContextMenu={e => {
           if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === 'DIV') {
             e.preventDefault();
@@ -194,7 +194,7 @@ export function StudioLayersSection({
                   setDraggingIndex(null);
                   setDragOverIndex(null);
                 }}
-                className={`group flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-all cursor-grab active:cursor-grabbing select-none ${
+                className={`group flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-xs transition-all cursor-grab active:cursor-grabbing select-none ${
                   isDragging ? 'opacity-30 border-dashed border-[var(--r-ui-color-border-standard)]' : ''
                 } ${
                   isDragOver ? 'ring-2 ring-cyan-400 bg-cyan-950/60 border-cyan-400' : ''
@@ -233,7 +233,7 @@ export function StudioLayersSection({
         )}
       </div>
 
-      <div className="border-t border-[var(--border-color)] px-3 py-2 text-[10px] text-[var(--text-muted)] bg-[var(--bg-sidebar)]">
+      <div className="border-t border-[var(--border-color)] px-4 py-2.5 text-[10px] text-[var(--text-muted)] bg-[var(--bg-sidebar)]">
         Select a layer, then reorder, edit, or animate it.
       </div>
     </aside>

@@ -92,7 +92,7 @@ function StudioAudioClip({ clip, index, durationFrames, workspacePath, busy, isA
     loop !== (clip.loop === true);
   const suffix = index === 0 ? '' : ' ' + (index + 1);
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded border border-[var(--border-color)] bg-[var(--bg-card)] p-2"
+    <div className="flex flex-wrap items-center gap-2.5 rounded border border-[var(--border-color)] bg-[var(--bg-card)] p-3"
       aria-label={'Studio audio clip ' + (index + 1)}>
       <span className="text-[var(--text-muted)]">Clip {index + 1}</span>
       <span title={clip.assetId} className="font-mono text-[var(--text-muted)]">{clip.assetId.slice(0, 14)}…</span>
@@ -171,9 +171,9 @@ export function StudioAudioPanel({ project, workspacePath, busy, isActive, onUpl
   const update = (audioTracks: StudioAudioTrack[], note: string) =>
     onEdit([{ type: 'set-audio-tracks', audioTracks }], note);
   return (
-    <section className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-sidebar)] px-3 py-2 text-[11px]"
+    <section className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3 text-[11px]"
       aria-label="Studio audio track">
-      <div className="mb-2 flex flex-wrap items-center gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <strong className="font-semibold">Audio mixer · {clips.length}/4 WAV clips</strong>
         <button type="button" className={button} disabled={busy || !isActive || clips.length >= 4}
           onClick={() => fileInput.current?.click()}>{clips.length ? 'Add WAV' : 'Import WAV'}</button>
@@ -187,7 +187,7 @@ export function StudioAudioPanel({ project, workspacePath, busy, isActive, onUpl
           <span className="text-[var(--text-muted)]">Up to four PCM16 WAV tracks · 30 seconds and 2 MB each · AAC MP4 mix</span>
         )}
       </div>
-      <div className="flex max-h-[230px] flex-col gap-2 overflow-y-auto">
+      <div className="flex max-h-[230px] flex-col gap-2.5 overflow-y-auto">
         {clips.map((clip, index) => (
           <StudioAudioClip key={index + ':' + clip.assetId} clip={clip} index={index}
             durationFrames={project.composition.durationFrames} workspacePath={workspacePath}

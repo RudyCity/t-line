@@ -89,19 +89,19 @@ export function StudioTimeline({ project, currentFrame, selectedLayer, busy, isA
   };
   return (
     <section className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-sidebar)]" aria-label="Studio timeline">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] px-4 py-2.5">
         <h3 className="text-xs font-semibold">Timeline <span className="font-normal text-[var(--text-muted)]">· {frameCount} frames</span></h3>
         <span className="text-[10px] text-[var(--text-muted)]">Drag diamonds to retime · select to edit easing</span>
       </div>
-      <div className="max-h-[160px] overflow-y-auto px-3 py-2" aria-label="Animation tracks">
+      <div className="max-h-[160px] overflow-y-auto px-4 py-2.5" aria-label="Animation tracks">
         {project.composition.layers.map(layer => (
-          <div key={layer.id} className="mb-1">
+          <div key={layer.id} className="mb-1.5">
             <button type="button" onClick={() => onLayer(layer.id)}
               className={'w-24 truncate text-left text-[11px] ' + (selectedLayer === layer.id ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]')}>
               {layer.id}
             </button>
             {layer.tracks.map(item => (
-              <div key={item.property} className="flex min-h-[30px] items-center gap-2 text-[10px]">
+              <div key={item.property} className="flex min-h-[34px] items-center gap-2 text-[10px]">
                 <span className="w-24 shrink-0 truncate pl-2 font-mono text-[var(--text-muted)]">{item.property}</span>
                 <div data-timeline-lane={layer.id + '-' + item.property}
                   className="relative h-6 min-w-0 flex-1 rounded border border-[var(--border-color)] bg-[var(--bg-card)]">
@@ -137,7 +137,7 @@ export function StudioTimeline({ project, currentFrame, selectedLayer, busy, isA
         ))}
       </div>
       {selected && key && (
-        <div className="flex flex-wrap items-end gap-2 border-t border-[var(--border-color)] px-3 py-2" aria-label="Selected keyframe editor">
+        <div className="flex flex-wrap items-end gap-2.5 border-t border-[var(--border-color)] px-4 py-2.5" aria-label="Selected keyframe editor">
           <span className="mr-auto text-[11px] text-[var(--text-muted)]">{selected.layerId} · {selected.property} · value {key.value}</span>
           <label className="grid gap-1 text-[10px] text-[var(--text-muted)]" htmlFor="motion-keyframe-frame">Frame
             <input id="motion-keyframe-frame" type="number" min={0} max={frameCount - 1} step={1}

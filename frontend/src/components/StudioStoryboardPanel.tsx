@@ -69,12 +69,12 @@ export function StudioStoryboardPanel({ workspacePath, busy, renderWidth, onCrea
   const valid = Boolean(plan && plan.scenes.length >= 1 && plan.scenes.length <= 3 &&
     plan.name.trim() && plan.scenes.every(scene => scene.headline.trim() && /^#[a-f0-9]{6}$/i.test(scene.accent)));
   return (
-    <details aria-label="AI Studio storyboard review" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3">
+    <details aria-label="AI Studio storyboard review" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
         <Sparkles size={14} /> AI Studio Director 2.0 · Storyboard Review
         <span className="ml-auto text-[10px] font-normal text-[var(--text-muted)]">Prompt → Review scenes → Preview → Approve render</span>
       </summary>
-      <div className="mt-3 flex flex-wrap items-end gap-2">
+      <div className="mt-4 flex flex-wrap items-end gap-2.5">
         <label className="min-w-[280px] flex-1 text-[10px] text-[var(--text-muted)]">Creative brief
           <textarea className={input} aria-label="Storyboard creative brief" rows={2}
             maxLength={2000} value={prompt} disabled={busy || !!working}
@@ -93,9 +93,9 @@ export function StudioStoryboardPanel({ workspacePath, busy, renderWidth, onCrea
               value={plan.name} onChange={e => { setPlan(p => p ? { ...p, name: e.target.value } : p); invalidate(); }}/></label>
             <span className="text-[var(--text-muted)]">{plan.durationSeconds}s · {plan.aspectRatio ?? '16:9'} · {plan.artDirection ?? 'editorial'}</span>
           </div>
-          <div className="grid gap-2 lg:grid-cols-3">
+          <div className="grid gap-2.5 lg:grid-cols-3">
             {plan.scenes.map((scene, index) => (
-              <div key={index} className="space-y-2 rounded border border-[var(--border-color)] p-2">
+              <div key={index} className="space-y-2.5 rounded border border-[var(--border-color)] p-3">
                 <strong className="text-xs">Scene {index + 1}</strong>
                 <label className="block text-[10px]">Headline
                   <input className={input} aria-label={'Storyboard headline ' + index}

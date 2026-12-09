@@ -44,8 +44,8 @@ export function StudioInteractionPanel({ project, busy, onSave, onError }: Studi
     onSave({ version: 1, bindings: [...rules, entry] });
   };
 
-  return <section className="border-t border-[var(--border-color)] px-3 py-3" aria-label="Studio Interaction Graph">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+  return <section className="border-t border-[var(--border-color)] px-4 py-3.5" aria-label="Studio Interaction Graph">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 className="text-xs font-semibold text-[var(--text-main)]">Interaction Graph</h3>
         <p className="text-[11px] text-[var(--text-muted)]">

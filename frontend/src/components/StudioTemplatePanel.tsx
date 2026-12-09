@@ -13,7 +13,7 @@ interface Props {
   onPreview: (project: StudioProject | null) => void;
   onApply: (input: StudioTemplateInput) => void;
 }
-const field = 'mt-1 w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1.5 text-xs';
+const field = 'mt-1.5 w-full rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2.5 py-1.5 text-xs';
 const button = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-color)] px-3 py-2 text-xs hover:bg-[var(--surface-overlay-hover)] disabled:opacity-40';
 
 export function StudioTemplatePanel({ workspacePath, project, busy, preview, onPreview, onApply }: Props) {
@@ -61,17 +61,17 @@ export function StudioTemplatePanel({ workspacePath, project, busy, preview, onP
   };
   const apply = () => { if (!canEdit) return; invalidate(); onApply(input); };
   return (
-    <details aria-label="Studio Scene Templates" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3">
+    <details aria-label="Studio Scene Templates" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
         <LayoutTemplate size={14}/> Scene Templates
-        <span className="rounded border border-[var(--border-color)] px-1.5 py-0.5 text-[10px] font-normal">
+        <span className="rounded border border-[var(--border-color)] px-2 py-1 text-[10px] font-normal">
           {templates.length} templates
         </span>
         <span className="ml-auto text-[10px] font-normal text-[var(--text-muted)]">
           Workspace Brand Kit applied
         </span>
       </summary>
-      <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+      <div className="mt-4 grid grid-cols-1 gap-2.5">
         <label className="text-[10px] text-[var(--text-muted)]">Template
           <select aria-label="Select Studio scene template" className={field} value={selected?.id ?? ''}
             onChange={e => { setSelectedId(e.target.value); invalidate(); }}>
@@ -89,7 +89,7 @@ export function StudioTemplatePanel({ workspacePath, project, busy, preview, onP
             maxLength={160} onChange={e => { setSubtitle(e.target.value); invalidate(); }}
             placeholder="Use template default" />
         </label>
-        <div className="flex gap-1">
+        <div className="flex gap-1.5">
           <button type="button" className={button} onClick={() => void showPreview()} disabled={!canEdit}>
             {pending ? <Loader2 size={13} className="animate-spin"/> : <Eye size={13}/>} Preview
           </button>

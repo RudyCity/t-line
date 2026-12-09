@@ -34,7 +34,7 @@ export function StudioBatchVariantsPanel({ workspacePath, project, busy, onQueue
     } finally { setWorking(false); }
   };
   return (
-    <details className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3"
+    <details className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4"
       aria-label="Studio batch aspect variants">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
         <Clapperboard size={14} /> Batch Aspect Variants
@@ -42,9 +42,9 @@ export function StudioBatchVariantsPanel({ workspacePath, project, busy, onQueue
           Create separate project copies · Queue MP4 renders
         </span>
       </summary>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-3.5 flex flex-wrap items-center gap-3">
         {ratios.map(ratio => (
-          <label key={ratio} className="inline-flex items-center gap-1 text-xs">
+          <label key={ratio} className="inline-flex items-center gap-1.5 text-xs">
             <input type="checkbox" checked={selected.includes(ratio)} disabled={busy || working}
               aria-label={'Batch ratio ' + ratio} onChange={event => {
                 setSelected(current => event.target.checked
