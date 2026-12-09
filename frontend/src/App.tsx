@@ -909,7 +909,7 @@ export default function App() {
   }, [tabs, panelWorkspace, panelWorktreePath, terminalInstances, activeTabId]);
 
   const visibleTabs = useMemo(() => {
-    const MAX_VISIBLE_TABS = 7;
+    const MAX_VISIBLE_TABS = 12; // scrollable strip keeps more tabs directly reachable
     if (filteredTabs.length <= MAX_VISIBLE_TABS) {
       return filteredTabs;
     }

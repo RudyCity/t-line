@@ -889,7 +889,29 @@ body.tab-dragging .drag-drop-overlay {
   flex: 1;
   min-width: 0;
   height: 100%;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.top-bar-tabs .chrome-tabs-container::-webkit-scrollbar {
+  display: none;
+}
+
+/* Past a readable floor the row scrolls instead of squeezing every label into
+   an ellipsis; the tabs dropdown still lists everything. */
+.top-bar-tabs .tab {
+  min-width: 104px;
+}
+
+/* Launch actions stay pinned while the tab list scrolls. */
+.top-bar-tab-launchers {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  flex-shrink: 0;
 }
 
 .top-bar-tabs-actions {

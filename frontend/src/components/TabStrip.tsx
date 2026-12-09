@@ -1,4 +1,4 @@
-import { Fragment, type Dispatch, type SetStateAction } from 'react';
+import { Fragment, useEffect, useRef, type Dispatch, type SetStateAction, type WheelEvent } from 'react';
 import { Bot, ChevronDown, Clapperboard, ExternalLink, FileCode, GitCompare, Globe, LayoutGrid, Loader2, MessageSquareText, Plus, Terminal as TerminalIcon, Zap } from 'lucide-react';
 import { GitBranchIcon } from './GitBranchIcon';
 import { NewTerminalButton } from './NewTerminalButton';
@@ -118,9 +118,36 @@ export function TabStrip({
   handleCloseAllTabs,
   moveTab
 }: TabStripProps) {
+  const tabListRef = useRef<HTMLDivElement>(null);
+
+  /** With many tabs the list scrolls sideways so each tab keeps a readable
+   *  width; a plain vertical wheel over the strip moves it horizontally. */
+  const handleTabListWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const list = event.currentTarget;
+    if (list.scrollWidth <= list.clientWidth) return;
+    list.scrollLeft += Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+  };
+
+  // Opening or switching to a tab that sits past the right edge must reveal it,
+  // otherwise the active tab is visible only as a sliver.
+  useEffect(() => {
+    const list = tabListRef.current;
+    if (!list) return;
+    const active = list.querySelector<HTMLElement>(`[data-tab-id="${activeTabId}"]`);
+    if (!active) return;
+    const listRect = list.getBoundingClientRect();
+    const tabRect = active.getBoundingClientRect();
+    if (listRect.width === 0) return;
+    if (tabRect.left < listRect.left) {
+      list.scrollLeft -= listRect.left - tabRect.left + 4;
+    } else if (tabRect.right > listRect.right) {
+      list.scrollLeft += tabRect.right - listRect.right + 4;
+    }
+  }, [activeTabId, visibleTabs]);
+
   return (
     <div className="top-bar-tabs desktop-only">
-      <div className="chrome-tabs-container" style={{ WebkitAppRegion: 'no-drag' } as any}>
+      <div className="chrome-tabs-container" ref={tabListRef} onWheel={handleTabListWheel} style={{ WebkitAppRegion: 'no-drag' } as any}>
         {panelWorktreePath !== null && (() => {
           const activeWt = panelWorkspace?.worktrees?.find(wt => wt.path === panelWorktreePath);
           const branchName = activeWt?.branch || 'worktree';
@@ -256,6 +283,9 @@ export function TabStrip({
             );
           });
         })()}
+      </div>
+      {/* Launch actions stay pinned outside the scrolling tab list. */}
+      <div className="top-bar-tab-launchers" style={{ WebkitAppRegion: 'no-drag' } as any}>
         {/* New Terminal button */}
         <NewTerminalButton
           defaultShell={defaultShell}
