@@ -1,4 +1,4 @@
-import { Clapperboard, Film, Plus, RefreshCw, Undo2, Redo2, X, LayoutTemplate, Tv, Rows } from 'lucide-react';
+import { Film, Plus, RefreshCw, Undo2, Redo2, X, LayoutTemplate, Tv, Rows } from 'lucide-react';
 import { STUDIO_DISPLAY_NAME } from '../../services/studioBranding';
 import type {
   StudioProject,
@@ -79,20 +79,12 @@ export function StudioTopBar({
     <>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222533] bg-[#0e1017] px-5 py-3 shadow-sm select-none">
         <div className="flex min-w-0 items-center gap-3">
-          {/* Studio Brand Icon & Title */}
-          <div className="flex items-center gap-2.5 pr-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500/20 to-cyan-500/20 border border-cyan-500/30 text-cyan-400 shadow-xs">
-              <Clapperboard size={15} />
-            </span>
+          {/* Studio title */}
+          <div className="flex min-w-0 items-center pr-2">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h2 className="text-xs font-black tracking-wider text-zinc-100 uppercase font-mono">
-                  {STUDIO_DISPLAY_NAME}
-                </h2>
-                <span className="rounded bg-cyan-400/15 border border-cyan-400/30 px-2.5 py-1 text-[9px] font-bold tracking-wider text-cyan-300 uppercase">
-                  Desktop Edition
-                </span>
-              </div>
+              <h2 className="text-xs font-black tracking-wider text-zinc-100 uppercase font-mono">
+                {STUDIO_DISPLAY_NAME}
+              </h2>
               <p className="max-w-[170px] truncate font-mono text-[10px] text-zinc-400" title={workspacePath}>
                 {workspacePath}
               </p>
