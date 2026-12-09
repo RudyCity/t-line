@@ -1,3 +1,13 @@
+## [1.3.848] - 2026-12-09
+
+### Chat Drafts Stay With Their Session
+
+- **The bug**: the console composer kept one `input` state for every chat, so a half-written prompt followed the operator into unrelated sessions and could be sent into the wrong one. Nothing stored a draft per chat.
+- **Per-chat drafts**: a new `useSessionComposerDraft` hook keys drafts by `workspace + sessionId`, restores the target chat's text before paint so no stale draft flashes, and supports the functional updates the composer and sidebar handoff already use. Equal session ids in different workspaces stay isolated.
+- **Bounded memory**: at most 50 drafts are retained, least-recently-used evicted first, so a long console day cannot hoard every chat's text.
+- **Console cleanup**: the props interface moves to `superAgent/types.ts`, taking `SuperAgentConsole.tsx` from 1003 to 990 lines and clearing the 1000-line guard violation that preceded this change.
+- **Verification**: `tsc --noEmit` exit 0, `bun run build` exit 0 (2926 modules). `useSessionComposerDraft` 5/5 (per-chat restore, workspace isolation, functional updates, cleared draft, LRU eviction); `SuperAgentConsole.smoke` 7/7, including a real sidebar click sequence A -> B -> A -> B proving `unsent draft for A/B` never crosses chats; composer/send/thread suites 32/32. Full suite 875/877, the only reds being `FileLengthGuard`'s pre-existing reports (`StudioTab.tsx` baseline 1224 vs 1223, `ChatChart.tsx` 550 and `ChatDiagram.tsx` 608 over the 400-line module cap) — unrelated files, and the console's own violation is gone.
+
 ## [1.3.847] - 2026-12-09
 
 ### Studio Renders From the Kebab
