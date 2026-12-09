@@ -1,3 +1,13 @@
+## [1.3.853] - 2026-12-09
+
+### AI Studio Director Removed
+
+- **Dead surfaces deleted**: `StudioDirectorSection` and `StudioQuickDirectPanel` had no production importer and shipped only through their own tests; both components and the QuickDirect test are gone.
+- **Live storyboard panel removed**: `StudioStoryboardPanel` ("AI Studio Director 2.0 · Storyboard Review") is deleted along with its test; the Video-to-Code panel in the same strip is untouched.
+- **State and flags unwired**: director prompt state, attach/snapshot/submit handlers, and the seven `director*` lifecycle capability flags plus `storyboardAvailable` are removed from `useStudioState` and `useStudioLifecycle`. `promptAspectRatio` stays because the render path still uses it.
+- **API client trimmed**: `generate`, `revise`, and the three `storyboard*` methods plus their interfaces and capability flags are removed from `studioApi`. Vision repair keeps working through an inline result type. Backend proxy routes are unchanged (generic endpoints, not UI).
+- **Verification**: `tsc --noEmit` exit 0; `StudioTab` 22/22 and `studioApi` 21/21; frontend build exit 0; zero Director/Storyboard references remain under `frontend/src`.
+
 ## [1.3.852] - 2026-12-09
 
 ### Expired Prompts Disappear Instead of Going Stale
