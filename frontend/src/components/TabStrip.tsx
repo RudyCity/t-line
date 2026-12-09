@@ -1,5 +1,5 @@
 import { Fragment, type Dispatch, type SetStateAction } from 'react';
-import { Bot, ChevronDown, Clapperboard, ExternalLink, FileCode, GitCompare, Globe, LayoutGrid, Loader2, Plus, Terminal as TerminalIcon, Zap } from 'lucide-react';
+import { Bot, ChevronDown, Clapperboard, ExternalLink, FileCode, GitCompare, Globe, LayoutGrid, Loader2, MessageSquareText, Plus, Terminal as TerminalIcon, Zap } from 'lucide-react';
 import { GitBranchIcon } from './GitBranchIcon';
 import { NewTerminalButton } from './NewTerminalButton';
 import { TabsDropdown } from './TabsDropdown';
@@ -207,7 +207,7 @@ export function TabStrip({
                     isAgentLoading ? (
                       <Loader2 size={13} className="tab-icon shrink-0 animate-spin" style={{ color: 'var(--color-primary)' }} />
                     ) : (
-                      <TerminalIcon size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
+                      <MessageSquareText size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
                     )
                   ) : (
                     <TerminalIcon size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
@@ -284,14 +284,16 @@ export function TabStrip({
         >
           <Clapperboard size={14} />
         </button>
-        {/* SuperAgent Panel button */}
+        {/* SuperAgent Chat button — a chat glyph, never a terminal, so this
+            entry cannot be read as another shell shortcut. */}
         <button
           className="action-btn shrink-0"
           onClick={() => openAgentTab(panelWorkspace?.id)}
-          title="Ask SuperAgent"
+          title="SuperAgent Chat"
+          aria-label="Open SuperAgent Chat"
           style={{ marginLeft: '6px', color: 'var(--color-primary)' }}
         >
-          <TerminalIcon size={14} />
+          <MessageSquareText size={14} />
         </button>
 
       </div>

@@ -681,7 +681,7 @@ export function useTerminals(workspaces: WorkspaceInfo[], onTerminalOpen?: () =>
       const tabId = `agent-${Date.now()}`;
       const newTab: TabData = {
         id: tabId,
-        name: 'SuperAgent',
+        name: 'SuperAgent Chat',
         type: 'agent',
         workspaceId
       };
