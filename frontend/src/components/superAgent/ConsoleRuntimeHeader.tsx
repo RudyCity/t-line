@@ -17,7 +17,18 @@ export interface ConsoleRuntimeHeaderProps {
 /**
  * The two runtime banners above the transcript. Extracted so the console
  * component stays inside the file-length budget.
+ *
+ * A failed session attach answers through both signals: the status bar reports
+ * the Core process as `degraded`/`error`, and the reconnect notice states the
+ * same incident for the bound session. Rendering both stacked two bars that
+ * repeated one failure, so the session notice owns that case and the status bar
+ * keeps only the process lifecycle it alone can act on (start, retry, config).
  */
+function statusRestatesNotice(status: CoreStatus | null, notice: CoreReconnectNotice | null): boolean {
+  if (!notice || notice.phase === 'connected') return false;
+  return status?.phase === 'degraded' || status?.phase === 'error';
+}
+
 export function ConsoleRuntimeHeader({
   coreStatus,
   coreStarting,
@@ -29,17 +40,20 @@ export function ConsoleRuntimeHeader({
   bumpConnectTrigger,
 }: ConsoleRuntimeHeaderProps) {
   const connected = ws?.readyState === WebSocket.OPEN;
+  const notice = reconnectNotice?.sessionId === activeSessionId ? reconnectNotice : null;
 
   return (
     <>
-      <CoreStatusBar
-        status={coreStatus}
-        starting={coreStarting}
-        onStart={startCore}
-        onRefresh={refreshCoreStatus}
-      />
+      {!statusRestatesNotice(coreStatus, notice) && (
+        <CoreStatusBar
+          status={coreStatus}
+          starting={coreStarting}
+          onStart={startCore}
+          onRefresh={refreshCoreStatus}
+        />
+      )}
       <CoreReconnectBanner
-        notice={reconnectNotice?.sessionId === activeSessionId ? reconnectNotice : null}
+        notice={notice}
         canSend={connected}
         onCheck={() => {
           if (connected) {

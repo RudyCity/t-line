@@ -35,7 +35,7 @@ export function CoreStatusBar({ status, starting, onStart, onRefresh }: CoreStat
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs"
+      className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-xs"
       style={{
         borderBottom: '1px solid var(--border-color)',
         background: `color-mix(in srgb, ${tone} 10%, transparent)`,
@@ -56,7 +56,7 @@ export function CoreStatusBar({ status, starting, onStart, onRefresh }: CoreStat
           disabled={starting}
           aria-label="Start the SuperAgent Core"
           aria-busy={starting}
-          className="rounded-md border px-3 py-1.5 transition-transform active:scale-[0.975] disabled:opacity-40"
+          className="rounded-md border px-2.5 py-1 transition-transform active:scale-[0.975] disabled:opacity-40"
           style={{ borderColor: 'var(--border-color)', color: 'var(--text-main)' }}
         >
           {starting ? 'Starting…' : 'Start Core'}
@@ -66,7 +66,7 @@ export function CoreStatusBar({ status, starting, onStart, onRefresh }: CoreStat
         type="button"
         onClick={onRefresh}
         aria-label="Re-check Core status"
-        className="rounded-md border px-3 py-1.5 transition-transform active:scale-[0.975]"
+        className="rounded-md border px-2.5 py-1 transition-transform active:scale-[0.975]"
         style={{ borderColor: 'var(--border-color)', color: 'var(--text-muted)' }}
       >
         Re-check
