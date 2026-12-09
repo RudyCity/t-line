@@ -455,8 +455,8 @@ describe('Native T-Line Studio Studio editor', () => {
     render(<StudioTab workspacePath="D:/projects/studio" isActive />);
     await screen.findByText('Choose a scene to edit');
     fireEvent.change(screen.getByLabelText('Select Studio project'), { target: { value: id } });
-    await screen.findByText('1 snapshots');
-    fireEvent.click(screen.getByText('Auto-saved revisions'));
+    await screen.findByText('1 checkpoint');
+    fireEvent.click(screen.getByText('Revision history'));
     fireEvent.click(screen.getByRole('button', { name: 'Restore Studio revision 1' }));
     await waitFor(() => expect(studioApi.restoreHistory).toHaveBeenCalledWith(
       'D:/projects/studio', id, 3, 1,
