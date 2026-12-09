@@ -63,9 +63,10 @@ html.theme-calm body {
 .theme-calm .calm-chat-workspace .sa-chat-thread {
   --sa-thread-pad-block: 24px;
   --sa-thread-pad-inline: 28px;
-  max-width: var(--calm-reading-width);
+  /* Full-width transcript: no centered reading column. */
+  max-width: none;
   width: 100%;
-  margin-inline: auto;
+  margin-inline: 0;
   padding: var(--sa-thread-pad-block) var(--sa-thread-pad-inline);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -108,8 +109,8 @@ html.theme-calm body {
   color: var(--text-muted);
 }
 .theme-calm .calm-chat-composer {
-  max-width: var(--calm-reading-width);
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
   padding: 0 20px 16px;
   font-family: var(--font-sans);
 }

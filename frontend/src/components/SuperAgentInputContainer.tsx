@@ -148,7 +148,7 @@ export function SuperAgentInputContainer({
         multiple
       />
 
-      <div className="relative w-full max-w-3xl">
+      <div className="relative w-full">
         {/* Hallmark Minimalist Slash Command Autocomplete Popover (Unified with input) */}
         {showSuggestions && suggestions.length > 0 && handleSelectSuggestion && (
           <div className="absolute bottom-full left-0 right-0 mb-1.5 bg-[var(--bg-card)]/95 backdrop-blur-md border border-[var(--border-color)] rounded-2xl shadow-2xl z-50 max-h-64 overflow-y-auto scrollbar-thin font-mono text-xs divide-y divide-[var(--border-color)]/40 select-none">

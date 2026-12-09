@@ -3086,7 +3086,7 @@
 
 .sa-input-floating-island {
   width: 100%;
-  max-width: 768px;
+  max-width: none;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 16px;
