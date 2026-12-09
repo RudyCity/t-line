@@ -1,3 +1,12 @@
+## [1.3.842] - 2026-12-09
+
+### Revision History, Flattened
+
+- **Fewer boxes**: the per-checkpoint bordered cards, the paragraph explaining append-only restores, and the chip cluster are gone. Checkpoints are now one flat list separated by hairlines.
+- **One line each**: revision id, how many edits behind the current revision, a muted `latest` marker on the newest row, and an icon-only restore button. The exact timestamp and the target revision live in the row tooltip.
+- **Summary carries context**: checkpoint count and `now r{N}` sit in the collapsed header, so the opened panel is only rows plus a single footer line - restores save a new revision, Ctrl+Z undoes them.
+- **Verification**: `tsc --noEmit` exit 0, `vite build` exit 0, `StudioRecoveryPanel` 3/3, `StudioTab` 23/23. Headless harness at r7 with six stubbed checkpoints: rows `r6`→`r1`, panel `358x310`, `overflowX: 0`.
+
 ## [1.3.841] - 2026-12-09
 
 ### Revision History You Can Actually Manage
