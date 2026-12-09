@@ -1,4 +1,4 @@
-import { Film, Plus, RefreshCw, Undo2, Redo2, X, LayoutTemplate, Tv, Rows } from 'lucide-react';
+import { Film, Plus, RefreshCw, Undo2, Redo2, X } from 'lucide-react';
 import type {
   StudioProject,
   StudioProjectSummary,
@@ -8,6 +8,7 @@ import type {
   StudioQueueRecovery,
 } from '../../services/studioApi';
 import type { StudioRenderSizeId } from '../../services/studioRenderSizes';
+import { StudioHeaderMenu } from './StudioHeaderMenu';
 import { StudioRenderSizeSelect } from './StudioRenderSizeSelect';
 
 interface Props {
@@ -89,91 +90,6 @@ export function StudioTopBar({
               {project.composition.width}×{project.composition.height} · {Math.round(project.composition.fps.numerator / project.composition.fps.denominator)}fps
             </span>
           )}
-
-          {/* Dynamic Layout Presets Switcher */}
-          {project && onLayoutPreset && (
-            <div className="hidden sm:flex items-center rounded-md border border-[#2a2d3d] bg-[#141620] p-1 text-[10px] font-mono gap-1">
-              <button
-                type="button"
-                onClick={() => onLayoutPreset('default')}
-                className={`flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
-                  layoutPreset === 'default'
-                    ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1f2230]'
-                }`}
-                title="Standard balanced layout (Default)"
-              >
-                <LayoutTemplate size={11} />
-                <span>Standard</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onLayoutPreset('cinema')}
-                className={`flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
-                  layoutPreset === 'cinema'
-                    ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1f2230]'
-                }`}
-                title="Cinema mode: Maximize Center Canvas Stage"
-              >
-                <Tv size={11} />
-                <span>Cinema</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onLayoutPreset('timeline')}
-                className={`flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
-                  layoutPreset === 'timeline'
-                    ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1f2230]'
-                }`}
-                title="Timeline focus: Expand Multi-Track NLE dock"
-              >
-                <Rows size={11} />
-                <span>Timeline</span>
-              </button>
-            </div>
-          )}
-
-          {supervisor && (
-            <span
-              role="status"
-              className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-400 xl:inline-block"
-              title="Opt-in FIFO supervisor is a separate SuperAgent process; this status never starts one"
-            >
-              FIFO {supervisor.queuedSupervised} queued · {supervisor.leader === 'claimed_unverified' ? 'claim present (unverified)' : supervisor.leader === 'free' ? 'not running' : 'unsafe claim'}
-            </span>
-          )}
-
-          {scheduler && (
-            <span
-              role="status"
-              className="rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-300"
-              title="Workspace render queue and rendering capacity"
-            >
-              Queue {scheduler.queued}/{scheduler.queueLimit} · Render {scheduler.slots.filter(item => item.state === 'claimed_unverified').length}/{scheduler.maxConcurrentRenders}
-            </span>
-          )}
-
-          {queueRecovery && (queueRecovery.eligible > 0 || queueRecovery.blocked > 0) && (
-            <span
-              role="status"
-              className="hidden rounded-md border border-amber-500/30 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] text-amber-300 lg:inline-block"
-              title="Read-only recovery diagnosis. Use the SuperAgent CLI and inspect worker identity before any queued job redispatch."
-            >
-              Queue recovery: {queueRecovery.eligible} eligible · {queueRecovery.blocked} blocked
-            </span>
-          )}
-
-          {storage && (
-            <span
-              role="status"
-              className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-400 2xl:inline-block"
-              title="Read-only workspace render storage; existing completed exports are preserved"
-            >
-              {storage.jobs.total} jobs · {(storage.completedArtifactBytes / (1024 * 1024)).toFixed(1)} MB · {storage.maintenance.candidates} old cleanup candidates
-            </span>
-          )}
         </div>
 
         {/* Right Action Tools: Project Picker, History, Render Settings & Export Button */}
@@ -243,21 +159,6 @@ export function StudioTopBar({
             onChange={onChangeRenderSize}
           />
 
-          <label
-            className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-3 py-2 text-[11px] text-zinc-400 transition-colors hover:text-zinc-200"
-            title="Opt-in FIFO mode requires a separately running SuperAgent motion supervisor --watch process"
-          >
-            <input
-              type="checkbox"
-              aria-label="Use FIFO supervisor"
-              checked={supervisedRender}
-              onChange={event => onToggleSupervisedRender(event.target.checked)}
-              disabled={busy || !supervisor}
-              className="accent-cyan-400"
-            />
-            FIFO
-          </label>
-
           {/* Primary Render/Export Button */}
           <button
             className={exportActionBtn}
@@ -268,6 +169,19 @@ export function StudioTopBar({
             <Film size={13} className="text-zinc-950 stroke-[2.5]" />
             <span>Render MP4</span>
           </button>
+
+          <StudioHeaderMenu
+            project={project}
+            supervisor={supervisor}
+            scheduler={scheduler}
+            queueRecovery={queueRecovery}
+            storage={storage}
+            busy={busy}
+            supervisedRender={supervisedRender}
+            layoutPreset={layoutPreset}
+            onLayoutPreset={onLayoutPreset}
+            onToggleSupervisedRender={onToggleSupervisedRender}
+          />
         </div>
       </header>
 

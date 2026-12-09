@@ -124,7 +124,9 @@ describe('Native T-Line Studio Studio editor', () => {
   it('loads a workspace-owned scene and saves revision-checked text edits', async () => {
     render(<StudioTab workspacePath="D:/projects/studio" isActive />);
     expect(await screen.findByText('Choose a scene to edit')).toBeInTheDocument();
-    expect(screen.getByText(/Queue 1\/12/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More Studio options' }));
+    expect(screen.getByText('1/12 queued · 1/2 rendering')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More Studio options' }));
     fireEvent.change(screen.getByLabelText('Select Studio project'), { target: { value: id } });
     expect(await screen.findByDisplayValue('Product intro')).toBeInTheDocument();
     expect(screen.getByTestId('motion-canvas')).toBeInTheDocument();
@@ -248,17 +250,22 @@ describe('Native T-Line Studio Studio editor', () => {
     await screen.findByTestId('motion-canvas');
     fireEvent.change(screen.getByLabelText('Current frame'), { target: { value: 25 } });
     expect(screen.getByText('0.83s · F25')).toBeInTheDocument();
-    expect(screen.getByText(/FIFO 2 queued/)).toBeInTheDocument();
-    expect(screen.getByText(/3 jobs/)).toBeInTheDocument();
-    expect(screen.getByText(/Queue recovery: 1 eligible · 1 blocked/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More Studio options' }));
+    expect(screen.getByRole('menu', { name: 'Studio options' })).toBeInTheDocument();
+    expect(screen.getByText('2 queued · claim present (unverified)')).toBeInTheDocument();
+    expect(screen.getByText('1/12 queued · 1/2 rendering')).toBeInTheDocument();
+    expect(screen.getByText('1 eligible · 1 blocked')).toBeInTheDocument();
+    expect(screen.getByText('3 jobs · 1.0 MB · 0 stale')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menuitemradio', { name: /Standard/ }), { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: 'Studio options' })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Render resolution' })).toHaveTextContent('360p Draft');
     fireEvent.click(screen.getByRole('combobox', { name: 'Render resolution' }));
     fireEvent.click(screen.getByRole('option', { name: /1080p Full HD/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Render MP4' }));
     await waitFor(() => expect(studioApi.render).toHaveBeenCalledWith('D:/projects/studio', id, 1920, false));
     expect(await screen.findByText('Render queued at revision 1 · 1920px wide')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Use FIFO supervisor'));
-    expect(screen.getByLabelText('Use FIFO supervisor')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'More Studio options' }));
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /FIFO supervisor/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Render MP4' }));
     await waitFor(() => expect(studioApi.render).toHaveBeenCalledWith('D:/projects/studio', id, 1920, true));
     expect(await screen.findByText(/awaiting separate SuperAgent FIFO supervisor/)).toBeInTheDocument();
