@@ -1,3 +1,12 @@
+## [1.3.838] - 2026-12-09
+
+### Studio Header Is Controls Only
+
+- **Removed the title block**: the `SUPERAGENT STUDIO` heading and the workspace-path line are gone from the Studio top bar. The left side now starts with the project revision badge and resolution, then the layout presets and status chips.
+- **One row again**: without the two-line title block, the header collapses from 107px to 60px at 1264px wide, returning roughly one 47px row of canvas height to the editor.
+- **Cleaner contract**: the now-unused `workspacePath` prop is removed from `StudioTopBar` and its single call site in `StudioTab`.
+- **Verification**: `tsc --noEmit` exit 0, `vite build` exit 0, `StudioTab.test.tsx` + `IdleMotionGuard.test.tsx` 29/29. Headless geometry at 1264: header 1264x60, no `h2`, no `SUPERAGENT STUDIO` text, no workspace path, `overflowX: 0`.
+
 ## [1.3.837] - 2026-12-09
 
 ### Studio Header Leads With the Name Only
