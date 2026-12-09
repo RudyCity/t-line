@@ -1,3 +1,13 @@
+## [1.3.834] - 2026-12-09
+
+### One Runtime Bar for Every Core State
+
+- **The gap**: `1.3.833` collapsed the duplicated `degraded` case, but an absent or stopped Core with a pending session notice still stacked the process status bar above the reconnect banner - "Start Core" and "Check connection" in two rows for one readiness problem, and each component owned only half of the repair actions.
+- **One component**: new `CoreRuntimeBar` supersedes `CoreStatusBar` and `CoreReconnectBanner` (both deleted). It drains the process status and the bound session's reconnect notice into one element with a fixed priority - unusable process, then session notice, then process status - while every applicable action stays in the same row: **Start Core**, **Resume saved session**, **Check connection**, **Re-check**, plus the inline review hint.
+- **Theme-true tones**: the bar's tint now resolves through semantic tokens (`color-mix` over `--color-warning`/`info`/`danger`) instead of amber utility classes, so it follows the active canvas theme rather than assuming a dark amber palette.
+- **Verification**: `CoreRuntimeBar.test.tsx` 10/10 and `ConsoleRuntimeHeader.test.tsx` 5/5 (ready renders nothing; absent keeps Start Core + Check connection in one `role=status`; externally supervised Core never offers Start; `starting` retry hint; `degraded` message; offline notice; explicit resume disabled while the socket is closed; review hint without retry; unusable-process message wins over a notice); `tsc --noEmit` exit 0; full suite 795/796 - the one failure is a concurrent regression, not this change: `FileLengthGuard` reports `SuperAgentConsole.tsx` at 1002 lines, last touched by `74195f6`.
+- **Measured in a browser** (harness on the running dev server): absent + notice = **1 bar, 39px**, with `Start Core` and `Check connection` in the same row; degraded + review = **1 bar, 39px**; ready = **0 bars**; bar `padding: 6px 12px`, button `padding: 4px 10px`.
+
 ## [1.3.833] - 2026-12-09
 
 ### One Bar for a Failed Session Attach
