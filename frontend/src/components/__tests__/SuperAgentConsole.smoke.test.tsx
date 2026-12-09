@@ -120,6 +120,7 @@ const flushMountEffects = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   FakeWebSocket.instances.length = 0;
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', vi.fn(async () => offlineResponse()));
@@ -130,6 +131,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   FakeWebSocket.instances.length = 0;
   Element.prototype.scrollIntoView = originalScrollIntoView;
   vi.unstubAllGlobals();
