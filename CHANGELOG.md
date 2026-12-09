@@ -1,3 +1,12 @@
+## [1.3.841] - 2026-12-09
+
+### Revision History You Can Actually Manage
+
+- **Context first**: the Studio revision panel now shows the current revision (`now r7`) and how many checkpoints exist, then lists them newest-first with a `latest` marker and how many edits behind each one is. Before, it was an "Auto-saved revisions" list of bare revision numbers.
+- **Honest restore semantics**: the panel states what the Core actually does - every saved edit appends an immutable checkpoint, restoring archives the current revision and commits the chosen composition as revision N+1. So "next revision" is a newer checkpoint or Ctrl+Z, never a silent cursor move; nothing is deleted.
+- **Clearer states**: pluralized checkpoint count, explicit loading/empty/error rows, restore buttons keep their revision-scoped aria labels and stay disabled while a save is in flight.
+- **Verification**: `tsc --noEmit` exit 0, `vite build` exit 0, `StudioRecoveryPanel` 3/3 and `StudioTab` 23/23. Headless harness with six stubbed checkpoints at r7: rows ordered `r6`→`r1`, `1`-`6 edits behind`, panel `overflowX: 0`.
+
 ## [1.3.840] - 2026-12-09
 
 ### Full-Width Conversation and Composer
