@@ -60,7 +60,7 @@ describe('ConsoleRuntimeHeader', () => {
     expect(screen.queryByRole('button', { name: /re-check core status/i })).toBeNull();
   });
 
-  it('keeps the Core status bar when no reconnect notice explains the failure', () => {
+  it('keeps the process message when no reconnect notice explains the failure', () => {
     renderHeader({ reconnectNotice: null });
 
     const surfaces = screen.getAllByRole('status');
@@ -69,7 +69,7 @@ describe('ConsoleRuntimeHeader', () => {
     expect(screen.getByRole('button', { name: /re-check core status/i })).toBeInTheDocument();
   });
 
-  it('keeps the Core status bar for a notice bound to another session', () => {
+  it('ignores a notice bound to another session', () => {
     renderHeader({ reconnectNotice: notice({ sessionId: 'sess_other' }) });
 
     const surfaces = screen.getAllByRole('status');
@@ -77,7 +77,7 @@ describe('ConsoleRuntimeHeader', () => {
     expect(surfaces[0]).toHaveTextContent(/could not be initialised/i);
   });
 
-  it('still stacks start and recovery when the Core itself is absent', () => {
+  it('keeps start and recovery in the same single bar when the Core is absent', () => {
     renderHeader({
       coreStatus: status({
         phase: 'absent',
@@ -86,8 +86,13 @@ describe('ConsoleRuntimeHeader', () => {
       }),
     });
 
-    expect(screen.getAllByRole('status')).toHaveLength(2);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getByRole('button', { name: /start the superagent core/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /check core connection/i })).toBeInTheDocument();
+  });
+
+  it('renders nothing when the Core is ready and no notice is pending', () => {
+    renderHeader({ coreStatus: status({ phase: 'ready', ready: true }), reconnectNotice: null });
+    expect(screen.queryAllByRole('status')).toHaveLength(0);
   });
 });
