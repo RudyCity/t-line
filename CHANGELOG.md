@@ -1,3 +1,11 @@
+## [1.3.832] - 2026-12-09
+
+### Re-attached Sessions Stop Toasting
+
+- **The gap**: every re-attach - page reload, socket reconnect, restored tab - produced a `re-attached` frame per terminal, and TerminalInstance turned each one into a `Session Re-attached (term-…)` toast. Reloading several tabs stacked identical notices over the terminal canvas for four seconds.
+- **Quiet handler**: the `re-attached` branch in `subscribeToSocket` is gone, so the frame is ignored instead of dispatched as `tline-toast`. Replay data, resize broadcasts, exit notices, title and PID updates are untouched, and the backend keeps emitting the frame for any future non-toast consumer.
+- **Verification**: frontend `tsc --noEmit` exit 0 and `bun run build` exit 0; full frontend suite 785/786 - the sole failure is the FileLengthGuard ratchet flagging a concurrent `App.tsx` shrink (2559 vs baseline 2560), while this change's own TerminalInstance entry was lowered to 1046 and passes.
+
 ## [1.3.831] - 2026-12-09
 
 ### The SuperAgent Chat Entry Reads as a Chat, Not a Terminal
