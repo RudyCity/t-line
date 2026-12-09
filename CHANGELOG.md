@@ -1,3 +1,13 @@
+## [1.3.850] - 2026-12-09
+
+### Composer Drafts Survive a Reload
+
+- **Persistence**: the per-chat draft previously lived only in memory, so a window refresh discarded a half-written prompt. Every edit now mirrors to `sessionStorage` under `tline.composer-draft.v1:<workspace>::<session>`, recall falls back to that slot when the chat reopens, and clearing the composer deletes it.
+- **Still scoped and bounded**: the 50-entry memory LRU stays the fast path; evicting a chat also deletes its persisted copy, so a reload cannot resurrect a draft the console already dropped, and mount pruning keeps only the 50 most recently typed drafts.
+- **Self-healing**: malformed entries are deleted on mount, and an unavailable or full storage degrades to memory-only without interrupting typing.
+- **Scope limit**: `sessionStorage` belongs to the app window/session, so a draft survives reload and console remount but not necessarily a full window close; switching the mirror to `localStorage` is the follow-up if drafts must outlive the app.
+- **Verification**: `tsc --noEmit` exit 0, `bun run build` exit 0. `useSessionComposerDraft` 8/8 (reload remount, workspace isolation, functional updates, cleared draft, LRU eviction plus persisted deletion, corrupt-entry pruning, mount pruning); `SuperAgentConsole.smoke` 7/7 with the A -> B -> A -> B sidebar sequence. Full suite 878/880, the only reds being `FileLengthGuard`'s pre-existing reports on unrelated chart modules (`ChatChart.tsx` 550, `ChatDiagram.tsx` 608 over the 400-line cap).
+
 ## [1.3.849] - 2026-12-09
 
 ### Process Steps Get Their Own Icon
