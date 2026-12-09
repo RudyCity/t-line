@@ -258,6 +258,226 @@ export function ChatMermaid({ graph }: { graph: FlowGraph }) {
   );
 }
 
+export interface SequenceParticipant {
+  id: string;
+  label: string;
+}
+
+export interface SequenceMessage {
+  from: string;
+  to: string;
+  text: string;
+  dashed: boolean;
+}
+
+export interface SequenceNote {
+  over: string[];
+  text: string;
+}
+
+export type SequenceRow =
+  | ({ kind: 'message' } & SequenceMessage)
+  | ({ kind: 'note' } & SequenceNote);
+
+export interface SequenceGraph {
+  participants: SequenceParticipant[];
+  rows: SequenceRow[];
+}
+
+const SEQUENCE_HEADER = /^sequenceDiagram\b/i;
+const SEQUENCE_MESSAGE = /^([A-Za-z0-9_]+)\s*(-->>|->>|-->|->)\s*([A-Za-z0-9_]+)\s*:\s*(.+)$/;
+const SEQUENCE_NOTE = /^note\s+(?:over|left of|right of)\s+([^:]+):\s*(.+)$/i;
+const SEQUENCE_UNSUPPORTED = /^(?:loop|alt|else|opt|par|and|end|rect|critical|break|activate|deactivate|autonumber|box|create|destroy)\b/i;
+
+/**
+ * Minimal Mermaid sequence subset: participant/actor declarations, solid and
+ * dashed messages, and free-form notes. Block constructs (loop/alt/...) are not
+ * guessed — the fence falls back to a code block instead.
+ */
+export function parseSequenceDiagram(source: string): SequenceGraph | null {
+  const lines = source.split('\n').map(line => line.trim()).filter(Boolean);
+  if (lines.length === 0 || !SEQUENCE_HEADER.test(lines[0])) return null;
+
+  const participants = new Map<string, SequenceParticipant>();
+  const rows: SequenceRow[] = [];
+
+  const register = (id: string) => {
+    if (!participants.has(id)) participants.set(id, { id, label: id });
+    return participants.get(id)!;
+  };
+
+  for (const rawLine of lines.slice(1)) {
+    const line = rawLine.replace(/;+$/, '').trim();
+    if (!line || line.startsWith('%%') || /^title\b/i.test(line)) continue;
+    if (SEQUENCE_UNSUPPORTED.test(line)) return null;
+
+    const declaration = line.match(/^(?:participant|actor)\s+([A-Za-z0-9_]+)(?:\s+as\s+(.+))?$/i);
+    if (declaration) {
+      const id = declaration[1];
+      const participant = register(id);
+      if (declaration[2]?.trim()) participant.label = declaration[2].trim();
+      continue;
+    }
+
+    const note = line.match(SEQUENCE_NOTE);
+    if (note) {
+      const ids = note[1].split(',').map(value => value.trim()).filter(Boolean);
+      if (ids.length === 0) return null;
+      ids.forEach(register);
+      rows.push({ kind: 'note', over: ids, text: note[2].trim() });
+      continue;
+    }
+
+    const message = line.match(SEQUENCE_MESSAGE);
+    if (message) {
+      register(message[1]);
+      register(message[3]);
+      rows.push({
+        kind: 'message',
+        from: message[1],
+        to: message[3],
+        text: message[4].trim(),
+        dashed: message[2].startsWith('--'),
+      });
+      continue;
+    }
+
+    return null;
+  }
+
+  if (participants.size === 0 || rows.length === 0) return null;
+  return { participants: [...participants.values()], rows };
+}
+
+const SEQUENCE_COLUMN = 148;
+const SEQUENCE_GAP = 28;
+const SEQUENCE_HEADER_HEIGHT = 46;
+const SEQUENCE_ROW = 42;
+const SEQUENCE_PAD = 6;
+
+function sequenceLayout(graph: SequenceGraph) {
+  const columns = new Map<string, number>();
+  graph.participants.forEach((participant, index) => {
+    columns.set(participant.id, index);
+  });
+  const width = SEQUENCE_PAD * 2
+    + graph.participants.length * SEQUENCE_COLUMN
+    + (graph.participants.length - 1) * SEQUENCE_GAP;
+  const height = SEQUENCE_HEADER_HEIGHT + graph.rows.length * SEQUENCE_ROW;
+  const center = (id: string) => {
+    const index = columns.get(id) ?? 0;
+    return SEQUENCE_PAD + index * (SEQUENCE_COLUMN + SEQUENCE_GAP) + SEQUENCE_COLUMN / 2;
+  };
+  const rowY = (index: number) => SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_ROW + SEQUENCE_ROW / 2;
+  return { width, height, center, rowY };
+}
+
+export function ChatSequence({ graph }: { graph: SequenceGraph }) {
+  const layout = useMemo(() => sequenceLayout(graph), [graph]);
+  const markerId = `chat-seq-arrow-${useId().replace(/:/g, '')}`;
+
+  return (
+    <figure
+      className="sa-chat-sequence my-2 w-full max-w-[42rem] overflow-x-auto rounded-xl bg-[var(--bg-card)] px-3 py-2.5"
+      role="img"
+      aria-label={`Sequence: ${graph.rows
+        .filter((row): row is { kind: 'message' } & SequenceMessage => row.kind === 'message')
+        .map(row => `${row.from} to ${row.to}: ${row.text}`)
+        .join('; ') || 'diagram'}`}
+    >
+      <div className="relative" style={{ width: layout.width, height: layout.height }}>
+        <svg width={layout.width} height={layout.height} className="absolute inset-0 text-[var(--text-muted)]" aria-hidden="true">
+          <defs>
+            <marker id={markerId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 8 4 L 0 8 z" fill="currentColor" />
+            </marker>
+          </defs>
+          {graph.participants.map((participant, index) => {
+            const x = SEQUENCE_PAD + index * (SEQUENCE_COLUMN + SEQUENCE_GAP) + SEQUENCE_COLUMN / 2;
+            return (
+              <line
+                key={`lifeline-${participant.id}`}
+                x1={x}
+                y1={32}
+                x2={x}
+                y2={layout.height}
+                stroke="currentColor"
+                strokeOpacity="0.25"
+                strokeWidth="1"
+                strokeDasharray="3 4"
+              />
+            );
+          })}
+          {graph.rows.map((row, index) => {
+            if (row.kind !== 'message') return null;
+            const y = layout.rowY(index);
+            const fromX = layout.center(row.from);
+            const toX = layout.center(row.to);
+            return (
+              <line
+                key={`message-${index}`}
+                x1={fromX}
+                y1={y}
+                x2={toX}
+                y2={y}
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeDasharray={row.dashed ? '4 3' : undefined}
+                markerEnd={`url(#${markerId})`}
+              />
+            );
+          })}
+        </svg>
+
+        {graph.participants.map((participant, index) => (
+          <div
+            key={`participant-${participant.id}`}
+            style={{
+              left: SEQUENCE_PAD + index * (SEQUENCE_COLUMN + SEQUENCE_GAP),
+              top: 0,
+              width: SEQUENCE_COLUMN,
+              height: 30,
+            }}
+            className="absolute flex items-center justify-center truncate rounded-md bg-[var(--surface-overlay)] px-2 font-sans text-[10px] text-[var(--text-main)]"
+            title={participant.label}
+          >
+            {participant.label}
+          </div>
+        ))}
+
+        {graph.rows.map((row, index) => {
+          const y = layout.rowY(index);
+          if (row.kind === 'note') {
+            const xs = row.over.map(id => layout.center(id));
+            const left = Math.min(...xs);
+            const right = Math.max(...xs);
+            return (
+              <div
+                key={`note-${index}`}
+                style={{ left: left - 40, top: y - 12, width: Math.max(right - left + 80, 120) }}
+                className="absolute rounded-md bg-[var(--color-primary-glow)] px-2 py-1 text-center font-sans text-[9px] italic text-[var(--text-main)]"
+              >
+                {row.text}
+              </div>
+            );
+          }
+          const midX = (layout.center(row.from) + layout.center(row.to)) / 2;
+          return (
+            <span
+              key={`message-label-${index}`}
+              style={{ left: midX, top: y - 17 }}
+              className="absolute max-w-[220px] -translate-x-1/2 truncate rounded bg-[var(--bg-card)] px-1 font-mono text-[9px] text-[var(--text-muted)]"
+              title={row.text}
+            >
+              {row.text}
+            </span>
+          );
+        })}
+      </div>
+    </figure>
+  );
+}
+
 const MAX_SVG_BYTES = 200_000;
 
 /** Sanitises agent-provided SVG with the same profile the file viewer trusts. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { ChatMermaid, ChatSvg, layoutFlowchart, parseFlowchart, sanitizeSvg } from '../superAgent/ChatDiagram';
+import { ChatMermaid, ChatSequence, ChatSvg, layoutFlowchart, parseFlowchart, parseSequenceDiagram, sanitizeSvg } from '../superAgent/ChatDiagram';
 
 afterEach(cleanup);
 
@@ -42,6 +42,43 @@ describe('ChatMermaid', () => {
     expect(screen.getByText('Start')).toBeTruthy();
     expect(screen.getByText('Ship it')).toBeTruthy();
     expect(screen.getByText('yes')).toBeTruthy();
+  });
+});
+
+const sequence = `sequenceDiagram
+  participant U as User
+  participant A as API
+  U->>A: POST /chat
+  A-->>U: 200 OK
+  Note over U,A: retry once
+`;
+
+describe('parseSequenceDiagram', () => {
+  it('reads participants, messages and notes', () => {
+    const graph = parseSequenceDiagram(sequence);
+    expect(graph?.participants.map(participant => participant.label)).toEqual(['User', 'API']);
+    expect(graph?.rows).toHaveLength(3);
+    expect(graph?.rows[0]).toMatchObject({ kind: 'message', from: 'U', to: 'A', text: 'POST /chat', dashed: false });
+    expect(graph?.rows[1]).toMatchObject({ kind: 'message', dashed: true });
+    expect(graph?.rows[2]).toMatchObject({ kind: 'note', over: ['U', 'A'], text: 'retry once' });
+  });
+
+  it('rejects block constructs and other diagram families', () => {
+    expect(parseSequenceDiagram('sequenceDiagram\nloop retry\nA->>B: ping\nend')).toBeNull();
+    expect(parseSequenceDiagram('graph LR\nA-->B')).toBeNull();
+    expect(parseSequenceDiagram('sequenceDiagram\nparticipant A as User')).toBeNull();
+  });
+});
+
+describe('ChatSequence', () => {
+  it('renders an accessible sequence with lifelines, labels and a note', () => {
+    render(<ChatSequence graph={parseSequenceDiagram(sequence)!} />);
+    const figure = screen.getByRole('img', { name: /Sequence: U to A: POST \/chat/ });
+    expect(figure).toBeTruthy();
+    expect(screen.getByText('User')).toBeTruthy();
+    expect(screen.getByText('200 OK')).toBeTruthy();
+    expect(screen.getByText('retry once')).toBeTruthy();
+    expect(document.querySelectorAll('.sa-chat-sequence svg line').length).toBeGreaterThan(3);
   });
 });
 

@@ -41,6 +41,51 @@ describe('parseChartSpec', () => {
   });
 });
 
+describe('multi-series charts', () => {
+  const multi = JSON.stringify({
+    type: 'bar',
+    title: 'Latency by environment',
+    unit: 'ms',
+    labels: ['mon', 'tue', 'wed'],
+    series: [
+      { name: 'p50', values: [10, 12, 9] },
+      { name: 'p95', values: [40, 55, 38] },
+    ],
+  });
+
+  it('parses labels and trims series to the shared width', () => {
+    const spec = parseChartSpec(multi)!;
+    expect(spec.labels).toEqual(['mon', 'tue', 'wed']);
+    expect(spec.series.map(item => item.name)).toEqual(['p50', 'p95']);
+
+    const trimmed = parseChartSpec(JSON.stringify({
+      type: 'line',
+      labels: ['a', 'b', 'c'],
+      series: [{ name: 's1', values: [1, 2] }, { name: 's2', values: [3, 4, 5] }],
+    }))!;
+    expect(trimmed.labels).toEqual(['a', 'b']);
+    expect(trimmed.series[1].values).toEqual([3, 4]);
+  });
+
+  it('renders a legend with one chip per series', () => {
+    render(<ChatChart spec={parseChartSpec(multi)!} />);
+    const legend = screen.getByRole('list', { name: 'Chart series' });
+    expect(legend.textContent).toContain('p50');
+    expect(legend.textContent).toContain('p95');
+  });
+
+  it('draws one path per line series', () => {
+    const { container } = render(<ChatChart spec={parseChartSpec(JSON.stringify({
+      type: 'line',
+      title: 'Latency',
+      labels: ['a', 'b', 'c'],
+      series: [{ name: 'p50', values: [1, 2, 3] }, { name: 'p95', values: [5, 4, 6] }],
+    }))!} />);
+    expect(container.querySelectorAll('svg path')).toHaveLength(2);
+    expect(screen.getByRole('img', { name: /p50/ }).getAttribute('aria-label')).toContain('p95');
+  });
+});
+
 describe('ChatChart', () => {
   it('renders an accessible bar chart with labels and values', () => {
     render(<ChatChart spec={parseChartSpec(barSpec)!} />);
@@ -52,7 +97,7 @@ describe('ChatChart', () => {
   });
 
   it('renders a kpi metric with its delta direction', () => {
-    render(<ChatChart spec={{ type: 'kpi', title: 'MRR', value: '12,400', unit: 'USD', delta: '-4%', data: [] }} />);
+    render(<ChatChart spec={{ type: 'kpi', title: 'MRR', value: '12,400', unit: 'USD', delta: '-4%', data: [], labels: [], series: [] }} />);
     expect(screen.getByText('12,400')).toBeTruthy();
     expect(screen.getByText(/▼ -4%/)).toBeTruthy();
   });
