@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, LayoutTemplate, MoreHorizontal, Rows, Tv } from 'lucide-react';
+import { Check, Film, LayoutTemplate, MoreHorizontal, Rows, Tv } from 'lucide-react';
 import type {
   StudioProject,
   StudioQueueRecovery,
@@ -7,6 +7,11 @@ import type {
   StudioStorageStatus,
   StudioSupervisorStatus,
 } from '../../services/studioApi';
+import {
+  studioRenderSizeOption,
+  studioRenderSizeOptions,
+  type StudioRenderSizeId,
+} from '../../services/studioRenderSizes';
 
 type LayoutPreset = 'default' | 'cinema' | 'timeline';
 
@@ -21,10 +26,17 @@ interface Props {
   layoutPreset?: LayoutPreset;
   onLayoutPreset?: (preset: LayoutPreset) => void;
   onToggleSupervisedRender: (value: boolean) => void;
+  renderSize: StudioRenderSizeId;
+  onChangeRenderSize: (size: StudioRenderSizeId) => void;
+  onRender: () => void;
 }
 
 const item =
   'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+const sizeItem =
+  'flex flex-col items-start gap-0.5 rounded border px-2 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+const primaryItem =
+  'mt-1 flex w-full items-center justify-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-2 py-1.5 text-[11px] font-bold text-zinc-950 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 const sectionLabel =
   'px-2 pb-1 pt-1.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-zinc-500';
 
@@ -42,10 +54,10 @@ const supervisorLabel = (supervisor: StudioSupervisorStatus) =>
     : 'unsafe claim';
 
 /**
- * Overflow menu for the Studio top bar. The header keeps the controls an
- * operator touches every few seconds; workspace layout, the opt-in FIFO
+ * Overflow menu for the Studio top bar. Only navigation stays in the header;
+ * the render size, the render action, the workspace layout, the opt-in FIFO
  * supervisor and the read-only queue/storage diagnostics live here so the
- * action row stays on one line.
+ * action row never wraps.
  */
 export function StudioHeaderMenu({
   project,
@@ -58,6 +70,9 @@ export function StudioHeaderMenu({
   layoutPreset,
   onLayoutPreset,
   onToggleSupervisedRender,
+  renderSize,
+  onChangeRenderSize,
+  onRender,
 }: Props) {
   const [open, setOpen] = useState(false);
   const recoveryAlertId = `${useId()}-recovery`;
@@ -84,8 +99,8 @@ export function StudioHeaderMenu({
     };
   }, [open]);
 
-  // Focus the active layout row so arrow keys work immediately; keyboard users
-  // never have to tab through the header again after opening the menu.
+  // Focus the checked size so arrow keys work immediately; keyboard users never
+  // have to tab through the header again after opening the menu.
   useLayoutEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
@@ -120,6 +135,9 @@ export function StudioHeaderMenu({
     items[next].focus({ preventScroll: true });
   };
 
+  const aspect = project?.composition ?? null;
+  const sizeOptions = studioRenderSizeOptions(aspect);
+  const selected = studioRenderSizeOption(renderSize, aspect);
   const recoveryActive = Boolean(queueRecovery && (queueRecovery.eligible > 0 || queueRecovery.blocked > 0));
 
   const statusRows: Array<{ id: string; label: string; value: string; title: string; warn?: boolean }> = [];
@@ -174,7 +192,7 @@ export function StudioHeaderMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-describedby={recoveryActive ? recoveryAlertId : undefined}
-        title="Layout, supervisor and workspace diagnostics"
+        title="Render, layout, supervisor and workspace diagnostics"
         onClick={() => (open ? close() : setOpen(true))}
       >
         <MoreHorizontal size={15} />
@@ -198,8 +216,60 @@ export function StudioHeaderMenu({
           aria-label="Studio options"
           tabIndex={-1}
           onKeyDown={onKeyDown}
-          className="absolute right-0 top-[calc(100%+6px)] z-50 w-72 rounded-lg border border-[#2a2d3d] bg-[#12141c] p-1.5 shadow-lg shadow-black/40"
+          className="absolute right-0 top-[calc(100%+6px)] z-50 max-h-[calc(100vh-72px)] w-72 overflow-y-auto overscroll-contain rounded-lg border border-[#2a2d3d] bg-[#12141c] p-1.5 shadow-lg shadow-black/40"
         >
+          <p className={sectionLabel}>
+            Export{project ? ` · ${selected.width}×${selected.height}` : ''}
+          </p>
+          <div role="group" aria-label="Render size" className="grid grid-cols-2 gap-0.5 px-0.5">
+            {sizeOptions.map(option => {
+              const active = option.id === renderSize;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  data-menu-item="true"
+                  disabled={busy || !option.available}
+                  title={option.available ? `${option.label} · ${option.detail}` : option.reason}
+                  onClick={() => onChangeRenderSize(option.id)}
+                  className={
+                    sizeItem +
+                    (active
+                      ? ' border-cyan-500/40 bg-cyan-500/10 text-cyan-200'
+                      : ' border-transparent text-zinc-300 hover:bg-[#1c2030]')
+                  }
+                >
+                  <span className="flex w-full items-center gap-1 text-[11px] font-medium">
+                    {option.id}
+                    {active && <Check size={10} className="ml-auto text-cyan-300" />}
+                  </span>
+                  <span className="font-mono text-[9px] tabular-nums text-zinc-500">
+                    {option.width}×{option.height}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            data-menu-item="true"
+            disabled={!project || busy}
+            title="Render the open project to an MP4 at the selected size"
+            onClick={() => {
+              onRender();
+              close();
+            }}
+            className={primaryItem}
+          >
+            <Film size={12} className="stroke-[2.5]" />
+            <span>Render MP4</span>
+          </button>
+
+          <div className="my-1 h-px bg-[#242838]" />
+
           <p className={sectionLabel}>Layout</p>
           <div role="group" aria-label="Workspace layout">
             {LAYOUTS.map(layout => {

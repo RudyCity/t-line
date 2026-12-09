@@ -1,4 +1,4 @@
-import { Film, Plus, RefreshCw, Undo2, Redo2, X } from 'lucide-react';
+import { Plus, RefreshCw, Undo2, Redo2, X } from 'lucide-react';
 import type {
   StudioProject,
   StudioProjectSummary,
@@ -9,7 +9,6 @@ import type {
 } from '../../services/studioApi';
 import type { StudioRenderSizeId } from '../../services/studioRenderSizes';
 import { StudioHeaderMenu } from './StudioHeaderMenu';
-import { StudioRenderSizeSelect } from './StudioRenderSizeSelect';
 
 interface Props {
   projects: StudioProjectSummary[];
@@ -152,24 +151,6 @@ export function StudioTopBar({
 
           <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
 
-          <StudioRenderSizeSelect
-            value={renderSize}
-            aspect={project?.composition ?? null}
-            disabled={busy}
-            onChange={onChangeRenderSize}
-          />
-
-          {/* Primary Render/Export Button */}
-          <button
-            className={exportActionBtn}
-            onClick={onRender}
-            disabled={!project || busy}
-            title="Render MP4 video"
-          >
-            <Film size={13} className="text-zinc-950 stroke-[2.5]" />
-            <span>Render MP4</span>
-          </button>
-
           <StudioHeaderMenu
             project={project}
             supervisor={supervisor}
@@ -181,6 +162,9 @@ export function StudioTopBar({
             layoutPreset={layoutPreset}
             onLayoutPreset={onLayoutPreset}
             onToggleSupervisedRender={onToggleSupervisedRender}
+            renderSize={renderSize}
+            onChangeRenderSize={onChangeRenderSize}
+            onRender={onRender}
           />
         </div>
       </header>

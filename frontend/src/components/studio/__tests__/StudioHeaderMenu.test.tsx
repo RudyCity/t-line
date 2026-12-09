@@ -12,6 +12,16 @@ const project = {
   composition: { width: 1920, height: 1080, durationFrames: 90 },
 } as unknown as StudioProject;
 
+const portraitProject = {
+  ...project,
+  composition: { width: 1080, height: 1920, durationFrames: 90 },
+} as unknown as StudioProject;
+
+const ultrawideProject = {
+  ...project,
+  composition: { width: 2560, height: 1080, durationFrames: 90 },
+} as unknown as StudioProject;
+
 const supervisor = {
   mode: 'opt-in-fifo',
   queuedSupervised: 2,
@@ -42,6 +52,8 @@ function renderMenu(overrides: Partial<ComponentProps<typeof StudioHeaderMenu>> 
   const handlers = {
     onLayoutPreset: vi.fn(),
     onToggleSupervisedRender: vi.fn(),
+    onChangeRenderSize: vi.fn(),
+    onRender: vi.fn(),
   };
   render(
     <StudioHeaderMenu
@@ -53,6 +65,7 @@ function renderMenu(overrides: Partial<ComponentProps<typeof StudioHeaderMenu>> 
       busy={false}
       supervisedRender={false}
       layoutPreset="default"
+      renderSize="360p"
       {...handlers}
       {...overrides}
     />
@@ -73,16 +86,70 @@ describe('Studio header overflow menu', () => {
     expect(screen.getByRole('menu', { name: 'Studio options' })).toBeInTheDocument();
   });
 
-  it('moves the layout presets and the render mode out of the header', () => {
+  it('moves the render size, the render action, the layout presets and the render mode out of the header', () => {
     const { trigger } = renderMenu();
 
     fireEvent.click(trigger);
 
+    expect(screen.getByText(/export · 640×360/i)).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: /^360p/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('menuitem', { name: 'Render MP4' })).toBeEnabled();
     expect(screen.getByRole('menuitemradio', { name: /Standard/ })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('menuitemradio', { name: /Cinema/ })).toHaveAttribute('aria-checked', 'false');
     const fifo = screen.getByRole('menuitemcheckbox', { name: /FIFO supervisor/ });
     expect(fifo).toHaveAttribute('aria-checked', 'false');
     expect(fifo).toHaveTextContent('Queued renders wait for the external supervisor');
+  });
+
+  it('lists the seven size tiers with the pixel size resolved for the project aspect', () => {
+    const { trigger } = renderMenu();
+
+    fireEvent.click(trigger);
+
+    const sizes = screen.getAllByRole('menuitemradio').filter(node =>
+      node.getAttribute('id') === null && /×/.test(node.textContent ?? '')
+    );
+    expect(sizes).toHaveLength(7);
+    expect(screen.getByRole('menuitemradio', { name: /^360p/ })).toHaveTextContent('640×360');
+    expect(screen.getByRole('menuitemradio', { name: /^1080p/ })).toHaveTextContent('1920×1080');
+    expect(screen.getByRole('menuitemradio', { name: /^2160p/ })).toHaveTextContent('3840×2160');
+  });
+
+  it('changes the render size without closing the menu, then renders and closes', () => {
+    const { trigger, onChangeRenderSize, onRender } = renderMenu();
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^1080p/ }));
+
+    expect(onChangeRenderSize).toHaveBeenCalledWith('1080p');
+    expect(screen.getByRole('menu', { name: 'Studio options' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Render MP4' }));
+
+    expect(onRender).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu', { name: 'Studio options' })).toBeNull();
+  });
+
+  it('shows portrait sizes for a portrait project instead of a fixed 16:9 table', () => {
+    const { trigger } = renderMenu({ project: portraitProject });
+
+    fireEvent.click(trigger);
+
+    expect(screen.getByText(/export · 360×640/i)).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: /^1080p/ })).toHaveTextContent('1080×1920');
+  });
+
+  it('disables a tier that would exceed the encoder limit', () => {
+    const { trigger, onChangeRenderSize } = renderMenu({ project: ultrawideProject });
+
+    fireEvent.click(trigger);
+
+    const fourK = screen.getByRole('menuitemradio', { name: /^2160p/ });
+    expect(fourK).toBeDisabled();
+    expect(fourK.getAttribute('title')).toContain('3840');
+
+    fireEvent.click(fourK);
+    expect(onChangeRenderSize).not.toHaveBeenCalled();
   });
 
   it('reports the workspace telemetry that used to sit in the header chips', () => {
@@ -94,22 +161,6 @@ describe('Studio header overflow menu', () => {
     expect(screen.getByText('1/12 queued · 1/2 rendering')).toBeInTheDocument();
     expect(screen.getByText('1 eligible · 1 blocked')).toHaveClass('text-amber-300');
     expect(screen.getByText('3 jobs · 1.0 MB · 0 stale')).toBeInTheDocument();
-  });
-
-  it('keeps a queue-recovery warning visible on the closed kebab', () => {
-    const { trigger } = renderMenu();
-
-    const alertId = trigger.getAttribute('aria-describedby');
-    expect(alertId).toBeTruthy();
-    expect(document.getElementById(alertId as string)).toHaveTextContent('Queue recovery needs attention');
-  });
-
-  it('does not warn when the recovery queue is clear', () => {
-    const { trigger } = renderMenu({
-      queueRecovery: { minAgeSeconds: 30, queued: 0, eligible: 0, blocked: 0, items: [], warning: '' },
-    });
-
-    expect(trigger).not.toHaveAttribute('aria-describedby');
   });
 
   it('applies a layout preset and closes', () => {
@@ -132,42 +183,40 @@ describe('Studio header overflow menu', () => {
     expect(screen.queryByRole('menu', { name: 'Studio options' })).toBeNull();
   });
 
-  it('disables the server-owned controls it cannot apply yet', () => {
+  it('disables the actions it cannot run yet', () => {
     const { trigger } = renderMenu({ supervisor: null, project: null });
 
     fireEvent.click(trigger);
 
+    expect(screen.getByRole('menuitem', { name: 'Render MP4' })).toBeDisabled();
     expect(screen.getByRole('menuitemradio', { name: /Standard/ })).toBeDisabled();
     expect(screen.getByRole('menuitemcheckbox', { name: /FIFO supervisor/ })).toBeDisabled();
+    expect(screen.getByRole('menuitemradio', { name: /^360p/ })).toBeEnabled();
     expect(screen.getByText('No supervisor status available')).toBeInTheDocument();
   });
 
-  it('closes on Escape, returns focus to the kebab, and supports arrow keys', () => {
-    const { trigger } = renderMenu();
-
-    fireEvent.click(trigger);
-    const standard = screen.getByRole('menuitemradio', { name: /Standard/ });
-    expect(document.activeElement).toBe(standard);
-
-    fireEvent.keyDown(standard, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: /Cinema/ }));
-
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: /Timeline/ }));
-
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
-    expect(screen.queryByRole('menu', { name: 'Studio options' })).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-  });
-
   it('keeps Escape working when every action is disabled', () => {
-    const { trigger } = renderMenu({ supervisor: null, project: null, onLayoutPreset: undefined });
+    const { trigger } = renderMenu({ supervisor: null, project: null, busy: true, onLayoutPreset: undefined });
 
     fireEvent.click(trigger);
     const menu = screen.getByRole('menu', { name: 'Studio options' });
     expect(document.activeElement).toBe(menu);
 
     fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: 'Studio options' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes on Escape, returns focus to the kebab, and supports arrow keys', () => {
+    const { trigger } = renderMenu();
+
+    fireEvent.click(trigger);
+    expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: /^360p/ }));
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: /^480p/ }));
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
     expect(screen.queryByRole('menu', { name: 'Studio options' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
@@ -179,5 +228,21 @@ describe('Studio header overflow menu', () => {
     fireEvent.mouseDown(document.body);
 
     expect(screen.queryByRole('menu', { name: 'Studio options' })).toBeNull();
+  });
+
+  it('keeps a queue-recovery warning visible on the closed kebab', () => {
+    const { trigger } = renderMenu();
+
+    const alertId = trigger.getAttribute('aria-describedby');
+    expect(alertId).toBeTruthy();
+    expect(document.getElementById(alertId as string)).toHaveTextContent('Queue recovery needs attention');
+  });
+
+  it('does not warn when the recovery queue is clear', () => {
+    const { trigger } = renderMenu({
+      queueRecovery: { minAgeSeconds: 30, queued: 0, eligible: 0, blocked: 0, items: [], warning: '' },
+    });
+
+    expect(trigger).not.toHaveAttribute('aria-describedby');
   });
 });
