@@ -302,54 +302,6 @@ function StudioAnimation(){ return <svg><g data-studio-id={"shape-1"}><path d={"
     expect(url).not.toContain('tline-only-token');
     expect(init.headers).toMatchObject({ Authorization: 'Bearer tline-only-token' });
   });
-  it('sends prompt and revision through authorized T-Line routes, not arbitrary URLs', async () => {
-    const motionId = 'motion-' + 'a'.repeat(20);
-    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ project: { id: motionId } }), {
-      status: 202, headers: { 'Content-Type': 'application/json' },
-    }));
-    vi.stubGlobal('fetch', fetchMock);
-    await studioApi.quality('D:/studio', motionId);
-    await studioApi.generate('D:/studio', 'Buat video promo', 640, {
-      imageAssetId: 'asset-' + 'b'.repeat(64), audioAssetId: 'audio-' + 'c'.repeat(64), audioGain: 0.6,
-    });
-    await studioApi.revise('D:/studio', motionId, 'Bikin transisinya lebih cepat', 1280, {
-      audioAssetId: 'audio-' + 'd'.repeat(64),
-    });
-    expect(fetchMock.mock.calls[0][0]).toContain('/projects/' + motionId + '/quality?workspace=');
-    expect(fetchMock.mock.calls[1][0]).toContain('/generate?workspace=');
-    expect(fetchMock.mock.calls[2][0]).toContain('/projects/' + motionId + '/revise?workspace=');
-    expect(JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string)).toMatchObject({
-      prompt: 'Buat video promo', width: 640, imageAssetId: 'asset-' + 'b'.repeat(64),
-      audioAssetId: 'audio-' + 'c'.repeat(64), audioGain: 0.6,
-    });
-    expect(JSON.parse((fetchMock.mock.calls[2][1] as RequestInit).body as string)).toMatchObject({
-      audioAssetId: 'audio-' + 'd'.repeat(64),
-    });
-    expect((fetchMock.mock.calls[2][1] as RequestInit).headers).toMatchObject({
-      Authorization: 'Bearer tline-only-token',
-    });
-    expect(() => studioApi.revise('D:/studio', '../secret', 'change')).toThrow('Invalid Studio');
-    expect(() => studioApi.quality('D:/studio', '../secret')).toThrow('Invalid Studio');
-  });
-
-  it('forwards multi-scene image IDs, loop mode, and opt-in narration only in authenticated body', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', {
-      status: 202, headers: { 'Content-Type': 'application/json' },
-    }));
-    vi.stubGlobal('fetch', fetchMock);
-    const ids = ['a', 'b', 'c'].map(hex => 'asset-' + hex.repeat(64));
-    await studioApi.generate('D:/studio', 'Video 3 scenes', 640, {
-      sceneImageAssetIds: ids, audioAssetId: 'audio-' + 'f'.repeat(64), audioLoop: true,
-      voiceoverText: 'Voice-over', voiceoverGain: 0.8,
-    });
-    const [uri, request] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(uri).not.toContain('Voice-over');
-    expect(request.headers).toMatchObject({ Authorization: 'Bearer tline-only-token' });
-    expect(JSON.parse(request.body as string)).toMatchObject({
-      sceneImageAssetIds: ids, audioLoop: true, voiceoverText: 'Voice-over', voiceoverGain: 0.8,
-    });
-  });
-
   it('submits one revision-guarded model vision repair using authenticated POST', async () => {
     const id = 'motion-' + 'd'.repeat(20);
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ changed: false }),

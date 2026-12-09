@@ -14,7 +14,7 @@ import { StudioBrandKitPanel } from './StudioBrandKitPanel';
 import { StudioTemplatePanel } from './StudioTemplatePanel';
 import { StudioBatchVariantsPanel } from './StudioBatchVariantsPanel';
 import { StudioBeatSyncPanel } from './StudioBeatSyncPanel';
-import { StudioStoryboardPanel } from './StudioStoryboardPanel';
+
 import { StudioParticlesPanel } from './StudioParticlesPanel';
 import { StudioTypographyPanel } from './StudioTypographyPanel';
 import { StudioTimeline } from './StudioTimeline';
@@ -521,34 +521,8 @@ export function StudioTab({ workspacePath, isActive }: Props) {
       )}
 
       {/* Tools & Reconstruct Drawers */}
-      {(s.storyboardAvailable || s.multiVideoAvailable) && (
+      {s.multiVideoAvailable && (
         <div className="border-b border-[#222533] bg-[#0d0f16] px-5 py-3 text-xs space-y-2">
-          {s.storyboardAvailable && (
-            <StudioStoryboardPanel
-              workspacePath={workspacePath}
-              busy={s.busy}
-              renderSize={s.renderSize}
-              onCreated={result => {
-                s.setProjects(prev => [
-                  { id: result.project.id, name: result.project.name, revision: result.project.revision },
-                  ...prev.filter(item => item.id !== result.project.id),
-                ]);
-                s.setSelectedId(result.project.id);
-                s.setProject(result.project);
-                s.setSelectedLayer(result.project.composition.layers.find(item => item.kind === 'text')?.id ?? null);
-                s.setFrame(0);
-                s.setUndoStack([]);
-                s.setRedoStack([]);
-                s.setJobs(prev => [result.job, ...prev.filter(item => item.id !== result.job.id)]);
-                s.setActiveJobId(result.job.id);
-                s.setQuality(result.quality ?? null);
-                s.setSuccess(
-                  result.job.status === 'failed' ? 'Approved storyboard saved, but MP4 render failed to start' : 'Approved storyboard saved · MP4 rendering queued'
-                );
-              }}
-            />
-          )}
-
           {s.multiVideoAvailable && (
             <details className="py-0.5">
               <summary className="cursor-pointer font-medium text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5">

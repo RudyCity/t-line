@@ -98,19 +98,6 @@ export interface StudioTemplateSummary {
   align: 'left' | 'center' | 'right'; tone: 'bold' | 'clean' | 'calm'; origin?: 'superagent-original';
 }
 export interface StudioTemplateInput { templateId: string; headline?: string; subtitle?: string }
-export interface StudioStoryboardScene {
-  headline: string; subtitle?: string; accent: string;
-  motion?: string; effect?: string; preset?: string; narration?: string;
-  layout?: 'left' | 'center' | 'right';
-}
-export interface StudioStoryboardPlan {
-  name: string; durationSeconds: number; background: string;
-  scenes: StudioStoryboardScene[];
-  motion?: string; effect?: string; preset?: string;
-  transition?: 'crossfade' | 'cut';
-  aspectRatio?: '16:9' | '1:1' | '9:16';
-  artDirection?: 'minimal' | 'editorial' | 'neon' | 'brutalist';
-}
 export type StudioAspectRatio = '16:9' | '1:1' | '9:16';
 export interface StudioBatchVariant {
   aspectRatio: StudioAspectRatio;
@@ -242,7 +229,7 @@ export interface StudioMultiVideoReconstruction {
   limitations: string[];
 }
 export interface StudioCapabilities {
-  capabilities?: { motionAdvancedTypography?: string[]; motionCpuParticleOverlays?: boolean; aiStoryboardReview?: boolean; motionExtraExportFormats?: string[]; motionAudioBeatSync?: boolean; motionBatchAspectVariants?: boolean; motionBrandKit?: boolean; motionTemplateLibrary?: boolean; motionRevisionHistory?: boolean; motionRevisionHistoryLimit?: number; committedEditsAutoPersisted?: boolean; nondestructiveEffectStack?: boolean; effectsEngine?: boolean; effectsCount?: number; compoundPresets?: boolean; compoundPresetsCount?: number; aiPromptDirector?: string; aiSemanticRevision?: boolean; aiWorkspaceMedia?: string; aiSceneImagesMax?: number; aiAudioLoop?: boolean; localVoiceoverConfigured?: boolean; aiAspectRatios?: string[]; aiAutoSceneNarration?: string; aiMusicVoiceDucking?: boolean; authenticatedFrameSnapshots?: boolean; sampledModelVisionReview?: string; boundedModelVisionRepair?: string; exportSceneCaptionsSrt?: boolean; studioToCodeExport?: string; studioToCodeTriggers?: string[]; studioToCodeFormats?: string[]; studioCodeToVideo?: string; studioCodeToVideoFormats?: string[]; studioCodeToVideoJobs?: string; localCodeToVideoReady?: boolean; studioInteractionRules?: string; studioInteractionRulesMax?: number; experimentalMultiVectorReconstruction?: string; experimentalTextOcrReconstruction?: string; experimentalTextOcrTimeline?: string; localTextOcrReady?: boolean };
+  capabilities?: { motionAdvancedTypography?: string[]; motionCpuParticleOverlays?: boolean; motionExtraExportFormats?: string[]; motionAudioBeatSync?: boolean; motionBatchAspectVariants?: boolean; motionBrandKit?: boolean; motionTemplateLibrary?: boolean; motionRevisionHistory?: boolean; motionRevisionHistoryLimit?: number; committedEditsAutoPersisted?: boolean; nondestructiveEffectStack?: boolean; effectsEngine?: boolean; effectsCount?: number; compoundPresets?: boolean; compoundPresetsCount?: number; aiSemanticRevision?: boolean; aiMusicVoiceDucking?: boolean; sampledModelVisionReview?: string; boundedModelVisionRepair?: string; exportSceneCaptionsSrt?: boolean; studioToCodeExport?: string; studioToCodeTriggers?: string[]; studioToCodeFormats?: string[]; studioCodeToVideo?: string; studioCodeToVideoFormats?: string[]; studioCodeToVideoJobs?: string; localCodeToVideoReady?: boolean; studioInteractionRules?: string; studioInteractionRulesMax?: number; experimentalMultiVectorReconstruction?: string; experimentalTextOcrReconstruction?: string; experimentalTextOcrTimeline?: string; localTextOcrReady?: boolean };
 }
 export interface StudioQualityIssue {
   severity: 'warning' | 'error'; code: string; scene: number; message: string;
@@ -261,14 +248,6 @@ export interface StudioQualityReport {
   samples: Array<{ frame: number; scene: number; visibleHeadlines: string[] }>;
   issues: StudioQualityIssue[];
 }
-export interface StudioDirectorMedia {
-  imageAssetId?: string; sceneImageAssetIds?: string[]; audioAssetId?: string; audioGain?: number; audioLoop?: boolean;
-  voiceoverText?: string; voiceoverGain?: number; autoNarrateScenes?: boolean; aspectRatio?: '16:9' | '1:1' | '9:16';
-  palette?: string; specularSheen?: boolean; deviceMockup?: 'macbook' | 'iphone' | 'browser';
-  chartType?: 'benchmark' | 'kpi' | 'radial' | 'sparkline'; chartTitle?: string;
-  chartKpiValue?: string; chartProgressPercent?: number; codeSnippet?: string; codeLang?: string;
-  audioVisualizer?: boolean; voice?: string; burnCaptions?: boolean;
-}
 export interface StudioPalette {
   id: string; name: string; bg: string; text: string; primary: string; accent: string; muted: string; border: string;
 }
@@ -280,10 +259,6 @@ export interface StudioDeliverablesBundle {
 }
 export interface StudioImageTraceResult {
   pathData: string; d: string; width: number; height: number;
-}
-export interface StudioDirectorResult {
-  project: StudioProject; job: StudioJob; outline: string[]; limitations: string[];
-  quality?: StudioQualityReport;
 }
 export interface StudioQueueRecovery {
   minAgeSeconds: number; queued: number; eligible: number; blocked: number;
@@ -608,18 +583,6 @@ export const studioApi = {
     json<StudioProject>(workspace, '/projects/' + assertId(id) + '/templates/preview', {
       method: 'POST', body: JSON.stringify({ ...input, baseRevision }),
     }),
-  storyboardPlan: (workspace: string, prompt: string) =>
-    json<{ plan: StudioStoryboardPlan; preview: StudioProject }>(workspace, '/storyboard/plan', {
-      method: 'POST', body: JSON.stringify({ prompt }),
-    }),
-  storyboardPreview: (workspace: string, plan: StudioStoryboardPlan) =>
-    json<{ preview: StudioProject }>(workspace, '/storyboard/preview', {
-      method: 'POST', body: JSON.stringify({ plan }),
-    }),
-  storyboardRender: (workspace: string, plan: StudioStoryboardPlan, width = 640) =>
-    json<StudioDirectorResult>(workspace, '/storyboard/render', {
-      method: 'POST', body: JSON.stringify({ plan, width }),
-    }),
   applyTemplate: (workspace: string, id: string, baseRevision: number, input: StudioTemplateInput) =>
     json<StudioProject>(workspace, '/projects/' + assertId(id) + '/templates', {
       method: 'POST', body: JSON.stringify({ ...input, baseRevision }),
@@ -716,7 +679,7 @@ export const studioApi = {
       method: 'POST', body: JSON.stringify({}),
     }),
   visionRepair: (workspace: string, id: string, baseRevision: number, width = 640) =>
-    json<{ changed: boolean; reason?: string; review: StudioVisionReview; result?: StudioDirectorResult }>(
+    json<{ changed: boolean; reason?: string; review: StudioVisionReview; result?: { project: StudioProject; job: StudioJob; outline: string[]; limitations: string[]; quality?: StudioQualityReport } }>(
       workspace, '/projects/' + assertId(id) + '/vision-repair', {
         method: 'POST', body: JSON.stringify({ baseRevision, width }),
       }),
@@ -744,14 +707,6 @@ export const studioApi = {
   render: (workspace: string, id: string, width = 640, supervised = false) =>
     json<StudioJob>(workspace, '/projects/' + assertId(id) + '/render',
       { method: 'POST', body: JSON.stringify({ width, supervised }) }),
-  generate: (workspace: string, prompt: string, width = 640, media: StudioDirectorMedia = {}) =>
-    json<StudioDirectorResult>(workspace, '/generate', {
-      method: 'POST', body: JSON.stringify({ prompt, width, ...media }),
-    }),
-  revise: (workspace: string, motionId: string, prompt: string, width = 640, media: StudioDirectorMedia = {}) =>
-    json<StudioDirectorResult>(workspace, '/projects/' + assertId(motionId) + '/revise', {
-      method: 'POST', body: JSON.stringify({ prompt, width, ...media }),
-    }),
   palettes: (workspace: string) => json<{ palettes: StudioPalette[] }>(workspace, '/palettes'),
   mockups: (workspace: string) => json<{ mockups: StudioDeviceMockup[] }>(workspace, '/mockups'),
   attachMockup: (workspace: string, id: string, baseRevision: number, options: { device?: 'macbook' | 'iphone' | 'browser'; title?: string; url?: string; accent?: string }) =>

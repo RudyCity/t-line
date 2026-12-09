@@ -14,7 +14,7 @@ import {
 import { getAuthHeader } from './SuperAgentConsoleUtils';
 
 const POLL_INTERVAL_MS = 5000;
-const LEASE_TICK_MS = 1000;
+const LEASE_TICK_MS = 5000;
 
 type Props = {
   workspace: string;
@@ -101,6 +101,10 @@ export function SuperAgentTeamBoard({ workspace, onSelectAssignee }: Props) {
     if (!open) return;
     // Lease countdowns tick locally between polls; the server timestamp is the
     // only authority, so a clock skew cannot invent time left on a claim.
+    // Ticker aligns with the 5s poll so it no longer re-renders the whole
+    // board every second; sync immediately on (re)open so a stale `now`
+    // from while collapsed never shows a wrong lease label.
+    setNow(Date.now());
     const ticker = window.setInterval(() => setNow(Date.now()), LEASE_TICK_MS);
     return () => window.clearInterval(ticker);
   }, [open]);

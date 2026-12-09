@@ -12,8 +12,8 @@ vi.mock('../../services/studioApi', () => ({
     effectsPage: vi.fn(), previewEffect: vi.fn(), applyEffect: vi.fn(), changeStack: vi.fn(),
     history: vi.fn(), restoreHistory: vi.fn(), brandKit: vi.fn(), saveBrandKit: vi.fn(),
     templates: vi.fn(), previewTemplate: vi.fn(), applyTemplate: vi.fn(), batchVariants: vi.fn(), beatSync: vi.fn(),
-    storyboardPlan: vi.fn(), storyboardPreview: vi.fn(), storyboardRender: vi.fn(), particles: vi.fn(), typography: vi.fn(),
-    jobs: vi.fn(), capabilities: vi.fn(), quality: vi.fn(), loadFrameSnapshot: vi.fn(), visionReview: vi.fn(), visionRepair: vi.fn(), captions: vi.fn(), generate: vi.fn(), revise: vi.fn(), scheduler: vi.fn(), supervisor: vi.fn(), storage: vi.fn(), queueRecovery: vi.fn(), render: vi.fn(), status: vi.fn(), cancel: vi.fn(), loadPreview: vi.fn(), uploadImage: vi.fn(), loadImageUrl: vi.fn(), uploadAudio: vi.fn(), loadAudioUrl: vi.fn(), loadAudioWaveform: vi.fn(),
+    particles: vi.fn(), typography: vi.fn(),
+    jobs: vi.fn(), capabilities: vi.fn(), quality: vi.fn(), loadFrameSnapshot: vi.fn(), visionReview: vi.fn(), visionRepair: vi.fn(), captions: vi.fn(), scheduler: vi.fn(), supervisor: vi.fn(), storage: vi.fn(), queueRecovery: vi.fn(), render: vi.fn(), status: vi.fn(), cancel: vi.fn(), loadPreview: vi.fn(), uploadImage: vi.fn(), loadImageUrl: vi.fn(), uploadAudio: vi.fn(), loadAudioUrl: vi.fn(), loadAudioWaveform: vi.fn(),
   },
 }));
 const id = 'motion-' + 'a'.repeat(20);
@@ -41,8 +41,7 @@ beforeEach(() => {
       message: 'Accent may be hard to read' }],
   });
   vi.mocked(studioApi.capabilities).mockResolvedValue({ capabilities: {
-    aiPromptDirector: 'short-text-motion-preview', aiSemanticRevision: true,
-    aiWorkspaceMedia: 'uploaded-image-wav',
+    aiSemanticRevision: true,
   } });
   vi.mocked(studioApi.list).mockResolvedValue([{ id, name: 'Product intro', revision: 1 }]);
   vi.mocked(studioApi.inspect).mockResolvedValue(fixture());
@@ -301,7 +300,7 @@ describe('Native T-Line Studio Studio editor', () => {
 
   it('previews and applies a compound preset with revision-safe undo', async () => {
     vi.mocked(studioApi.capabilities).mockResolvedValue({
-      capabilities: { aiPromptDirector: 'short-text-motion-preview', compoundPresets: true },
+      capabilities: { compoundPresets: true },
     });
     vi.mocked(studioApi.presets).mockResolvedValue({
       count: 1, presets: [{ id: 'neon-impact', name: 'Neon Impact', description: 'Bright',
@@ -353,7 +352,7 @@ describe('Native T-Line Studio Studio editor', () => {
 
   it('previews, applies and undoes one individual effect through the shared editor history', async () => {
     vi.mocked(studioApi.capabilities).mockResolvedValue({
-      capabilities: { aiPromptDirector: 'short-text-motion-preview', effectsEngine: true },
+      capabilities: { effectsEngine: true },
     });
     vi.mocked(studioApi.effectsPage).mockResolvedValue({
       count: 1, filteredTotal: 1, hasMore: false,
@@ -591,42 +590,6 @@ describe('Native T-Line Studio Studio editor', () => {
       'D:/projects/studio', id, 2,
       [{ type: 'replace-composition', composition: expect.objectContaining({ layers: expect.any(Array) }) }],
     ));
-  });
-  it('creates a new project after explicit storyboard review and render approval', async () => {
-    vi.mocked(studioApi.capabilities).mockResolvedValue({
-      capabilities: { aiStoryboardReview: true },
-    });
-    const plan = {
-      name: 'Launch', durationSeconds: 3, background: '#171b28',
-      scenes: [{ headline: 'Fast SaaS', subtitle: 'Introducing AI', accent: '#ff9900', layout: 'left' as const }],
-    };
-    vi.mocked(studioApi.storyboardPlan).mockResolvedValue({
-      plan, preview: fixture(),
-    });
-    vi.mocked(studioApi.storyboardPreview).mockResolvedValue({ preview: fixture() });
-    const generated = fixture(); generated.revision = 2;
-    const queuedJob = {
-      id: 'motionjob-' + 'b'.repeat(24), status: 'queued' as const,
-      projectId: id, revision: 2, framesCompleted: 0,
-      schemaVersion: 1 as const, workspaceRoot: 'D:/projects/studio',
-      profile: { width: 640, height: 360, fps: '30/1', frameCount: 90 },
-      createdAt: '2026-10-22T00:00:00Z', updatedAt: '2026-10-22T00:00:00Z',
-    };
-    vi.mocked(studioApi.storyboardRender).mockResolvedValue({
-      project: generated, job: queuedJob, outline: ['Fast SaaS'], limitations: [],
-    } as any);
-    render(<StudioTab workspacePath="D:/projects/studio" isActive />);
-    await screen.findByText('Choose a scene to edit');
-    fireEvent.click(screen.getByText(/AI Studio Director 2.0/));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Storyboard creative brief' }),
-      { target: { value: 'Launch SaaS in minimalist style' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Plan storyboard' }));
-    await screen.findByRole('textbox', { name: 'Storyboard headline 0' });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve & render MP4' }));
-    await waitFor(() => expect(studioApi.storyboardRender).toHaveBeenCalledWith(
-      'D:/projects/studio', expect.objectContaining({ name: 'Launch' }), 640,
-    ));
-    expect(await screen.findByText('Approved storyboard saved · MP4 rendering queued')).toBeInTheDocument();
   });
   it('previews procedural particles and commits with Undo through the canonical revisioned editor', async () => {
     vi.mocked(studioApi.capabilities).mockResolvedValue({

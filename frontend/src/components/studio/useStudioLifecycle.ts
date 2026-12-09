@@ -35,13 +35,6 @@ export function useStudioLifecycle(
   const [quality, setQuality] = useState<StudioQualityReport | null>(null);
 
   // Capabilities
-  const [directorAvailable, setDirectorAvailable] = useState(false);
-  const [directorMediaAvailable, setDirectorMediaAvailable] = useState(false);
-  const [directorSceneImagesAvailable, setDirectorSceneImagesAvailable] = useState(false);
-  const [directorAudioLoopAvailable, setDirectorAudioLoopAvailable] = useState(false);
-  const [directorVoiceoverAvailable, setDirectorVoiceoverAvailable] = useState(false);
-  const [directorAspectAvailable, setDirectorAspectAvailable] = useState(false);
-  const [directorSnapshotAvailable, setDirectorSnapshotAvailable] = useState(false);
   const [visionAvailable, setVisionAvailable] = useState(false);
   const [visionRepairAvailable, setVisionRepairAvailable] = useState(false);
   const [captionsAvailable, setCaptionsAvailable] = useState(false);
@@ -64,12 +57,13 @@ export function useStudioLifecycle(
   const [textOcrTimelineAvailable, setTextOcrTimelineAvailable] = useState(false);
   const [reactCodeAvailable, setReactCodeAvailable] = useState(false);
   const [editableReactAvailable, setEditableReactAvailable] = useState(false);
-  const [storyboardAvailable, setStoryboardAvailable] = useState(false);
 
   const mounted = useRef(true);
   const previewRef = useRef<string | null>(null);
   const version = useRef(0);
   const selectionSeq = useRef(0);
+  const messageRef = useRef(message);
+  messageRef.current = message;
 
   const refreshProjects = useCallback(async () => {
     const list = await studioApi.list(workspacePath);
@@ -109,13 +103,6 @@ export function useStudioLifecycle(
         setStorage(storageInfo);
         setQueueRecovery(recoveryInfo);
         setSupervisor(supervisorInfo);
-        setDirectorAvailable(Boolean(motionInfo?.capabilities?.aiPromptDirector));
-        setDirectorMediaAvailable(motionInfo?.capabilities?.aiWorkspaceMedia === 'uploaded-image-wav');
-        setDirectorSceneImagesAvailable((motionInfo?.capabilities?.aiSceneImagesMax ?? 0) >= 3);
-        setDirectorAudioLoopAvailable(motionInfo?.capabilities?.aiAudioLoop === true);
-        setDirectorVoiceoverAvailable(motionInfo?.capabilities?.localVoiceoverConfigured === true);
-        setDirectorAspectAvailable(motionInfo?.capabilities?.aiAspectRatios?.includes('9:16') === true);
-        setDirectorSnapshotAvailable(motionInfo?.capabilities?.authenticatedFrameSnapshots === true);
         setVisionAvailable(motionInfo?.capabilities?.sampledModelVisionReview === 'on-demand-vision-model-required');
         setVisionRepairAvailable(motionInfo?.capabilities?.boundedModelVisionRepair === 'one-review-one-revision');
         setCaptionsAvailable(motionInfo?.capabilities?.exportSceneCaptionsSrt === true);
@@ -147,7 +134,6 @@ export function useStudioLifecycle(
           motionInfo?.capabilities?.experimentalTextOcrTimeline === 'local-english-caption-timeline-v1' &&
             motionInfo?.capabilities?.localTextOcrReady === true
         );
-        setStoryboardAvailable(motionInfo?.capabilities?.aiStoryboardReview === true);
         const latest = existingJobs.find(job => job.status === 'completed') || existingJobs[0];
         setActiveJobId(latest?.id || '');
       } catch (cause) {
@@ -260,11 +246,13 @@ export function useStudioLifecycle(
     };
   }, [workspacePath, project?.id, project?.revision, message]);
 
+  const hasActiveJobs = jobs.some(item => !idle.has(item.status));
+
   useEffect(() => {
-    const active = jobs.some(item => !idle.has(item.status));
-    if (!active || !workspacePath) return;
+    if (!hasActiveJobs || !workspacePath) return;
     let cancelled = false;
     const tick = async () => {
+      if (document.hidden) return;
       try {
         const [result, capacity] = await Promise.all([studioApi.jobs(workspacePath), studioApi.scheduler(workspacePath).catch(() => null)]);
         if (!cancelled && mounted.current) {
@@ -272,15 +260,20 @@ export function useStudioLifecycle(
           if (capacity) setScheduler(capacity);
         }
       } catch (cause) {
-        if (!cancelled) message(cause instanceof Error ? cause.message : String(cause));
+        if (!cancelled) messageRef.current(cause instanceof Error ? cause.message : String(cause));
       }
     };
+    const onVisibilityChange = () => {
+      if (!document.hidden) void tick();
+    };
     const timer = window.setInterval(() => void tick(), 1200);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [jobs, workspacePath, message]);
+  }, [hasActiveJobs, workspacePath]);
 
   useEffect(() => {
     const old = previewRef.current;
@@ -354,13 +347,6 @@ export function useStudioLifecycle(
     imageUrls,
     quality,
     setQuality,
-    directorAvailable,
-    directorMediaAvailable,
-    directorSceneImagesAvailable,
-    directorAudioLoopAvailable,
-    directorVoiceoverAvailable,
-    directorAspectAvailable,
-    directorSnapshotAvailable,
     visionAvailable,
     visionRepairAvailable,
     captionsAvailable,
@@ -383,7 +369,7 @@ export function useStudioLifecycle(
     textOcrTimelineAvailable,
     reactCodeAvailable,
     editableReactAvailable,
-    storyboardAvailable,
+
     refreshProjects,
     mounted,
     version,

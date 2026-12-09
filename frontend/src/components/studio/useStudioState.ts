@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   studioApi,
   type StudioProject,
@@ -45,18 +45,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
   const [playing, setPlaying] = useState(false);
   const [creating, setCreating] = useState(false);
   const [projectName, setProjectName] = useState('');
-  const [motionPrompt, setStudioPrompt] = useState('');
-  const [promptImages, setPromptImages] = useState<Array<{ id: string; name: string }>>([]);
-  const [promptAudio, setPromptAudio] = useState<{ id: string; name: string; seconds: number } | null>(null);
-  const [promptAudioGain, setPromptAudioGain] = useState(1);
-  const [promptAudioLoop, setPromptAudioLoop] = useState(false);
   const [promptAspectRatio, setPromptAspectRatio] = useState<'16:9' | '1:1' | '9:16'>('16:9');
-  const [promptVoiceover, setPromptVoiceover] = useState('');
-  const [promptVoiceoverGain, setPromptVoiceoverGain] = useState(1);
-  const [promptHistory, setPromptHistory] = useState<Array<{ prompt: string; response: string }>>([]);
-  const [directorAutoNarration, setDirectorAutoNarration] = useState(false);
-  const [motionSnapshots, setStudioSnapshots] = useState<Array<{ frame: number; url: string }>>([]);
-  const motionSnapshotsRef = useRef<Array<{ frame: number; url: string }>>([]);
   const [visionReview, setVisionReview] = useState<StudioVisionReview | null>(null);
   const [supervisedRender, setSupervisedRender] = useState(false);
   const [renderSize, setRenderSize] = useState<StudioRenderSizeId>(DEFAULT_STUDIO_RENDER_SIZE_ID);
@@ -83,16 +72,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
 
   const resetEditorStates = useCallback(() => {
     setFrame(0);
-    setStudioPrompt('');
-    setPromptHistory([]);
-    setPromptImages([]);
-    setPromptAudio(null);
-    setPromptAudioGain(1);
-    setPromptAudioLoop(false);
     setPromptAspectRatio('16:9');
-    setDirectorAutoNarration(false);
-    setPromptVoiceover('');
-    setPromptVoiceoverGain(1);
     setVisionReview(null);
     setParticlePreview(null);
     setTypographyPreview(null);
@@ -147,15 +127,7 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     setVisionReview(null);
   }, [life.project?.id, life.project?.revision, workspacePath]);
 
-  useEffect(() => {
-    motionSnapshotsRef.current.forEach(item => URL.revokeObjectURL?.(item.url));
-    motionSnapshotsRef.current = [];
-    setStudioSnapshots([]);
-    return () => {
-      motionSnapshotsRef.current.forEach(item => URL.revokeObjectURL?.(item.url));
-      motionSnapshotsRef.current = [];
-    };
-  }, [life.project?.id, life.project?.revision, workspacePath]);
+
 
   const operation = async (run: () => Promise<void>) => {
     setBusy(true);
@@ -610,46 +582,6 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     applyEditorEdits([{ type: 'set-track', layerId: layer.id, track }], `Keyframe set at ${frame} · previous value ${evaluated[field].toFixed(2)}`);
   };
 
-  const attachDirectorImages = (files: FileList | null) => {
-    const selected = [...(files ?? [])];
-    if (!selected.length || busy || !life.directorMediaAvailable) return;
-    if (selected.length + promptImages.length > (life.directorSceneImagesAvailable ? 3 : 1)) {
-      message('Studio Director accepts up to ' + (life.directorSceneImagesAvailable ? 3 : 1) + ' images');
-      return;
-    }
-    const workspaceVersion = life.version.current;
-    void operation(async () => {
-      const uploaded = await Promise.all(
-        selected.map(async file => {
-          if (file.size < 24 || file.size > 1024 * 1024) throw new Error('Studio image must be 1 MB or smaller');
-          const result = await studioApi.uploadImage(workspacePath, file);
-          return { id: result.id, name: file.name };
-        })
-      );
-      if (!life.mounted.current || versionMatch(life.version.current, workspaceVersion)) return;
-      setPromptImages(previous => [...previous, ...uploaded].slice(0, 3));
-      setSuccess(uploaded.length + ' image(s) ready for the next AI Studio prompt');
-    });
-  };
-
-  function versionMatch(a: number, b: number) {
-    return a !== b;
-  }
-
-  const attachDirectorFile = (file?: File) => {
-    if (!file || busy || !life.directorMediaAvailable) return;
-    const workspaceVersion = life.version.current;
-    void operation(async () => {
-      if (file.size < 46 || file.size > 2 * 1024 * 1024) {
-        throw new Error('Studio WAV must be 2 MB or smaller');
-      }
-      const uploaded = await studioApi.uploadAudio(workspacePath, file);
-      if (!life.mounted.current || versionMatch(life.version.current, workspaceVersion)) return;
-      setPromptAudio({ id: uploaded.id, name: file.name, seconds: uploaded.seconds });
-      setSuccess('WAV ready for the next AI Studio prompt');
-    });
-  };
-
   const reviewVision = () => {
     if (!life.project || busy || !life.visionAvailable) return;
     const projectId = life.project.id,
@@ -765,88 +697,6 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     });
   };
 
-  const loadDirectorSnapshots = () => {
-    if (!life.project || !life.quality || !life.directorSnapshotAvailable || busy) return;
-    const id = life.project.id,
-      revision = life.project.revision,
-      workspaceVersion = life.version.current;
-    void operation(async () => {
-      const frames = [...new Set(life.quality!.samples.map(sample => sample.frame))].slice(0, 3);
-      const urls: Array<{ frame: number; url: string }> = [];
-      try {
-        for (const f of frames) {
-          urls.push({ frame: f, url: await studioApi.loadFrameSnapshot(workspacePath, id, f) });
-        }
-        if (!life.mounted.current || workspaceVersion !== life.version.current) {
-          urls.forEach(item => URL.revokeObjectURL?.(item.url));
-          return;
-        }
-        const latest = await studioApi.inspect(workspacePath, id);
-        if (latest.revision !== revision) throw new Error('Project changed while collecting frame snapshots');
-        motionSnapshotsRef.current.forEach(item => URL.revokeObjectURL?.(item.url));
-        motionSnapshotsRef.current = urls;
-        setStudioSnapshots(urls);
-      } catch (err) {
-        urls.forEach(item => URL.revokeObjectURL?.(item.url));
-        throw err;
-      }
-    });
-  };
-
-  const submitStudioPrompt = () => {
-    const prompt = motionPrompt.trim();
-    if (!prompt || busy || !life.directorAvailable) return;
-    const targetId = life.selectedId;
-    const workspaceVersion = life.version.current;
-    const media = {
-      ...(!targetId && life.directorAspectAvailable ? { aspectRatio: promptAspectRatio } : {}),
-      ...(!targetId && life.directorVoiceoverAvailable && directorAutoNarration ? { autoNarrateScenes: true } : {}),
-      ...(promptImages.length === 1 ? { imageAssetId: promptImages[0].id } : {}),
-      ...(promptImages.length > 1 ? { sceneImageAssetIds: promptImages.map(item => item.id) } : {}),
-      ...(promptAudio
-        ? {
-            audioAssetId: promptAudio.id,
-            audioGain: promptAudioGain,
-            ...(life.directorAudioLoopAvailable ? { audioLoop: promptAudioLoop } : {}),
-          }
-        : {}),
-      ...(life.directorVoiceoverAvailable && promptVoiceover.trim()
-        ? { voiceoverText: promptVoiceover.trim(), voiceoverGain: promptVoiceoverGain }
-        : {}),
-    };
-    void operation(async () => {
-      const generated = targetId
-        ? await studioApi.revise(workspacePath, targetId, prompt, renderWidth, media)
-        : await studioApi.generate(workspacePath, prompt, renderWidth, media);
-      if (!life.mounted.current || versionMatch(life.version.current, workspaceVersion)) return;
-      if (generated.job.status === 'failed') throw new Error(generated.job.error || 'Studio render could not start');
-      life.setProjects(await studioApi.list(workspacePath));
-      life.setSelectedId(generated.project.id);
-      life.setProject(generated.project);
-      life.setSelectedLayer(null);
-      if (generated.quality) life.setQuality(generated.quality);
-      resetHistory();
-      life.setJobs(prev => [generated.job, ...prev.filter(item => item.id !== generated.job.id)]);
-      life.setActiveJobId(generated.job.id);
-      setPromptHistory(prev => [
-        ...prev.slice(-9),
-        {
-          prompt,
-          response: generated.outline.join(' · ') + (generated.limitations.length ? ' · ' + generated.limitations.join('; ') : ''),
-        },
-      ]);
-      setStudioPrompt('');
-      setPromptImages([]);
-      setPromptAudio(null);
-      setPromptAudioGain(1);
-      setPromptAudioLoop(false);
-      setPromptVoiceover('');
-      setPromptVoiceoverGain(1);
-      setDirectorAutoNarration(false);
-      setSuccess('AI Studio created revision ' + generated.project.revision + ' · MP4 rendering started');
-    });
-  };
-
   const render = () => {
     if (!life.project) return;
     void operation(async () => {
@@ -884,26 +734,8 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     setCreating,
     projectName,
     setProjectName,
-    motionPrompt,
-    setStudioPrompt,
-    promptImages,
-    setPromptImages,
-    promptAudio,
-    setPromptAudio,
-    promptAudioGain,
-    setPromptAudioGain,
-    promptAudioLoop,
-    setPromptAudioLoop,
-    directorAutoNarration,
-    setDirectorAutoNarration,
-    motionSnapshots,
     promptAspectRatio,
     setPromptAspectRatio,
-    promptVoiceover,
-    setPromptVoiceover,
-    promptVoiceoverGain,
-    setPromptVoiceoverGain,
-    promptHistory,
     visionReview,
     busy,
     error,
@@ -978,14 +810,10 @@ export function useStudioState(workspacePath: string, isActive: boolean) {
     saveCornerRadius,
     saveProperty,
     keyframe,
-    attachDirectorImages,
-    attachDirectorFile,
     reviewVision,
     repairVision,
     exportCaptions,
     exportWebCode,
-    loadDirectorSnapshots,
-    submitStudioPrompt,
     render,
     message,
   };

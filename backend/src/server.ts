@@ -56,6 +56,26 @@ installBackendCrashDiagnostics();
 // Override console methods to write logs to a file in os.homedir()
 const BACKEND_LOG_FILE = path.join(os.homedir(), '.tline-backend.log');
 
+// Cache the log file size in memory so logToFile does not statSync on every
+// line. The real size is re-checked only when the estimated size reaches the
+// rotation threshold, or periodically (line count / time) to resync after
+// external appends, deletions, or rotations.
+const LOG_FILE_ROTATE_THRESHOLD_BYTES = 5 * 1024 * 1024;
+const LOG_FILE_CHECK_INTERVAL_LINES = 1000;
+const LOG_FILE_CHECK_INTERVAL_MS = 30_000;
+let logKnownSizeBytes = 0;
+let logBytesSinceCheck = 0;
+let logLinesSinceCheck = 0;
+let logLastCheckAt = 0;
+
+function readLogFileSizeBytes(): number {
+  try {
+    return fs.existsSync(BACKEND_LOG_FILE) ? fs.statSync(BACKEND_LOG_FILE).size : 0;
+  } catch (err) {
+    return 0;
+  }
+}
+
 function logToFile(level: 'INFO' | 'ERROR', args: any[]) {
   const timestamp = new Date().toISOString();
   const message = args.map(arg => {
@@ -72,8 +92,23 @@ function logToFile(level: 'INFO' | 'ERROR', args: any[]) {
 
   const logLine = `[${timestamp}] [${level}] ${message}\n`;
   try {
-    if (fs.existsSync(BACKEND_LOG_FILE) && fs.statSync(BACKEND_LOG_FILE).size > 5 * 1024 * 1024) {
-      capLogFile(BACKEND_LOG_FILE);
+    logBytesSinceCheck += Buffer.byteLength(logLine);
+    logLinesSinceCheck += 1;
+    const estimatedSize = logKnownSizeBytes + logBytesSinceCheck;
+    const now = Date.now();
+    if (
+      estimatedSize >= LOG_FILE_ROTATE_THRESHOLD_BYTES ||
+      logLinesSinceCheck >= LOG_FILE_CHECK_INTERVAL_LINES ||
+      now - logLastCheckAt >= LOG_FILE_CHECK_INTERVAL_MS
+    ) {
+      logLastCheckAt = now;
+      logLinesSinceCheck = 0;
+      logKnownSizeBytes = readLogFileSizeBytes();
+      logBytesSinceCheck = 0;
+      if (logKnownSizeBytes > LOG_FILE_ROTATE_THRESHOLD_BYTES) {
+        capLogFile(BACKEND_LOG_FILE);
+        logKnownSizeBytes = readLogFileSizeBytes();
+      }
     }
     fs.appendFile(BACKEND_LOG_FILE, logLine, () => {});
   } catch (err) {}
@@ -705,57 +740,109 @@ registerFileChangeCallback((filename: string) => {
 // No direct fs.watch on ~/.superagent-r needed.
 
 
-wss.on('connection', (ws: WebSocket) => {
-  activeWebSockets.add(ws);
-  const activeTerminals = new Set<string>();
-  console.log(`[WS] Client connection established. Active clients: ${activeWebSockets.size}`);
+// Shared per-terminal polling: one title (5s) + active-process (10s) poller
+// per terminal, broadcast to every subscribed WebSocket client. The poller
+// starts on the first subscriber and stops when the last one leaves; the
+// latest title/process state is cached and sent to new subscribers at once.
+interface TerminalPoller {
+  terminal: any;
+  subscribers: Set<WebSocket>;
+  titleTimer: NodeJS.Timeout | null;
+  processTimer: NodeJS.Timeout | null;
+  lastProcessName: string;
+  lastActiveProcesses: any[] | null;
+  lastActiveStateStr: string;
+}
 
-  // Helper to start process title polling and active process detection
-  const startTitlePolling = (termId: string, terminal: any) => {
-    let lastProcessName = '';
-    let lastActiveStateStr = '';
+const terminalPollers = new Map<string, TerminalPoller>();
 
-    const titleInterval = setInterval(() => {
-      if (ws.readyState !== WebSocket.OPEN) {
-        clearInterval(titleInterval);
-        return;
+function stopTerminalPoller(termId: string, poller: TerminalPoller) {
+  if (poller.titleTimer) clearInterval(poller.titleTimer);
+  if (poller.processTimer) clearInterval(poller.processTimer);
+  poller.titleTimer = null;
+  poller.processTimer = null;
+  if (terminalPollers.get(termId) === poller) {
+    terminalPollers.delete(termId);
+  }
+}
+
+function unsubscribeTerminalPolling(termId: string, ws: WebSocket) {
+  const poller = terminalPollers.get(termId);
+  if (!poller) return;
+  poller.subscribers.delete(ws);
+  if (poller.subscribers.size === 0) {
+    stopTerminalPoller(termId, poller);
+  }
+}
+
+function startTerminalPollerTimers(termId: string, poller: TerminalPoller) {
+  const pruneClosedSubscribers = (): boolean => {
+    for (const sub of poller.subscribers) {
+      if (sub.readyState !== WebSocket.OPEN) {
+        poller.subscribers.delete(sub);
       }
+    }
+    if (poller.subscribers.size === 0) {
+      stopTerminalPoller(termId, poller);
+      return false;
+    }
+    return true;
+  };
+
+  const broadcast = (payload: string) => {
+    for (const sub of poller.subscribers) {
+      if (sub.readyState === WebSocket.OPEN) {
+        try {
+          sub.send(payload);
+        } catch (e) {}
+      }
+    }
+  };
+
+  if (!poller.titleTimer) {
+    poller.titleTimer = setInterval(() => {
+      if (!pruneClosedSubscribers()) return;
       if (terminalManager.isSessionPersisted(termId)) {
         return;
       }
       try {
-        let currentName = terminal.getProcessName();
+        let currentName = poller.terminal.getProcessName();
         if (currentName) {
           // clean it (strip .exe)
           if (currentName.toLowerCase().endsWith('.exe')) {
             currentName = currentName.slice(0, -4);
           }
-          if (currentName !== lastProcessName) {
-            lastProcessName = currentName;
-            ws.send(JSON.stringify({ type: 'title', id: termId, title: currentName }));
+          if (currentName !== poller.lastProcessName) {
+            poller.lastProcessName = currentName;
+            broadcast(JSON.stringify({ type: 'title', id: termId, title: currentName }));
           }
         }
       } catch (e) {
-        clearInterval(titleInterval);
+        if (poller.titleTimer) clearInterval(poller.titleTimer);
+        poller.titleTimer = null;
       }
     }, 5000);
+  }
 
-    const processInterval = setInterval(async () => {
-      if (ws.readyState !== WebSocket.OPEN) {
-        clearInterval(processInterval);
-        return;
-      }
+  if (!poller.processTimer) {
+    poller.processTimer = setInterval(async () => {
+      if (!pruneClosedSubscribers()) return;
       if (terminalManager.isSessionPersisted(termId)) {
         return;
       }
       try {
-        const pid = terminal.getPid();
+        const pid = poller.terminal.getPid();
         if (pid) {
           const activeProcesses = await cachedActiveProcesses(pid);
+          // The last subscriber may have left while awaiting the scan.
+          if (terminalPollers.get(termId) !== poller || poller.subscribers.size === 0) {
+            return;
+          }
           const stateStr = JSON.stringify(activeProcesses);
-          if (stateStr !== lastActiveStateStr) {
-            lastActiveStateStr = stateStr;
-            ws.send(JSON.stringify({
+          if (stateStr !== poller.lastActiveStateStr) {
+            poller.lastActiveStateStr = stateStr;
+            poller.lastActiveProcesses = activeProcesses;
+            broadcast(JSON.stringify({
               type: 'activeProcesses',
               id: termId,
               processes: activeProcesses
@@ -763,16 +850,53 @@ wss.on('connection', (ws: WebSocket) => {
           }
         }
       } catch (e) {
-        clearInterval(processInterval);
+        if (poller.processTimer) clearInterval(poller.processTimer);
+        poller.processTimer = null;
       }
     }, 10000);
+  }
+}
 
-    // Return a cleanup function
-    return () => {
-      clearInterval(titleInterval);
-      clearInterval(processInterval);
+function subscribeTerminalPolling(termId: string, terminal: any, ws: WebSocket): () => void {
+  let poller = terminalPollers.get(termId);
+  if (!poller) {
+    poller = {
+      terminal,
+      subscribers: new Set<WebSocket>(),
+      titleTimer: null,
+      processTimer: null,
+      lastProcessName: '',
+      lastActiveProcesses: null,
+      lastActiveStateStr: '',
     };
-  };
+    terminalPollers.set(termId, poller);
+  } else {
+    poller.terminal = terminal;
+  }
+  // (Re)start any timer that is not running (e.g. cleared after an error).
+  startTerminalPollerTimers(termId, poller);
+
+  poller.subscribers.add(ws);
+
+  // Send the cached state to the new subscriber immediately (when available).
+  if (ws.readyState === WebSocket.OPEN) {
+    try {
+      if (poller.lastProcessName) {
+        ws.send(JSON.stringify({ type: 'title', id: termId, title: poller.lastProcessName }));
+      }
+      if (poller.lastActiveProcesses) {
+        ws.send(JSON.stringify({ type: 'activeProcesses', id: termId, processes: poller.lastActiveProcesses }));
+      }
+    } catch (e) {}
+  }
+
+  return () => unsubscribeTerminalPolling(termId, ws);
+}
+
+wss.on('connection', (ws: WebSocket) => {
+  activeWebSockets.add(ws);
+  const activeTerminals = new Set<string>();
+  console.log(`[WS] Client connection established. Active clients: ${activeWebSockets.size}`);
 
   ws.on('message', (message: string) => {
     try {
@@ -797,8 +921,7 @@ wss.on('connection', (ws: WebSocket) => {
             }
           }
 
-          let stopPolling: (() => void) | null = null;
-          stopPolling = startTitlePolling(id, existingTerm);
+          const stopPolling = subscribeTerminalPolling(id, existingTerm, ws);
 
           terminalManager.setSender(
             id,
@@ -810,7 +933,7 @@ wss.on('connection', (ws: WebSocket) => {
             },
             (code) => {
               activeTerminals.delete(id);
-              if (stopPolling) stopPolling();
+              stopPolling();
               if (ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({ type: 'exit', id, code }));
               }
@@ -858,7 +981,7 @@ wss.on('connection', (ws: WebSocket) => {
           console.log(`[WS] Creating new PTY session: id=${id}, cwd=${cwd}, shellType=${shellType}, size=${cols}x${rows}`);
           const term = terminalManager.createTerminal(id, cwd, cols, rows, shellType);
           activeTerminals.add(id);
-          const stopPolling = startTitlePolling(id, term);
+          const stopPolling = subscribeTerminalPolling(id, term, ws);
 
           terminalManager.setSender(
             id,
@@ -909,6 +1032,7 @@ wss.on('connection', (ws: WebSocket) => {
         console.log(`[WS] Received close command for terminal: id=${id}`);
         terminalManager.removeTerminal(id);
         activeTerminals.delete(id);
+        unsubscribeTerminalPolling(id, ws);
       } else if (type === 'suspend') {
         console.log(`[WS] Received suspend command for terminal: id=${id}`);
         terminalManager.setSender(id, ws, null);
@@ -934,6 +1058,7 @@ wss.on('connection', (ws: WebSocket) => {
     for (const termId of activeTerminals) {
       console.log(`[WS] Detaching terminal session: id=${termId}`);
       terminalManager.detachSession(termId, ws);
+      unsubscribeTerminalPolling(termId, ws);
     }
     activeTerminals.clear();
   });

@@ -575,7 +575,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
           style={{ background: 'var(--bg-main)' }}
         >
           {/* Zoom Controls Overlay */}
-          <div className="absolute top-4 right-4 flex items-center gap-1 backdrop-blur-md px-3 py-1.5 rounded-lg z-10"
+          <div className="absolute top-4 right-4 flex items-center gap-1 px-3 py-1.5 rounded-lg z-10"
             style={{
               background: 'var(--bg-card)',
               border: '1px solid var(--border-color)',

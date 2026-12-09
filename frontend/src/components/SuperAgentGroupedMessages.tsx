@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { memo, useMemo, useState, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Cpu, ListTree } from 'lucide-react';
 import { ConsoleMessage, SuperAgentMessageItem, SuperAgentUserPrompt } from './SuperAgentMessageItem';
 import { dedupeRedundantThoughts } from './superAgentStreamDedupe';
 import { extractEditedFiles } from './superAgent/editedFiles';
 import { EditedFilesCard } from './superAgent/EditedFilesCard';
+
+// Memoized wrappers (optimization #8): message objects keep stable identity
+// across streaming updates (dedupe preserves references and upstream updates
+// create new arrays/objects), so shallow prop comparison bails out for
+// unchanged items instead of re-rendering the whole list on every update.
+const MemoizedMessageItem = memo(SuperAgentMessageItem);
+const MemoizedUserPrompt = memo(SuperAgentUserPrompt);
+const MemoizedEditedFilesCard = memo(EditedFilesCard);
 
 interface SuperAgentGroupedMessagesProps {
   messages: ConsoleMessage[];
@@ -156,13 +164,15 @@ function CollapsibleProcessBlock({
       {expanded && (
         <div className="mt-1 ml-3 pl-3 border-l border-[var(--color-primary)]/25 space-y-1 my-1">
           {msgs.map((msg, idx) => (
-            <SuperAgentMessageItem key={idx} msg={msg} index={idx} onOpenFile={onOpenFile} />
+            <MemoizedMessageItem key={idx} msg={msg} index={idx} onOpenFile={onOpenFile} />
           ))}
         </div>
       )}
     </div>
   );
 }
+
+const MemoizedCollapsibleProcessBlock = memo(CollapsibleProcessBlock);
 
 export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps> = ({
   messages,
@@ -171,18 +181,25 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
   onOpenFile,
   onOpenDiff
 }) => {
-  const turns = groupMessagesIntoTurns(messages, isSystemNoiseMsg);
+  const turns = useMemo(
+    () => groupMessagesIntoTurns(messages, isSystemNoiseMsg),
+    [messages, isSystemNoiseMsg]
+  );
+  const editedFilesByTurn = useMemo(
+    () => turns.map(turn => extractEditedFiles(turn.blocks.flatMap(block => block.messages))),
+    [turns]
+  );
 
   return (
     <div className="space-y-6">
       {turns.map((turn, turnIdx) => {
         const isLastTurn = turnIdx === turns.length - 1;
-        const editedFiles = extractEditedFiles(turn.blocks.flatMap(block => block.messages));
+        const editedFiles = editedFilesByTurn[turnIdx] ?? [];
         return (
           <div key={turn.id || turnIdx} className="relative space-y-2">
             {/* Pinned user prompt: the turn anchor stays visible while the reply scrolls. */}
             {turn.userMsg && (
-              <SuperAgentUserPrompt
+              <MemoizedUserPrompt
                 text={turn.userMsg.text}
                 timestamp={turn.userMsg.timestamp}
                 sticky
@@ -194,7 +211,7 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
             {turn.blocks.map((block, blockIdx) => {
               if (block.type === 'process') {
                 return (
-                  <CollapsibleProcessBlock
+                  <MemoizedCollapsibleProcessBlock
                     key={`proc-${blockIdx}`}
                     msgs={block.messages}
                     isLastTurn={isLastTurn}
@@ -205,7 +222,7 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
               }
 
               return block.messages.map((astMsg, astIdx) => (
-                <SuperAgentMessageItem
+                <MemoizedMessageItem
                   key={`ast-${blockIdx}-${astIdx}`}
                   msg={astMsg}
                   index={turnIdx * 100 + blockIdx * 10 + astIdx}
@@ -215,7 +232,7 @@ export const SuperAgentGroupedMessages: React.FC<SuperAgentGroupedMessagesProps>
             })}
 
             {editedFiles.length > 0 && (
-              <EditedFilesCard files={editedFiles} onOpenDiff={onOpenDiff} />
+              <MemoizedEditedFilesCard files={editedFiles} onOpenDiff={onOpenDiff} />
             )}
           </div>
         );
