@@ -1,3 +1,14 @@
+## [1.3.851] - 2026-12-09
+
+### Drafts Outlive the App and Die With Their Chat
+
+- **On disk**: the mirror moves from `sessionStorage` to `localStorage` under the same `tline.composer-draft.v1:<workspace>::<session>` slot, so a half-written prompt now survives a full window or app close, not only a reload.
+- **One-time upgrade**: on first mount any surviving `sessionStorage` draft is copied into `localStorage` and removed from the old store; an existing local entry always wins, so a stale window cannot overwrite newer text.
+- **Deleted chats forget their drafts**: `handleDeleteSession` calls `clearComposerDraft` once the backend confirms deletion, so unsent text no longer lingers on disk for a chat that does not exist. The session hook absorbed the import and call at 997 lines, still under the 1000-line limit.
+- **Still bounded**: 50 most recent drafts, memory eviction also deletes the persisted copy, malformed entries are pruned on mount, and unavailable storage degrades to memory-only.
+- **Trade-off**: drafts now stay on disk until superseded, evicted, cleared or their chat is deleted; they are no longer dropped just because the app closed.
+- **Verification**: `tsc --noEmit` exit 0, `bun run build` exit 0. `useSessionComposerDraft` 10/10 (reload remount, legacy migration with local-wins, eviction plus persisted deletion, corrupt-entry pruning, mount pruning, deleted-chat clearing); `SuperAgentConsole.smoke` 7/7. Full suite 880/882, the only reds being `FileLengthGuard`'s pre-existing chart-module reports.
+
 ## [1.3.850] - 2026-12-09
 
 ### Composer Drafts Survive a Reload
