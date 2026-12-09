@@ -1,3 +1,11 @@
+## [1.3.830] - 2026-12-09
+
+### Pinned Prompt Keeps the Canvas Visible
+
+- **The gap**: the sticky turn anchor painted a full-width `color-mix(--bg-main 96%, transparent)` band with a bottom hairline behind and beside the prompt bubble. That band covered the canvas - including the dot-grid backdrop - across the whole transcript width, so the pinned prompt read like an opaque header even though only the bubble needed a surface.
+- **Transparent gutter**: `.sa-user-turn--sticky` now has no background and no border; only `.sa-user-message` paints a surface. The row is `pointer-events: none` with `pointer-events: auto` restored on the bubble, so the transparent gutter cannot swallow clicks or text selection on content scrolling beside it.
+- **Verification**: the pinned row's computed style reports `background: rgba(0,0,0,0)`, `border-bottom-width: 0px` and `pointer-events: none`, while the bubble stays `rgb(17,20,29)` in Dark Nebula / `rgb(255,255,255)` in Hybrid Calm Light with `pointer-events: auto`. Screenshots captured at `scrollTop: 220` show the dot grid continuing beside the pinned bubble instead of being flattened by a band. Frontend `tsc --noEmit` and `bun run build` exit 0; full frontend suite 786/786 across 133 files.
+
 ## [1.3.829] - 2026-12-09
 
 ### Studio Agent Pipeline Proven Separate from General Chat
