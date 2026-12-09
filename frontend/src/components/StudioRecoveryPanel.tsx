@@ -46,74 +46,55 @@ export function StudioRecoveryPanel({ workspacePath, projectId, revision, busy, 
   );
 
   return (
-    <details aria-label="Studio project recovery" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-4">
-      <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold">
-        <History size={14} /> Revision history
-        <span className="rounded border border-[var(--border-color)] px-2 py-1 text-[10px] font-normal">
+    <details aria-label="Studio project recovery" className="border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] px-4 py-3">
+      <summary className="flex cursor-pointer items-center gap-2 text-[11px] font-semibold text-[var(--text-main)]">
+        <History size={13} className="text-[var(--text-muted)]" />
+        Revision history
+        <span className="ml-auto font-mono text-[10px] font-normal text-[var(--text-muted)]">
           {checkpoints.length + (checkpoints.length === 1 ? ' checkpoint' : ' checkpoints')}
         </span>
-        <span className="rounded border border-cyan-800/60 bg-cyan-950/40 px-2 py-1 font-mono text-[10px] font-normal text-cyan-300">
-          now r{revision}
-        </span>
-        <span className="ml-auto text-[10px] font-normal text-[var(--text-muted)]">Restore = new revision</span>
+        <span className="font-mono text-[10px] font-normal text-cyan-300/80">now r{revision}</span>
       </summary>
 
-      <div className="mt-3 grid gap-2.5">
-        <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-          Every saved edit appends an immutable checkpoint. Restoring one commits that content as
-          revision {revision + 1}; the current revision is archived first, so nothing is deleted.
-        </p>
-
+      <div className="mt-1">
         {loading && (
-          <span className="inline-flex items-center gap-2 text-xs" role="status">
-            <Loader2 className="animate-spin" size={12} /> Loading checkpoints…
-          </span>
-        )}
-        {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-        {!loading && !error && !checkpoints.length && (
-          <p className="text-xs text-[var(--text-muted)]">
-            No checkpoints yet. The first one appears after the next saved edit.
+          <p className="inline-flex items-center gap-2 py-2 text-[10px] text-[var(--text-muted)]" role="status">
+            <Loader2 className="animate-spin" size={11} /> Loading checkpoints…
           </p>
         )}
+        {error && <p role="alert" className="py-2 text-[10px] text-red-400">{error}</p>}
+        {!loading && !error && !checkpoints.length && (
+          <p className="py-2 text-[10px] text-[var(--text-muted)]">No checkpoints yet.</p>
+        )}
 
-        {checkpoints.map((item, index) => (
-          <div
-            key={item.revision}
-            className="flex items-center justify-between gap-3 rounded border border-[var(--border-color)] p-3"
-          >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded border border-[var(--border-color)] bg-[var(--bg-card)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-main)]">
-                  r{item.revision}
-                </span>
-                {index === 0 && (
-                  <span className="rounded border border-[var(--color-primary)]/40 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[var(--color-primary)]">
-                    latest
-                  </span>
-                )}
-                <span className="truncate text-[11px] text-[var(--text-muted)]">
+        {checkpoints.length > 0 && (
+          <div className="mt-1 divide-y divide-[var(--border-color)]">
+            {checkpoints.map((item, index) => (
+              <div key={item.revision} className="flex items-center gap-2 py-1.5" title={formatWhen(item.updatedAt)}>
+                <span className="w-8 shrink-0 font-mono text-[11px] text-[var(--text-muted)]">r{item.revision}</span>
+                <span className="min-w-0 flex-1 truncate text-[10px] text-[var(--text-muted)]">
                   {behindLabel(revision, item.revision)}
                 </span>
+                {index === 0 && (
+                  <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)]/70">latest</span>
+                )}
+                <button
+                  type="button"
+                  disabled={busy || loading}
+                  onClick={() => onRestore(item.revision)}
+                  aria-label={'Restore Studio revision ' + item.revision}
+                  title={'Restore revision ' + item.revision + ' as a new revision'}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-overlay-hover)] hover:text-[var(--text-main)] disabled:opacity-40"
+                >
+                  <RotateCcw size={12} />
+                </button>
               </div>
-              <p className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">{formatWhen(item.updatedAt)}</p>
-            </div>
-            <button
-              type="button"
-              disabled={busy || loading}
-              onClick={() => onRestore(item.revision)}
-              aria-label={'Restore Studio revision ' + item.revision}
-              title={'Restore revision ' + item.revision + ' as a new revision'}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded border border-[var(--border-color)] px-2.5 py-1.5 text-xs hover:bg-[var(--surface-overlay-hover)] disabled:opacity-40"
-            >
-              <RotateCcw size={12} /> Restore
-            </button>
+            ))}
           </div>
-        ))}
+        )}
 
         {!loading && checkpoints.length > 0 && (
-          <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">
-            Newest first; the runtime prunes the oldest checkpoints. Undo (Ctrl+Z) reverts a restore while this tab is open.
-          </p>
+          <p className="mt-1 text-[10px] text-[var(--text-muted)]">Restore saves a new revision · Ctrl+Z undoes it</p>
         )}
       </div>
     </details>

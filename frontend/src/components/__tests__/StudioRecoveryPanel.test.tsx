@@ -45,7 +45,7 @@ describe('Studio revision manager UI', () => {
     fireEvent.click(screen.getByText('Revision history'));
     const rows = screen.getAllByText(/^r\d+$/).map(item => item.textContent);
     expect(rows).toEqual(['r4', 'r3', 'r1']);
-    expect(screen.getByText(/commits that content as\s+revision 6/)).toBeInTheDocument();
+    expect(screen.getByText('Restore saves a new revision · Ctrl+Z undoes it')).toBeInTheDocument();
   });
 
   it('reloads history when committed revision changes and disables buttons while saving', async () => {
