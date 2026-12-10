@@ -1,3 +1,10 @@
+## [1.3.863] - 2026-12-10
+
+### Left Project Column Raised to Full Height
+
+- **No longer under the header**: the Studio header used to span the full width above the left column, so the project panel always started below it. The top row is now a full-height left column - the project browser when no project is open, the activity rail + drawer when one is - beside a right column holding the header and stage. The timeline dock stays full-width below.
+- **Verification**: `tsc --noEmit` exit 0; full frontend suite 874/876 - the two reds are the pre-existing `FileLengthGuard` reports on `ChatChart.tsx`/`ChatDiagram.tsx`.
+
 ## [1.3.862] - 2026-12-10
 
 ### New Project Button Restored in the Projects Panel
