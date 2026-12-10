@@ -35,7 +35,8 @@
     "soak:desktop": "bun scripts/check-desktop-soak.cjs",
     "soak:mirror-cpu": "node scripts/measure-live-mirror-cpu.cjs",
     "postinstall": "bun --bun x patch-package",
-    "tauri": "bun --cwd desktop-tauri tauri"
+    "tauri": "bun --cwd desktop-tauri tauri",
+    "tauri:dev": "bun scripts/free-dev-ports.cjs --force && bun --cwd desktop-tauri tauri dev"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^1.2.12",

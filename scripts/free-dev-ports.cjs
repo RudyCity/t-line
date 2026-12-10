@@ -18,6 +18,12 @@
  * - Port 5773: Vite has no identity protocol; kill only listeners whose
  *   command line looks like this repo's Vite dev server.
  *
+ * Force mode (`--force` or TLINE_FORCE_STOP_DEV=1): skip the identity probe
+ * and terminate whatever listens on 5779, plus this repo's Tauri dev app
+ * (`target/debug/app.exe`, matched by command line, never by name alone).
+ * Use it via `bun run tauri:dev` for a clean restart every time; the default
+ * mode stays attach-friendly for plain `tauri dev` runs.
+ *
  * The token is never sent over the wire and never logged; only its SHA-256
  * fingerprint prefix is printed, matching the backend startup log.
  */
@@ -176,29 +182,84 @@ function looksLikeRepoVite(commandLine, repoRoot) {
   return normalized.includes("vite") && normalized.includes(root);
 }
 
+/**
+ * A running Tauri dev app of this repo: its executable lives under
+ * desktop-tauri/src-tauri/target/debug. Matched by command line so a
+ * same-named binary from another project is never touched.
+ */
+function looksLikeRepoTauriApp(commandLine, repoRoot) {
+  if (!commandLine) return false;
+  const normalized = commandLine.replaceAll("\\", "/").toLowerCase();
+  const root = repoRoot.replaceAll("\\", "/").toLowerCase();
+  return normalized.includes(`${root}/desktop-tauri/src-tauri/target/debug/`);
+}
+
+function listRepoTauriAppPids(repoRoot) {
+  try {
+    const out = execFileSync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'app.exe' } | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }",
+      ],
+      { encoding: "utf8", timeout: 15000 }
+    );
+    const pids = [];
+    for (const line of String(out || "").split(/\r?\n/)) {
+      const match = line.match(/^(\d+)\s+(.*)$/);
+      if (match && looksLikeRepoTauriApp(match[2], repoRoot)) pids.push(Number(match[1]));
+    }
+    return pids;
+  } catch {
+    return [];
+  }
+}
+
 async function freeDevPorts(options = {}) {
   const port = options.port ?? BACKEND_PORT;
   const frontendPort = options.frontendPort ?? FRONTEND_PORT;
   const tokenPath = options.tokenPath ?? defaultTokenPath();
   const repoRoot = options.repoRoot ?? path.resolve(__dirname, "..");
+  const force = options.force ?? (process.argv.includes("--force") || process.env.TLINE_FORCE_STOP_DEV === "1");
   const log = options.log ?? ((msg) => console.log(msg));
   const result = { backend: "free", frontend: "free", killed: [] };
 
+  if (force) {
+    for (const pid of listRepoTauriAppPids(repoRoot)) {
+      if (killProcessTree(pid)) {
+        result.killed.push(pid);
+        log(`[free-dev-ports] force-stopped running Tauri dev app pid ${pid}`);
+      }
+    }
+  }
+
   const backendListeners = listListeners(port);
   if (backendListeners.length > 0) {
-    const token = readBypassToken(tokenPath);
-    const verified = token ? await verifyBackend(port, token) : false;
-    if (verified) {
-      result.backend = "verified";
-      log(`[free-dev-ports] backend on ${port} verified (token ${tokenFingerprint(token)}), leaving it for Tauri to attach`);
-    } else {
+    if (force) {
       for (const { pid } of backendListeners) {
         if (killProcessTree(pid)) {
           result.killed.push(pid);
-          log(`[free-dev-ports] killed unverified listener pid ${pid} on ${port} (stale orphan or foreign process)`);
+          log(`[free-dev-ports] force-killed listener pid ${pid} on ${port}`);
         }
       }
       result.backend = result.killed.length > 0 ? "killed" : "occupied";
+    } else {
+      const token = readBypassToken(tokenPath);
+      const verified = token ? await verifyBackend(port, token) : false;
+      if (verified) {
+        result.backend = "verified";
+        log(`[free-dev-ports] backend on ${port} verified (token ${tokenFingerprint(token)}), leaving it for Tauri to attach`);
+      } else {
+        for (const { pid } of backendListeners) {
+          if (killProcessTree(pid)) {
+            result.killed.push(pid);
+            log(`[free-dev-ports] killed unverified listener pid ${pid} on ${port} (stale orphan or foreign process)`);
+          }
+        }
+        result.backend = result.killed.length > 0 ? "killed" : "occupied";
+      }
     }
   }
 
@@ -254,6 +315,7 @@ module.exports = {
   verifyBackend,
   parseListeners,
   looksLikeRepoVite,
+  looksLikeRepoTauriApp,
   freeDevPorts,
   waitForPortFree,
 };
