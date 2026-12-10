@@ -1,3 +1,12 @@
+## [1.3.868] - 2026-12-10
+
+### Interaction Graph Panel Reads as a Dock Strip
+
+- **Density**: the Studio Interaction Graph rule builder sat in the timeline dock with 16px/14px padding, 12px type and 8px gaps, so it read as a separate page rather than a dock strip. Section padding is now 10px/8px, controls are 11px type with 6px/2px padding, rule rows use a 1px gap, and the header collapses to one uppercase label plus a mono `n/12` counter.
+- **Copy**: the explanatory sentence is a single truncated line with a `title` tooltip instead of a wrapped two-line paragraph, and per-rule `Remove` becomes a compact `×` glyph that keeps its `Remove interaction <id>` accessible name.
+- **Unchanged**: rule validation, the 12-rule cap, scroll-to-seek coercion, revisioned `set-interaction-graph` commits and every `aria-label` the test suite queries.
+- **Verification**: `tsc --noEmit` exit 0; `StudioInteractionPanel` 3/3, `IdleMotionGuard` 6/6, `TextSelectionGuard` 6/6; full frontend suite 904/905 with the only red being the pre-existing file-length ratchet on uncommitted `App.tsx`/`StudioTab.tsx` work (green once those are stashed).
+
 ## [1.3.867] - 2026-12-10
 
 ### GitHub CI Green Again
