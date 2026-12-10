@@ -1,3 +1,10 @@
+## [1.3.860] - 2026-12-10
+
+### Video-to-Code Panel Removed
+
+- **Surface deleted**: the Studio drawer "Video → Editable Studio Code (Experimental shapes/OCR)" is gone, along with its two components (`StudioVideoToCodePanel`, `StudioReconstructionCorrectionPanel`), the `studioReconstructionCorrections` service, the eight video-to-code methods and five result types in `studioApi.ts` (`uploadVideo`, `reconstructMultiVideo`, `reconstructTextVideo`, `reconstructTextTimelineVideo`, `inspectOcclusionEvidence`, `previewOcclusionRecovery`, `approveOcclusionRecovery`, `loadMultiVideoReviewUrl`/`loadMultiVideoDiffUrl`), and the three capability flags (`multiVideoAvailable`, `textOcrAvailable`, `textOcrTimelineAvailable`) in `useStudioLifecycle`. The README sections describing P5/P7 reconstruction, OCR and caption-timeline modes are removed with it. The backend in this repo never exposed these endpoints, so no server code changes.
+- **Verification**: `tsc --noEmit` exit 0; `StudioTab` + `StudioHeaderMenu` + `studioApi` 53/53; frontend build exit 0; zero references to the removed symbols remain under `frontend/src`.
+
 ## [1.3.859] - 2026-12-10
 
 ### Transient Motion Opt-Out Honored
