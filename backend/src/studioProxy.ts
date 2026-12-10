@@ -57,6 +57,13 @@ const permitted = [
   /^\/jobs$/,
   /^\/jobs\/(?:studiojob|motionjob)-[a-f0-9]{24}(?:\/cancel|\/recovery|\/artifact|\/upscale)?$/,
   /^\/jobs\/(?:studiojob|motionjob)-[a-f0-9]{24}\/exports\/(?:gif|webm)$/,
+  /^\/code-to-video$/,
+  /^\/code-to-video\/jobs$/,
+  /^\/code-to-video\/jobs\/codejob-[a-f0-9]{24}$/,
+  /^\/code-to-video\/jobs\/codejob-[a-f0-9]{24}\/cancel$/,
+  /^\/code-videos\/codevideo-[a-f0-9]{24}\.mp4$/,
+  /^\/projects\/(?:studio|motion)-[a-f0-9]{20}\/code(?:\.editable)?\.tsx$/,
+  /^\/projects\/(?:studio|motion)-[a-f0-9]{20}\/code\.html$/,
 ];
 
 function allowedRoute(method: string, pathname: string): boolean {
@@ -76,12 +83,13 @@ function allowedRoute(method: string, pathname: string): boolean {
       pathname !== '/generate' &&
       pathname !== '/saas-promo' &&
       pathname !== '/trace-image' &&
+      pathname !== '/code-to-video' &&
       !pathname.endsWith('/cancel');
   }
   if (method === 'HEAD') return pathname.endsWith('/artifact') || /^\/assets\/asset-[a-f0-9]{64}$/.test(pathname) ||
-    /^\/audio\/audio-[a-f0-9]{64}$/.test(pathname);
+    /^\/audio\/audio-[a-f0-9]{64}$/.test(pathname) || /^\/code-videos\/codevideo-[a-f0-9]{24}\.mp4$/.test(pathname);
   if (method === 'POST') {
-    return pathname === '/projects' || pathname === '/generate' || pathname === '/saas-promo' || pathname === '/trace-image' ||
+    return pathname === '/projects' || pathname === '/generate' || pathname === '/saas-promo' || pathname === '/trace-image' || pathname === '/code-to-video' || pathname === '/code-to-video/jobs' ||
       /^\/storyboard\/(?:plan|preview|render)$/.test(pathname) || pathname === '/assets' || pathname === '/audio' || pathname === '/brand-kit' ||
       /^\/projects\/(?:studio|motion)-[a-f0-9]{20}\/bundle$/.test(pathname) ||
       /^\/projects\/(?:studio|motion)-[a-f0-9]{20}\/(?:beat-sync|particles|typography|vectorize|mockup|chart)(?:\/preview)?$/.test(pathname) ||
@@ -137,7 +145,7 @@ export function createStudioProxyRouter(options: StudioProxyOptions = {}): Route
       return;
     }
     const body = ['POST', 'PUT', 'PATCH'].includes(req.method) ? Buffer.from(JSON.stringify(req.body ?? {}), 'utf8') : null;
-    if (body && body.length > (route === '/audio' ? 3_000_000 : route === '/assets' ? 1_600_000 : 1_000_000)) {
+    if (body && body.length > (route === '/audio' ? 3_000_000 : route === '/assets' ? 1_600_000 : route === '/code-to-video' || route === '/code-to-video/jobs' ? 3_000_000 : 1_000_000)) {
       res.status(413).json({ error: 'Studio JSON payload too large' });
       return;
     }
@@ -162,6 +170,16 @@ export function createStudioProxyRouter(options: StudioProxyOptions = {}): Route
         targetQuery.set(key, value);
       }
     }
+    if (req.method === 'GET' && /^\/projects\/(?:studio|motion)-[a-f0-9]{20}\/(?:code\.html|code(?:\.editable)?\.tsx)$/.test(route)) {
+      const trigger = req.query.trigger;
+      if (trigger !== undefined) {
+        if (typeof trigger !== 'string' || !['autoplay', 'scroll', 'click', 'hover'].includes(trigger)) {
+          res.status(400).json({ error: 'Invalid Studio code trigger' });
+          return;
+        }
+        targetQuery.set('trigger', trigger);
+      }
+    }
     const targetPath = (req.baseUrl.endsWith('/studio') ? '/api/studio' : '/api/motion') + (route === '/' ? '' : route) + '?' + targetQuery.toString();
     const headers: Record<string, string> = {
       Authorization: 'Bearer ' + token,
@@ -172,7 +190,7 @@ export function createStudioProxyRouter(options: StudioProxyOptions = {}): Route
       headers['Content-Type'] = 'application/json';
       headers['Content-Length'] = String(body.length);
     }
-    if ((req.method === 'GET' || req.method === 'HEAD') && typeof req.headers.range === 'string' && req.headers.range.length <= 120 && route.endsWith('/artifact')) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && typeof req.headers.range === 'string' && req.headers.range.length <= 120 && (route.endsWith('/artifact') || /^\/code-videos\/codevideo-[a-f0-9]{24}\.mp4$/.test(route))) {
       headers.Range = req.headers.range;
     }
     const upstream = http.request({
@@ -180,7 +198,7 @@ export function createStudioProxyRouter(options: StudioProxyOptions = {}): Route
       path: targetPath, method: req.method, headers,
       // Event streams hold the connection open; every other route is bounded.
       timeout: route === '/events' ? 0 :
-        route === '/generate' || route === '/saas-promo' || route === '/trace-image' || route.endsWith('/bundle') ||
+        route === '/generate' || route === '/saas-promo' || route === '/trace-image' || route === '/code-to-video' || route.endsWith('/bundle') ||
         route.includes('/upscale') ||
         route === '/storyboard/plan' || route === '/storyboard/render' || route.endsWith('/revise') ||
         route.includes('/exports/') || route.endsWith('/vision-review') || route.endsWith('/vision-repair')

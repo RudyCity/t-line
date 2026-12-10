@@ -330,6 +330,82 @@ describe('T-Line Studio proxy and service authentication', () => {
     expect((await fetch(base + '/projects?workspace=one', { headers: { 'x-workspace-path': 'two' } })).status).toBe(400);
   });
 
+  it('proxies Code-to-Video and code-export routes with trigger forwarding and TSX body limit', async () => {
+    const serviceKey = 'b'.repeat(48);
+    const upstream = http.createServer((req, res) => {
+      req.on('data', () => {});
+      req.on('end', () => {
+        if (req.headers.authorization !== 'Bearer ' + serviceKey) {
+          res.writeHead(401); res.end(); return;
+        }
+        if (req.url?.includes('/artifact') || req.url?.includes('/code-videos/')) {
+          if (req.headers.range === 'bytes=0-3') {
+            res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Length': '4', 'Content-Range': 'bytes 0-3/8', 'Accept-Ranges': 'bytes' });
+            res.end(Buffer.from('MP4!'));
+            return;
+          }
+          res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': '8' });
+          res.end(Buffer.from('MP4!FILE'));
+          return;
+        }
+        res.writeHead(req.method === 'POST' ? 201 : 200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ url: req.url, workspace: req.headers['x-workspace-path'], bodyMethod: req.method }));
+      });
+    });
+    const upstreamPort = await listen(upstream);
+    const app = express();
+    app.use(express.json({ limit: '3mb' }));
+    app.use('/api/superagent/motion', createStudioProxyRouter({ upstreamPort, serviceToken: () => serviceKey,
+      isAuthorizedWorkspace: workspace => workspace === 'allowed-root' || workspace === 'one',
+      ensureTrust: async () => {},
+    }));
+    const server = http.createServer(app);
+    const port = await listen(server);
+    const base = 'http://127.0.0.1:' + port + '/api/superagent/motion';
+    const motionId = 'motion-' + 'a'.repeat(20);
+    const codeJobId = 'codejob-' + 'a'.repeat(24);
+    const codeVideoId = 'codevideo-' + 'a'.repeat(24);
+    const large = await fetch(base + '/code-to-video?workspace=allowed-root', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reactTsx: 'x'.repeat(1_100_000) }),
+    });
+    expect(large.status).toBe(201);
+    expect((await large.json()).url).toContain('/api/motion/code-to-video');
+    const createJob = await fetch(base + '/code-to-video/jobs?workspace=allowed-root', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reactTsx: 'export default () => null;' }),
+    });
+    expect(createJob.status).toBe(201);
+    expect((await fetch(base + '/code-to-video/jobs?workspace=allowed-root')).status).toBe(200);
+    const job = await fetch(base + '/code-to-video/jobs/' + codeJobId + '?workspace=allowed-root');
+    expect(job.status).toBe(200);
+    expect((await job.json()).url).toContain('/code-to-video/jobs/' + codeJobId);
+    const cancel = await fetch(base + '/code-to-video/jobs/' + codeJobId + '/cancel?workspace=allowed-root', { method: 'POST' });
+    expect(cancel.status).toBe(201);
+    const range = await fetch(base + '/code-videos/' + codeVideoId + '.mp4?workspace=allowed-root', { headers: { Range: 'bytes=0-3' } });
+    expect(range.status).toBe(206);
+    expect(range.headers.get('content-range')).toBe('bytes 0-3/8');
+    expect(Buffer.from(await range.arrayBuffer()).toString()).toBe('MP4!');
+    const head = await fetch(base + '/code-videos/' + codeVideoId + '.mp4?workspace=allowed-root', { method: 'HEAD' });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toBe('video/mp4');
+    const html = await fetch(base + '/projects/' + motionId + '/code.html?workspace=allowed-root&trigger=scroll');
+    expect(html.status).toBe(200);
+    expect((await html.json()).url).toContain('trigger=scroll');
+    const tsx = await fetch(base + '/projects/' + motionId + '/code.tsx?workspace=allowed-root&trigger=click');
+    expect(tsx.status).toBe(200);
+    expect((await tsx.json()).url).toContain('trigger=click');
+    const editable = await fetch(base + '/projects/' + motionId + '/code.editable.tsx?workspace=allowed-root&trigger=hover');
+    expect(editable.status).toBe(200);
+    expect((await editable.json()).url).toContain('trigger=hover');
+    expect((await fetch(base + '/projects/' + motionId + '/code.html?workspace=allowed-root&trigger=bogus')).status).toBe(400);
+    expect((await fetch(base + '/code-to-video?workspace=allowed-root')).status).toBe(404);
+    expect((await fetch(base + '/code-videos/' + codeVideoId + '.mp4?workspace=allowed-root', { method: 'POST' })).status).toBe(404);
+    expect((await fetch(base + '/code-to-video/jobs/codejob-short?workspace=allowed-root')).status).toBe(404);
+    expect((await fetch(base + '/code-videos/codevideo-XYZ.mp4?workspace=allowed-root')).status).toBe(404);
+    expect((await fetch(base + '/code-to-video/jobs?workspace=foreign')).status).toBe(403);
+  });
+
   it('fails closed without service metadata or for a forbidden proxy path', async () => {
     const app = express();
     app.use('/api/superagent/motion', createStudioProxyRouter({ serviceToken: () => null, isAuthorizedWorkspace: () => true }));
