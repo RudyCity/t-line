@@ -123,7 +123,7 @@ export function StudioTopBar({
             aria-expanded={creating}
             title="Create new project"
           >
-            <Plus size={11} className="text-cyan-400" /> New
+            <Plus size={11} className="text-cyan-400" /> New Project
           </button>
 
           <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
