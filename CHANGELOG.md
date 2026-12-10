@@ -1,3 +1,13 @@
+## [1.3.869] - 2026-12-10
+
+### Unified New Tab Menu, Studio Zoom, and Task Metadata
+
+- **New tab menu**: the `+` button in the tab bar (desktop `TabStrip` and mobile `AppHeader`) is now a single dropdown offering Browser, Studio, Terminal, SuperAgent Chat, and Terminal Grid. The Terminal item keeps the full shell picker (recent shells, `SHELL_OPTIONS` with availability/shortcut/default marker, custom shell path, optional initial command); the separate `NewTerminalButton` and scattered launcher buttons are removed.
+- **Studio display zoom**: new `useStudioZoom` hook applies a CSS zoom to the Studio tab root with zoom in/out/reset controls in the top bar and `Ctrl`/`+`/`-`/`0` shortcuts while a Studio tab is active (App-level terminal zoom is skipped for Studio tabs). Canvas stage, multitrack timeline, and layout-resize pointer math divide by the display zoom so hit-testing stays correct at any zoom level.
+- **Code-to-video proxy**: the Studio proxy now permits `/code-to-video` job creation, polling, and cancel, code-video MP4 artifact streaming (including Range), and project code (`.tsx`/`.editable.tsx`/`.html`) fetches with a validated trigger query param; the JSON body limit for code-to-video payloads rises to 3 MB.
+- **Assistant task metadata**: the assistant task proxy gains a `stats` action plus validated `priority` (`low|normal|high|urgent`) and `tags` (max 16, trimmed 1-32 chars, no control chars) on create, and validated list filters (`status`/`domain`/`priority`/`tag`). The draft API forwards priority/tags and fetches stats; `ActiveTasksBar` merges background tasks into the activity list with a total count, priority badges, and tag chips, and selecting one opens the Activity sidebar.
+- **Verification**: `tsc --noEmit` clean in frontend and backend; frontend related suites 71/71 (`NewTabMenu` 5/5, `useStudioZoom` 29/29, `StudioTab` 25/25, `ActiveTasksBar` 8/8, `AssistantTaskDraftApi` 4/4); backend `studioProxy` + `assistantTaskProxy` suites 12/12.
+
 ## [1.3.868] - 2026-12-10
 
 ### Interaction Graph Panel Reads as a Dock Strip
