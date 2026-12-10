@@ -1,3 +1,11 @@
+## [1.3.866] - 2026-12-10
+
+### Title Bar Window Controls Use Lucide Icons
+
+- **Consistent glyphs**: minimize, maximize/restore and close in the main header, the detached tab window and the pre-auth title bar now render Lucide `Minus`, `Square`/`Copy` and `X` at 14px instead of text glyphs (`—`, `▢`/`❐`, `✕`). Handlers, titles and button classes are unchanged.
+- **File length ratchet**: the `App.tsx` Lucide import is collapsed to one line, so the file shrinks and its baseline drops from 2559 to 2548 lines.
+- **Verification**: `tsc --noEmit` exit 0; full suites green - frontend 876/876, backend 24/24 + 20/20.
+
 ## [1.3.865] - 2026-12-10
 
 ### Force-Stop Dev Processes Before `tauri dev`
