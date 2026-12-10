@@ -191,4 +191,49 @@ describe('desktop assistant task fixed-action proxy', () => {
     expect((await fetch(allowed.base + '/not-a-task' + path)).status).toBe(400);
     expect(allowed.observed).toHaveLength(0);
   });
+  it('forwards list filters and stats, and validates priority/tags on create', async () => {
+    const { base, observed } = await fixture({ role: 'admin' });
+    const query = '?sessionId=session123&workspace=' + encodeURIComponent('D:/project');
+    const filtered = await fetch(base + query +
+      '&status=running&priority=urgent&tag=backend&q=login&limit=20&offset=5');
+    expect(filtered.status).toBe(200);
+    expect(observed[0].method).toBe('GET');
+    expect(observed[0].path).toContain('/api/assistant/tasks?');
+    expect(observed[0].path).toContain('status=running');
+    expect(observed[0].path).toContain('priority=urgent');
+    expect(observed[0].path).toContain('tag=backend');
+    expect(observed[0].path).toContain('q=login');
+    expect(observed[0].path).toContain('limit=20');
+    expect(observed[0].path).toContain('offset=5');
+    expect((await fetch(base + '/stats' + query)).status).toBe(200);
+    expect(observed[1].path).toContain('/api/assistant/tasks/stats?');
+    expect((await fetch(base + query + '&status=bogus')).status).toBe(400);
+    expect((await fetch(base + query + '&priority=bogus')).status).toBe(400);
+    expect(observed).toHaveLength(2);
+    const created = await fetch(base + query, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        goalId: 'goal', title: 'Ship fix', idempotencyKey: 'req-1', domain: 'coding',
+        priority: 'high', tags: ['backend', 'release'],
+        ownerId: 'forged', command: 'rm -rf *',
+      }),
+    });
+    expect(created.status).toBe(200);
+    expect(JSON.parse(observed[2].body)).toEqual({
+      goalId: 'goal', title: 'Ship fix', idempotencyKey: 'req-1', domain: 'coding',
+      priority: 'high', tags: ['backend', 'release'],
+    });
+    const badPriority = await fetch(base + query, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ goalId: 'goal', title: 'Bad', idempotencyKey: 'req-2', priority: 'critical' }),
+    });
+    expect(badPriority.status).toBe(400);
+    const badTags = await fetch(base + query, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ goalId: 'goal', title: 'Bad', idempotencyKey: 'req-3', tags: [''] }),
+    });
+    expect(badTags.status).toBe(400);
+    expect(observed).toHaveLength(3);
+  });
+
 });

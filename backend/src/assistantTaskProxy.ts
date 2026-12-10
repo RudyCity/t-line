@@ -24,7 +24,7 @@ export function createAssistantTaskProxy(
 
   type Action = 'list' | 'events' | 'inspect' | 'create' | 'cancel' |
     'run' | 'result' | 'prepare' | 'patch' | 'reconcile' |
-    'pause' | 'resume' | 'retry' | 'checkpoint';
+    'pause' | 'resume' | 'retry' | 'checkpoint' | 'stats';
   const forward = (action: Action) => async (req: Request, res: Response) => {
     const workspace = req.query.workspace;
     const sessionId = req.query.sessionId;
@@ -46,7 +46,9 @@ export function createAssistantTaskProxy(
     const body: Record<string, unknown> | undefined = action === 'create'
       ? { goalId: supplied?.goalId, title: supplied?.title,
           idempotencyKey: supplied?.idempotencyKey, ...(supplied?.domain !== undefined
-            ? { domain: supplied.domain } : {}) }
+            ? { domain: supplied.domain } : {}),
+          ...(supplied?.priority !== undefined ? { priority: supplied.priority } : {}),
+          ...(supplied?.tags !== undefined ? { tags: supplied.tags } : {}) }
       : (action === 'cancel' || action === 'run' || action === 'prepare' ||
           action === 'reconcile' || action === 'pause' || action === 'resume')
         ? { expectedRevision: supplied?.expectedRevision } :
@@ -66,6 +68,18 @@ export function createAssistantTaskProxy(
     if (action === 'create' && body?.domain !== undefined &&
         (typeof body.domain !== 'string' || !/^(general|research|analysis|planning|files|coding)$/.test(body.domain))) {
       res.status(400).json({ error: 'Unsupported assistant task domain' });
+      return;
+    }
+    if (action === 'create' && body?.priority !== undefined &&
+        (typeof body.priority !== 'string' || !/^(low|normal|high|urgent)$/.test(body.priority))) {
+      res.status(400).json({ error: 'Unsupported assistant task priority' });
+      return;
+    }
+    if (action === 'create' && body?.tags !== undefined &&
+        (!Array.isArray(body.tags) || body.tags.length > 16 ||
+         body.tags.some((tag: unknown) => typeof tag !== 'string' ||
+           tag.trim().length < 1 || tag.trim().length > 32 || /[\x00-\x1f\x7f]/.test(tag)))) {
+      res.status(400).json({ error: 'Invalid task tags' });
       return;
     }
     if ((action === 'run' || action === 'cancel' ||
@@ -99,6 +113,7 @@ export function createAssistantTaskProxy(
     }
     let route = '/api/assistant/tasks';
     if (action === 'events') route += '/events';
+    if (action === 'stats') route += '/stats';
     if (hasId) route += '/' + taskId;
     if (action === 'cancel' || action === 'run' || action === 'result' ||
         action === 'prepare' || action === 'patch' || action === 'reconcile' ||
@@ -110,7 +125,28 @@ export function createAssistantTaskProxy(
       res.status(400).json({ error: 'Invalid event cursor' });
       return;
     }
+    const listFilters: Array<[string, RegExp | null]> = action === 'list' ? [
+      ['status', /^(queued|paused|planning|awaiting_approval|running|completed|failed|cancelled|interrupted|reconcile_required)$/],
+      ['domain', /^(general|research|analysis|planning|files|coding)$/],
+      ['priority', /^(low|normal|high|urgent)$/],
+      ['tag', null],
+      ['q', null],
+      ['limit', /^\d{1,6}$/],
+      ['offset', /^\d{1,15}$/],
+    ] : [];
+    for (const [name, pattern] of listFilters) {
+      const value = req.query[name];
+      if (value !== undefined && (typeof value !== 'string' ||
+          (pattern !== null && !pattern.test(value)) || value.length > 256)) {
+        res.status(400).json({ error: 'Invalid task filter' });
+        return;
+      }
+    }
     const query = new URLSearchParams({ sessionId, workspace });
+    for (const [name] of listFilters) {
+      const value = req.query[name];
+      if (typeof value === 'string') query.set(name, value);
+    }
     if (action === 'events' && typeof cursor === 'string') query.set('cursor', cursor);
     const method = action === 'create' || action === 'cancel' || action === 'run' ||
       action === 'prepare' || action === 'reconcile' || action === 'pause' ||
@@ -143,6 +179,7 @@ export function createAssistantTaskProxy(
     upstream.end();
   };
   router.get('/', forward('list'));
+  router.get('/stats', forward('stats'));
   router.get('/events', forward('events'));
   router.get('/:taskId', forward('inspect'));
   router.get('/:taskId/result', forward('result'));

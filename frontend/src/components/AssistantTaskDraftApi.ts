@@ -2,9 +2,22 @@ export type AssistantTaskDomain = 'general' | 'research' | 'analysis' | 'plannin
 export type AssistantTaskDomainDescriptor = {
   id: AssistantTaskDomain; label: string; description: string; patchPreview: boolean;
 };
+export type AssistantTaskPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type AssistantTaskListFilter = {
+  status?: string; domain?: AssistantTaskDomain; priority?: AssistantTaskPriority;
+  tag?: string; q?: string; limit?: number; offset?: number;
+};
+export type AssistantTaskStats = {
+  total: number;
+  byStatus: Record<string, number>;
+  byDomain: Record<string, number>;
+  byPriority: Record<string, number>;
+  events: number; nextEventSeq: number;
+  capacity: { tasks: number; events: number };
+};
 export type AssistantDraftTask = {
   taskId: string; goalId: string; title: string; domain?: AssistantTaskDomain;
-  status: string; revision: number;
+  status: string; revision: number; priority?: AssistantTaskPriority; tags?: string[];
   createdAt: number; updatedAt: number; evidenceIds: string[]; retryOfTaskId?: string;
 };
 export type AssistantTaskTransitionEvent = {
@@ -45,19 +58,36 @@ async function request<T>(route: string, auth: () => Record<string, string>,
   if (!response.ok || json.error) throw new Error(json.error || 'Task journal unavailable');
   return json;
 }
+const listQuery = (workspace: string, sessionId: string, filter?: AssistantTaskListFilter) => {
+  const query = new URLSearchParams(contextQuery(workspace, sessionId));
+  if (filter && filter.status) query.set('status', filter.status);
+  if (filter && filter.domain) query.set('domain', filter.domain);
+  if (filter && filter.priority) query.set('priority', filter.priority);
+  if (filter && filter.tag) query.set('tag', filter.tag);
+  if (filter && filter.q) query.set('q', filter.q);
+  if (filter && filter.limit !== undefined) query.set('limit', String(filter.limit));
+  if (filter && filter.offset !== undefined) query.set('offset', String(filter.offset));
+  return query.toString();
+};
+
 export const getAssistantDrafts = (workspace: string, sessionId: string,
-  auth: () => Record<string, string>, signal?: AbortSignal) =>
+  auth: () => Record<string, string>, signal?: AbortSignal, filter?: AssistantTaskListFilter) =>
   request<{ success: boolean; tasks: AssistantDraftTask[]; executionEnabled: boolean;
     liveTaskIds: string[]; unverifiedTaskIds: string[]; executionPolicy: string;
     supportedModes?: string[]; domains?: AssistantTaskDomainDescriptor[] }>(
-    base + '?' + contextQuery(workspace, sessionId), auth, {}, signal);
+    base + '?' + listQuery(workspace, sessionId, filter), auth, {}, signal);
+
+export const getAssistantTaskStats = (workspace: string, sessionId: string,
+  auth: () => Record<string, string>, signal?: AbortSignal) =>
+  request<{ success: boolean; sessionId: string; stats: AssistantTaskStats }>(
+    base + '/stats?' + contextQuery(workspace, sessionId), auth, {}, signal);
 
 export const addAssistantDraft = (workspace: string, sessionId: string,
   title: string, auth: () => Record<string, string>, idempotencyKey: string,
-  domain: AssistantTaskDomain = 'analysis') =>
+  domain: AssistantTaskDomain = 'analysis', options?: { priority?: AssistantTaskPriority; tags?: string[] }) =>
   request<{ success: boolean; task: AssistantDraftTask; executionEnabled: boolean }>(
     base + '?' + contextQuery(workspace, sessionId), auth, {
-      method: 'POST', body: JSON.stringify({ title, goalId: idempotencyKey, idempotencyKey, domain }),
+      method: 'POST', body: JSON.stringify({ title, goalId: idempotencyKey, idempotencyKey, domain, ...(options?.priority ? { priority: options.priority } : {}), ...(options?.tags ? { tags: options.tags } : {}) }),
     });
 
 const taskPath = (workspace: string, sessionId: string, taskId: string, action: string) =>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Terminal } from 'lucide-react';
 import { SubAgentItem } from './SubAgentTerminalModal';
+import type { AssistantDraftTask, AssistantTaskStats } from './AssistantTaskDraftApi';
 
 export interface ChecklistTaskItem {
   id?: string;
@@ -23,6 +24,9 @@ interface ActiveTasksBarProps {
   subagents: SubAgentItem[];
   procs: ProcessItem[];
   checklistTasks: ChecklistTaskItem[];
+  backgroundTasks?: AssistantDraftTask[];
+  backgroundStats?: AssistantTaskStats | null;
+  onSelectBackgroundTask?: (task: AssistantDraftTask) => void;
   onSelectSubAgent: (subagent: SubAgentItem) => void;
   onSelectProc?: (proc: ProcessItem) => void;
 }
@@ -30,12 +34,16 @@ interface ActiveTasksBarProps {
 type TimelineItem =
   | { key: string; kind: 'subagent'; data: SubAgentItem }
   | { key: string; kind: 'task'; data: ChecklistTaskItem; isInProgress: boolean }
-  | { key: string; kind: 'proc'; data: ProcessItem };
+  | { key: string; kind: 'proc'; data: ProcessItem }
+  | { key: string; kind: 'background'; data: AssistantDraftTask };
 
 export function ActiveTasksBar({
   subagents = [],
   procs = [],
   checklistTasks = [],
+  backgroundTasks = [],
+  backgroundStats = null,
+  onSelectBackgroundTask,
   onSelectSubAgent,
   onSelectProc,
 }: ActiveTasksBarProps) {
@@ -67,6 +75,14 @@ export function ActiveTasksBar({
     items.push({ key: `task-${t.id || idx}`, kind: 'task', data: t, isInProgress });
   });
 
+  const terminalBackgroundStatuses = new Set(['completed', 'failed', 'cancelled']);
+  const activeBackgroundTasks = backgroundTasks.filter(t =>
+    !terminalBackgroundStatuses.has((t.status || '').toLowerCase()));
+
+  activeBackgroundTasks.forEach(t => {
+    items.push({ key: `bg-${t.taskId}`, kind: 'background', data: t });
+  });
+
   activeProcs.forEach(p => {
     items.push({ key: `proc-${p.pid}`, kind: 'proc', data: p });
   });
@@ -90,6 +106,11 @@ export function ActiveTasksBar({
           <div className="flex items-center gap-1.5 font-bold uppercase text-[10px] tracking-wide text-[var(--text-main)]">
             <span className="text-[var(--color-primary)] font-mono">TASKS</span>
             <span className="text-[var(--text-muted)] font-mono font-normal">({items.length})</span>
+            {backgroundStats && (
+              <span className="text-[var(--text-muted)] font-mono font-normal">
+                · {backgroundStats.total} total
+              </span>
+            )}
             <span className="text-[var(--text-muted)] font-normal group-hover:text-[var(--color-primary)] text-[9px] bg-[var(--bg-card)] border border-[var(--border-color)] px-1.5 py-0.2 rounded transition">
               {isExpanded ? '[-] collapse' : '[+] expand'}
             </span>
@@ -136,6 +157,33 @@ export function ActiveTasksBar({
                   <span className={item.isInProgress ? 'text-[var(--text-main)] font-medium truncate' : 'text-[var(--text-muted)] truncate'}>
                     {item.data.text}
                   </span>
+                </div>
+              )}
+
+              {item.kind === 'background' && (
+                <div
+                  onClick={() => onSelectBackgroundTask?.(item.data)}
+                  className="flex items-center justify-between w-full hover:text-[var(--color-primary)] cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0 pr-2">
+                    <span className="text-[var(--color-primary)] font-bold shrink-0">[BG]:</span>
+                    <span className="text-[var(--text-main)] font-medium truncate">
+                      {item.data.title}
+                    </span>
+                    <span className="text-[var(--text-muted)] text-[10px] shrink-0">
+                      {item.data.status}
+                    </span>
+                    {(item.data.priority === 'urgent' || item.data.priority === 'high') && (
+                      <span className="text-[10px] text-amber-300 bg-amber-950/40 px-1.5 py-0.2 rounded border border-amber-500/40 shrink-0">
+                        {item.data.priority}
+                      </span>
+                    )}
+                    {item.data.tags?.slice(0, 3).map(tag => (
+                      <span key={tag} className="text-[10px] text-[var(--text-muted)] bg-[var(--bg-card)] border border-[var(--border-color)] px-1.5 py-0.2 rounded shrink-0">
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
 
