@@ -11,11 +11,30 @@
  * transparent WebView2 window recompositing with backdrop-filter blurs while
  * idle. Flattening them costs no information: state stays visible through
  * colour, text and icons.
+ *
+ * Genuinely transient indicators (a spinner that is only mounted while work
+ * is running) opt out of the OS gate via the `.motion-transient` class: they
+ * are not ambient decoration, and flattening them would hide live state.
+ * The low-power switch still flattens everything, transient or not.
  */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *:not(.motion-transient),
+  *:not(.motion-transient)::before,
+  *:not(.motion-transient)::after,
+  *:not(.motion-transient *) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media not (prefers-reduced-motion: reduce) {
+  html[data-calm-motion="off"] *,
+  html[data-calm-motion="off"] *::before,
+  html[data-calm-motion="off"] *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
