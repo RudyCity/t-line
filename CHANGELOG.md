@@ -1,3 +1,12 @@
+## [1.3.857] - 2026-12-10
+
+### All Text Is Selectable Again
+
+- **Selection blockers removed everywhere**: the Tailwind `select-none` utility (46 occurrences across 34 files), `user-select: none` declarations in `layout.css` / `components.css` / `context-menu.css` and embedded `<style>` blocks (`DiffViewerTab`, `GitChanges`, `SidebarContentPanel`), and the inline `userSelect: 'none'` style in `Modals` are gone. Labels, buttons, badges, timeline clips, canvas overlays, menus and terminal chrome can now be blocked, selected and copied like any other text.
+- **Safety net**: `styles/base.css` now defaults `* { user-select: text }`, so a stray blocker cannot silently win again. The one deliberate exception is the transient `body.is-resizing` guard (layout.css + base.css mirror, plus the JS `body.style.userSelect` guards in sidebar/tab/history resizing), which suppresses selection only while a panel is being dragged or resized and is always reset on pointer-up.
+- **Rule + guard**: `AGENTS.md` gains the mandatory "Text Selection Is Always On" section, and `TextSelectionGuard.test.tsx` fails on any new permanent blocker outside the resize-guard stylesheets.
+- **Verification**: `TextSelectionGuard` green; `tsc --noEmit` exit 0; frontend build exit 0.
+
 ## [1.3.856] - 2026-12-10
 
 ### Studio Header Text Slimmed
