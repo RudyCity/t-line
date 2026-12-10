@@ -32,11 +32,11 @@ interface Props {
 }
 
 const item =
-  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[10px] leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
 const sizeItem =
   'flex flex-col items-start gap-0.5 rounded border px-2 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
 const primaryItem =
-  'mt-1 flex w-full items-center justify-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-2 py-1.5 text-[11px] font-bold text-zinc-950 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
+  'mt-1 flex w-full items-center justify-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-2 py-1.5 text-[10px] leading-4 font-bold text-zinc-950 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 const sectionLabel =
   'px-2 pb-1 pt-1.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-zinc-500';
 
@@ -195,7 +195,7 @@ export function StudioHeaderMenu({
         title="Render, layout, supervisor and workspace diagnostics"
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <MoreHorizontal size={15} />
+        <MoreHorizontal size={13} />
         {recoveryActive && (
           <span
             aria-hidden="true"
@@ -241,7 +241,7 @@ export function StudioHeaderMenu({
                       : ' border-transparent text-zinc-300 hover:bg-[#1c2030]')
                   }
                 >
-                  <span className="flex w-full items-center gap-1 text-[11px] font-medium">
+                  <span className="flex w-full items-center gap-1 text-[10px] leading-4 font-medium">
                     {option.id}
                     {active && <Check size={10} className="ml-auto text-cyan-300" />}
                   </span>
@@ -264,7 +264,7 @@ export function StudioHeaderMenu({
             }}
             className={primaryItem}
           >
-            <Film size={12} className="stroke-[2.5]" />
+            <Film size={11} className="stroke-[2.5]" />
             <span>Render MP4</span>
           </button>
 
@@ -290,9 +290,9 @@ export function StudioHeaderMenu({
                   }}
                   className={item + (active ? ' bg-cyan-500/10 text-cyan-200' : ' text-zinc-300 hover:bg-[#1c2030]')}
                 >
-                  <Icon size={12} className={active ? 'text-cyan-300' : 'text-zinc-500'} />
+                  <Icon size={11} className={active ? 'text-cyan-300' : 'text-zinc-500'} />
                   <span className="flex-1">{layout.label}</span>
-                  {active && <Check size={12} className="text-cyan-300" />}
+                  {active && <Check size={11} className="text-cyan-300" />}
                 </button>
               );
             })}
@@ -324,7 +324,7 @@ export function StudioHeaderMenu({
               {supervisedRender && <Check size={9} />}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px]">FIFO supervisor</span>
+              <span className="block text-[10px] leading-4">FIFO supervisor</span>
               <span className="mt-0.5 block text-[10px] text-zinc-500">
                 {supervisor ? 'Queued renders wait for the external supervisor' : 'No supervisor status available'}
               </span>
@@ -336,7 +336,7 @@ export function StudioHeaderMenu({
           <p className={sectionLabel}>Workspace</p>
           <div role="group" aria-label="Workspace status">
             {statusRows.length === 0 ? (
-              <p className="px-2 py-1.5 text-[11px] text-zinc-500">No workspace telemetry</p>
+              <p className="px-2 py-1.5 text-[10px] leading-4 text-zinc-500">No workspace telemetry</p>
             ) : (
               statusRows.map(row => (
                 <div
@@ -345,7 +345,7 @@ export function StudioHeaderMenu({
                   aria-disabled="true"
                   tabIndex={-1}
                   title={row.title}
-                  className="flex items-baseline justify-between gap-3 rounded px-2 py-1 text-[11px]"
+                  className="flex items-baseline justify-between gap-3 rounded px-2 py-1 text-[10px] leading-4"
                 >
                   <span className="text-zinc-500">{row.label}</span>
                   <span

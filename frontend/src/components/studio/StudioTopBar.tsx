@@ -40,9 +40,9 @@ interface Props {
   onLayoutPreset?: (preset: 'default' | 'cinema' | 'timeline') => void;
 }
 
-const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 text-xs leading-4 text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
-const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-2.5 py-1 text-xs leading-4 font-medium text-zinc-200 transition-all hover:bg-[#232736] hover:border-cyan-500/50 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
-const exportActionBtn = 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3 py-1 text-xs leading-4 font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
+const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 text-[11px] leading-4 text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
+const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-2.5 py-1 text-[11px] leading-4 font-medium text-zinc-200 transition-all hover:bg-[#232736] hover:border-cyan-500/50 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+const exportActionBtn = 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3 py-1 text-[11px] leading-4 font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 const primary = exportActionBtn;
 
 export function StudioTopBar({
@@ -79,13 +79,13 @@ export function StudioTopBar({
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222533] bg-[#0e1017] px-3 py-1 shadow-sm select-none">
         <div className="flex min-w-0 items-center gap-3">
           {project && (
-            <span className="rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300 shadow-inner">
+            <span className="rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2 py-0.5 font-mono text-[9px] leading-4 font-bold text-cyan-300 shadow-inner">
               r{project.revision}
             </span>
           )}
 
           {project && (
-            <span className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 font-mono text-[10px] text-zinc-300 md:inline-block">
+            <span className="hidden rounded-md border border-[#2a2d3d] bg-[#161822] px-2 py-0.5 font-mono text-[9px] leading-4 text-zinc-300 md:inline-block">
               {project.composition.width}×{project.composition.height} · {Math.round(project.composition.fps.numerator / project.composition.fps.denominator)}fps
             </span>
           )}
@@ -114,7 +114,7 @@ export function StudioTopBar({
             aria-label="Refresh Studio projects"
             title="Refresh Studio projects"
           >
-            <RefreshCw size={12} className={busy ? 'animate-spin text-cyan-400' : ''} />
+            <RefreshCw size={11} className={busy ? 'animate-spin text-cyan-400' : ''} />
           </button>
 
           <button
@@ -123,7 +123,7 @@ export function StudioTopBar({
             aria-expanded={creating}
             title="Create new project"
           >
-            <Plus size={12} className="text-cyan-400" /> New
+            <Plus size={11} className="text-cyan-400" /> New
           </button>
 
           <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
@@ -136,7 +136,7 @@ export function StudioTopBar({
             onClick={onUndo}
             title="Undo (Ctrl+Z)"
           >
-            <Undo2 size={12} />
+            <Undo2 size={11} />
           </button>
 
           <button
@@ -146,7 +146,7 @@ export function StudioTopBar({
             onClick={onRedo}
             title="Redo (Ctrl+Y)"
           >
-            <Redo2 size={12} />
+            <Redo2 size={11} />
           </button>
 
           <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
@@ -177,7 +177,7 @@ export function StudioTopBar({
             if (projectName.trim()) onCreateProject();
           }}
         >
-          <label className="text-xs font-medium text-[var(--text-main)]" htmlFor="motion-name">
+          <label className="text-[11px] leading-4 font-medium text-[var(--text-main)]" htmlFor="motion-name">
             Project name
           </label>
           <input
@@ -194,7 +194,7 @@ export function StudioTopBar({
             Create project
           </button>
           <button className={action} type="button" onClick={onCancelCreating} aria-label="Cancel project creation">
-            <X size={13} />
+            <X size={11} />
           </button>
         </form>
       )}
