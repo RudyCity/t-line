@@ -1,3 +1,11 @@
+## [1.3.855] - 2026-12-10
+
+### Studio Header Slimmed Again
+
+- **Still too tall**: the Studio top bar measured 59px because the header carried `px-5 py-3` (12px top/bottom) around 34px controls (`py-2` selects/buttons and a 34px overflow kebab), so the padding reduction never reached the rendered bar.
+- **Slimmer bar**: header is now `px-3 py-1` (4px top/bottom, 12px sides), the project picker, action buttons and the gradient export button drop to `py-1` with `leading-4` (26px tall), and the overflow kebab shrinks from 34px to 26px. The create-project form row gets the same `px-3 py-1` treatment, and the overflow menu max-height follows the shorter bar (`100vh-48px`).
+- **Verification**: `tsc --noEmit` exit 0; `StudioTab` 22/22 and `StudioHeaderMenu` 15/15; frontend build exit 0. Headless Chrome geometry on the top-bar preview harness at 1280px: header 36px tall (was 59px), padding 4px/4px/12px, tallest controls 26px.
+
 ## [1.3.854] - 2026-12-10
 
 ### Tauri Dev Recovers From a Stale Backend Instead of Dead-Ending
