@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "t-line",
-  "version": "1.3.853",
+  "version": "1.3.854",
   "identifier": "com.tline.manager",
   "build": {
     "frontendDist": "../../frontend/dist",
     "devUrl": "http://localhost:5773",
-    "beforeDevCommand": "bun run copy-assets && bun --cwd ../frontend dev",
+    "beforeDevCommand": "bun ../scripts/free-dev-ports.cjs && bun run copy-assets && bun --cwd ../frontend dev",
     "beforeBuildCommand": "bun --cwd ../backend build && bun --cwd ../frontend build && bun run copy-assets"
   },
   "app": {

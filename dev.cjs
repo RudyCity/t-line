@@ -1,4 +1,4 @@
-const { spawn } = require('child_process');
+const { spawn, execSync } = require('child_process');
 const net = require('net');
 const http = require('http');
 
@@ -215,11 +215,45 @@ async function main() {
     if (exiting) return;
     exiting = true;
     for (const proc of processes) {
-      try {
-        proc.kill();
-      } catch (e) {}
+      killProcessTree(proc);
     }
+    // Belt and braces: a `bun --watch` grandchild can outlive its wrapper even
+    // after a tree kill (e.g. the wrapper was already gone). Sweep the dev
+    // ports so the next run never inherits an orphaned backend on 5779 — the
+    // Rust shell refuses to attach to (or kill) an unverified occupant, which
+    // is exactly how `tauri dev` used to dead-end on the error page.
+    sweepDevPorts();
     process.exit(code || 0);
+  }
+
+  /**
+   * Kill a spawned child and its whole tree. On Windows the children are
+   * spawned through a shell (`shell: true`), so `proc.kill()` only signals
+   * the `bun` wrapper and leaves `bun --watch src/server.ts` orphaned.
+   */
+  function killProcessTree(proc) {
+    if (!proc || proc.pid == null) return;
+    try {
+      if (process.platform === 'win32') {
+        execSync(`taskkill /PID ${proc.pid} /T /F`, { stdio: 'ignore' });
+      } else {
+        process.kill(-proc.pid, 'SIGTERM');
+      }
+    } catch (e) {
+      try { proc.kill(); } catch (err) {}
+    }
+  }
+
+  /** Terminate whatever still listens on the dev ports (best effort). */
+  function sweepDevPorts() {
+    if (process.platform !== 'win32') return;
+    for (const port of [5779, 5773]) {
+      for (const pid of listWindowsListenerPids(port)) {
+        try {
+          execSync(`taskkill /PID ${pid} /T /F`, { stdio: 'ignore' });
+        } catch (e) {}
+      }
+    }
   }
 
   process.on('SIGINT', () => handleExit(0));
