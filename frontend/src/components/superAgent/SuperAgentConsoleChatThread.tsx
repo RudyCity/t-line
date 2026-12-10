@@ -136,7 +136,7 @@ export function SuperAgentConsoleChatThread({
             >
             {/* Infinite scroll: loading older messages indicator */}
             {hasMore ? (
-              <div className="flex items-center justify-center py-2 gap-2 text-[var(--text-muted)] text-xs select-none">
+              <div className="flex items-center justify-center py-2 gap-2 text-[var(--text-muted)] text-xs ">
                 {loadingMore ? (
                   <>
                     <RefreshCw className="motion-transient w-3.5 h-3.5 animate-spin text-[var(--color-primary)]" />
@@ -152,7 +152,7 @@ export function SuperAgentConsoleChatThread({
                 )}
               </div>
             ) : messages.length > 0 ? (
-              <div className="flex items-center justify-center py-2 gap-2 text-[var(--text-muted)]/70 text-[10px] font-sans select-none">
+              <div className="flex items-center justify-center py-2 gap-2 text-[var(--text-muted)]/70 text-[10px] font-sans ">
                 <span className="w-1 h-1 rounded-full bg-[var(--border-color)]" />
                 <span>Beginning of conversation history</span>
                 <span className="w-1 h-1 rounded-full bg-[var(--border-color)]" />
@@ -234,7 +234,7 @@ export function SuperAgentConsoleChatThread({
                 setShowScrollBottomBtn(false);
                 chatEndRef.current?.scrollIntoView({ behavior: 'instant' as ScrollBehavior });
               }}
-              className="absolute bottom-16 right-6 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-primary)] text-white  text-xs font-sans hover:opacity-90 transition-all select-none cursor-pointer"
+              className="absolute bottom-16 right-6 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-primary)] text-white text-xs font-sans hover:opacity-90 transition-all cursor-pointer"
               title="Jump to latest message"
             >
               <ArrowDown className="w-3.5 h-3.5" />

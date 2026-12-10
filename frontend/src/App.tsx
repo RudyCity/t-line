@@ -1197,7 +1197,7 @@ export default function App() {
       const shell = shellForDigit(digit);
       if (shell) openTerminal('Shell', panelWorkspace?.path || workspaces[0]?.path || '', shell);
     },
-  });  const handleMinimize = async () => {
+  }); const handleMinimize = async () => {
     if ((window as any).electron) {
       (window as any).electron.minimize();
     } else if ((window as any).__TAURI__) {
@@ -1611,7 +1611,7 @@ export default function App() {
       <div className="relative w-full h-full">
         {((window as any).electron || (window as any).__TAURI__) && (
           <div 
-            className="absolute top-0 left-0 right-0 h-8 flex justify-end items-center px-4 z-50 select-none"
+            className="absolute top-0 left-0 right-0 h-8 flex justify-end items-center px-4 z-50 "
             data-tauri-drag-region
           >
             <div className="window-controls flex items-center gap-0.5" style={{ WebkitAppRegion: 'no-drag' } as any}>
@@ -2278,7 +2278,7 @@ export default function App() {
 
                 if (activeTab.isDetached) {
                   return (
-                    <div className="relative w-full h-full overflow-hidden select-none pointer-events-none">
+                    <div className="relative w-full h-full overflow-hidden pointer-events-none">
                       {/* Blurred terminal/editor beneath the overlay */}
                       <div className="w-full h-full filter blur-[1.5px] opacity-30">
                         {tabElement}

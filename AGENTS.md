@@ -33,6 +33,15 @@ This document defines style guidelines, behavioral constraints, and coding stand
 
 ---
 
+## Text Selection Is Always On — Mandatory (2026-12-10)
+
+- **All text in T-Line must be selectable/blockable by the user.** Never ship a permanent selection blocker: no Tailwind `select-none`, no `user-select: none` / `-webkit-user-select: none` in stylesheets or embedded `<style>` blocks, and no inline `userSelect: 'none'` styles — in any surface (chrome, sidebars, tabs, Studio panels/timeline, modals, menus, terminals, diffs, chat). Labels, buttons, badges, timeline clips and canvas overlays are text too; if the user can see it, the user can select and copy it.
+- **Safety net, not a license.** `frontend/src/styles/base.css` sets `* { user-select: text }` so a stray blocker cannot silently win. Do not rely on it to reintroduce blockers in components — remove the blocker at the source instead.
+- **One deliberate exception: transient drag/resize guards.** While a panel is being dragged or resized, selection may be suppressed so text does not highlight mid-drag: the `body.is-resizing` rule in `frontend/src/styles/layout.css` (mirrored in `base.css`) and JS guards such as `document.body.style.userSelect = 'none'` in `useSidebarResize` / `useTabUiHandlers` / `GitHistory`. These must always be reset on pointer-up/cleanup, must never become permanent, and must never be copied onto static UI. Drag interactions themselves must keep working via pointer handlers (`preventDefault` / pointer capture), not via permanent `user-select: none`.
+- **Regression guard**: `frontend/src/components/__tests__/TextSelectionGuard.test.tsx` fails on any `select-none`, inline `userSelect: 'none'`, or `user-select: none` outside the two resize-guard stylesheets, and on removal of the `base.css` safety net or the `layout.css` resize guard. Add an exception only for a real transient state, with a comment explaining it.
+
+---
+
 ## Studio Desktop Editor & Unified Assistant Control — Mandatory (2026-10-27)
 
 - **T-Line is a desktop client, not a public MCP tool server**. SuperAgent Core/CLI remains the independently accessible agent runtime and tool provider; do not create another T-Line tool gateway.

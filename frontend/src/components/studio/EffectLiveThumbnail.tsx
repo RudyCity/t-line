@@ -14,7 +14,7 @@ export function EffectLiveThumbnail({
   const v = getEffectVisualType(effect);
 
   return (
-    <div className="relative h-20 w-full overflow-hidden rounded-md bg-[#07090f] border border-[#1b1f2d] flex items-center justify-center select-none group-hover:border-cyan-500/40 transition-all">
+    <div className="relative h-20 w-full overflow-hidden rounded-md bg-[#07090f] border border-[#1b1f2d] flex items-center justify-center group-hover:border-cyan-500/40 transition-all">
       {/* Studio Canvas Stage Background Grid */}
       <div
         className="absolute inset-0 opacity-15 pointer-events-none"

@@ -182,7 +182,7 @@ export function SuperAgentSidebar({
   const chainNodes = chainInfo?.nodes || [];
 
   return (
-    <div className="w-full bg-[var(--bg-sidebar)] border-l border-[var(--border-color)] flex flex-col h-full font-sans select-none overflow-hidden shrink-0">
+    <div className="w-full bg-[var(--bg-sidebar)] border-l border-[var(--border-color)] flex flex-col h-full font-sans overflow-hidden shrink-0">
       {/* Sleek Minimal Header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-[var(--border-color)]/70 bg-[var(--bg-sidebar)]/80 backdrop-blur-sm shrink-0">
         <div className="flex items-center gap-2">

@@ -571,7 +571,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         {/* Image Viewer Area */}
         <div 
           ref={imageContainerRef}
-          className="flex-1 flex flex-col items-center justify-center p-4 overflow-auto select-none relative"
+          className="flex-1 flex flex-col items-center justify-center p-4 overflow-auto relative"
           style={{ background: 'var(--bg-main)' }}
         >
           {/* Zoom Controls Overlay */}
@@ -853,7 +853,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         </div>
 
         {/* Audio Player Card */}
-        <div className="flex-1 flex flex-col items-center justify-center p-6 bg-[var(--bg-main)] select-none">
+        <div className="flex-1 flex flex-col items-center justify-center p-6 bg-[var(--bg-main)] ">
           {audioError ? (
             <div className="flex flex-col items-center justify-center p-8 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] text-center max-w-md shadow-xl">
               <div className="p-3 rounded-full bg-amber-500/10 text-amber-500 mb-3 border border-amber-500/20">
@@ -951,7 +951,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         </div>
 
         {/* Binary Warning Content */}
-        <div className="flex-1 flex flex-col items-center justify-center p-8 bg-[var(--bg-main)] select-none text-center">
+        <div className="flex-1 flex flex-col items-center justify-center p-8 bg-[var(--bg-main)] text-center">
           <div className="p-4 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] mb-4 animate-pulse">
             <File size={32} />
           </div>

@@ -61,7 +61,6 @@ export function WorkspaceSwitcher({
           opacity: 0.4;
           font-size: 0.65rem;
           flex-shrink: 0;
-          user-select: none;
         }
         .ws-pill {
           display: inline-flex;

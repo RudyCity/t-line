@@ -501,7 +501,7 @@ export const ShortcutHelpModal: React.FC<ShortcutHelpModalProps> = ({ show, onCl
                             {k}
                           </kbd>
                           {ki < sc.keys.length - 1 && (
-                            <span style={{ color: 'var(--text-muted)', fontSize: '11px', userSelect: 'none' }}>+</span>
+                            <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>+</span>
                           )}
                         </React.Fragment>
                       ))}

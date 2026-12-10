@@ -139,7 +139,7 @@ function CollapsibleProcessBlock({
         type="button"
         onClick={handleToggle}
         aria-expanded={expanded}
-        className="w-full text-left flex items-center gap-2 py-1 px-1.5 rounded hover:bg-[var(--surface-overlay-hover)] cursor-pointer transition-colors text-[var(--text-muted)] hover:text-[var(--text-main)] select-none group"
+        className="w-full text-left flex items-center gap-2 py-1 px-1.5 rounded hover:bg-[var(--surface-overlay-hover)] cursor-pointer transition-colors text-[var(--text-muted)] hover:text-[var(--text-main)] group"
       >
         <span className="shrink-0 text-[var(--color-primary)]">
           {expanded ? (

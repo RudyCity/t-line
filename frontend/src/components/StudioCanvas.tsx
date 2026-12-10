@@ -159,7 +159,7 @@ export function StudioCanvas({
         // A lost capture without an up event must never commit an incomplete drag.
         if (gesture.current?.pointerId === event.pointerId) finish(event, false);
       }}
-      className="block max-h-full select-none rounded shadow-2xl"
+      className="block max-h-full rounded shadow-2xl"
       onContextMenu={event => onCanvasContextMenu?.(event)}
       style={{ aspectRatio: scene.width + '/' + scene.height, touchAction: 'none' }}>
       <rect width={scene.width} height={scene.height} fill={scene.background} />

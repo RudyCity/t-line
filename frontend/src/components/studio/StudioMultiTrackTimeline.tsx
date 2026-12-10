@@ -467,7 +467,7 @@ export function StudioMultiTrackTimeline({
 
   return (
     <div
-      className="flex h-full w-full flex-col bg-[#0b0c10] text-zinc-100 border-t border-[#222533] select-none"
+      className="flex h-full w-full flex-col bg-[#0b0c10] text-zinc-100 border-t border-[#222533] "
       role="region"
       aria-label="Multi-track timeline"
       data-workspace={workspacePath}
@@ -659,7 +659,7 @@ export function StudioMultiTrackTimeline({
                 <div
                   key={m.frame}
                   style={{ left: `${m.frame * pixelsPerFrame}px` }}
-                  className="absolute top-0 bottom-0 border-l border-[#26293a] pl-1 text-[9px] font-mono text-zinc-500 select-none pointer-events-none"
+                  className="absolute top-0 bottom-0 border-l border-[#26293a] pl-1 text-[9px] font-mono text-zinc-500 pointer-events-none"
                 >
                   {m.label}
                 </div>
@@ -745,7 +745,7 @@ export function StudioMultiTrackTimeline({
                           left: `${left}px`,
                           width: `${width}px`,
                         }}
-                        className={`group absolute top-2 bottom-2 rounded-md border px-2.5 py-1.5 flex items-center justify-between text-xs cursor-move transition-all shadow-[var(--r-ui-shadow-sm)] select-none ${
+                        className={`group absolute top-2 bottom-2 rounded-md border px-2.5 py-1.5 flex items-center justify-between text-xs cursor-move transition-all shadow-[var(--r-ui-shadow-sm)] ${
                           isSelected
                             ? 'border-cyan-400 bg-cyan-950/70 ring-2 ring-cyan-400/50 text-white'
                             : clip.kind === 'audio'

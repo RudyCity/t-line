@@ -272,7 +272,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
           accessible && isOpen && activeIndex >= 0 ? `${baseId}-option-${activeIndex}` : undefined
         }
         className={variant === 'minimal'
-          ? `flex items-center justify-between w-full text-[10px] font-semibold font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors duration-150 text-left outline-none cursor-pointer select-none py-0.5 pr-3 pl-0`
+          ? `flex items-center justify-between w-full text-[10px] font-semibold font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors duration-150 text-left outline-none cursor-pointer py-0.5 pr-3 pl-0`
           : `flex items-center justify-between w-full border border-[var(--border-color)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] transition-all duration-200 text-left outline-none cursor-pointer
               ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-[var(--color-primary)]/40 focus:border-[var(--color-primary)]/60 focus:ring-1 focus:ring-[var(--color-primary)]/25'}
               ${isOpen ? 'border-[var(--color-primary)]/60 ring-1 ring-[var(--color-primary)]/25' : ''}`

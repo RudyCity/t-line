@@ -33,8 +33,8 @@ export interface AppHeaderProps {
 }
 
 /** Contents of App's desktop top bar: the mobile tab bar plus the desktop
- *  actions and native window controls. Rendered as children of .top-bar so the
- *  drag region and layout classes stay owned by App. */
+ * actions and native window controls. Rendered as children of .top-bar so the
+ * drag region and layout classes stay owned by App. */
 export function AppHeader({
   filteredTabs,
   activeTabId,

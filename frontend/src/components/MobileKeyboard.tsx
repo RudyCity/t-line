@@ -84,7 +84,7 @@ export function MobileKeyboard({ onKeyInput, onClose }: MobileKeyboardProps): Re
 
   return (
     <div 
-      className="mobile-keyboard border-t p-2 select-none z-45 flex flex-col gap-1.5 w-full shrink-0"
+      className="mobile-keyboard border-t p-2 z-45 flex flex-col gap-1.5 w-full shrink-0"
       style={{
         paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
         backgroundColor: 'color-mix(in srgb, var(--r-ui-color-surface, var(--bg-sidebar)) 95%, transparent)',

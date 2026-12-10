@@ -145,7 +145,7 @@ export function Footer({
   return (
     <>
       <footer 
-        className="app-footer flex items-center justify-between px-4 border-t backdrop-blur-md text-xs select-none shrink-0 h-8 z-20"
+        className="app-footer flex items-center justify-between px-4 border-t backdrop-blur-md text-xs shrink-0 h-8 z-20"
         style={{
           backgroundColor: 'color-mix(in srgb, var(--bg-main) 92%, transparent)',
           borderTopColor: 'color-mix(in srgb, var(--border-color) 40%, transparent)',

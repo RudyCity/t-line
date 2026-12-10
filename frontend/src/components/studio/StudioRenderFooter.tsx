@@ -54,7 +54,7 @@ export function StudioRenderFooter({
   const projectJobs = jobs.filter(item => item.projectId === projectId);
 
   return (
-    <footer className="border-t border-[#222533] bg-[#0e1017] select-none">
+    <footer className="border-t border-[#222533] bg-[#0e1017] ">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3" aria-label="Render jobs">
         <div className="flex min-w-0 items-center gap-3 text-xs">
           <Film size={14} className="text-cyan-400 shrink-0" />

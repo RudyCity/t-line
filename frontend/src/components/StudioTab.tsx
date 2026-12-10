@@ -447,7 +447,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
   return (
     <section
       ref={containerRef}
-      className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0a0c10] text-zinc-100 font-sans select-none"
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0a0c10] text-zinc-100 font-sans "
       aria-label={STUDIO_DISPLAY_NAME}
     >
       <StudioTopBar
@@ -667,7 +667,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
           {/* Main Workstation: NLE Workstation Layout (Left Rail + Context Drawer + Center Monitor + Right Inspector) */}
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* 1. Slim Left Activity Rail (56px) */}
-            <aside className="w-14 shrink-0 flex flex-col items-center py-3 border-r border-[#222533] bg-[#0c0d13] z-10 gap-1.5 select-none">
+            <aside className="w-14 shrink-0 flex flex-col items-center py-3 border-r border-[#222533] bg-[#0c0d13] z-10 gap-1.5 ">
               <div className="flex flex-col items-center gap-2 w-full px-1 flex-1">
                 {railTabs.map(tab => {
                   const Icon = tab.icon;
@@ -1004,7 +1004,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                 aria-label="Resize resource drawer"
                 onMouseDown={layout.startResizingDrawer}
                 onDoubleClick={layout.resetDrawerWidth}
-                className="group relative w-1.5 shrink-0 cursor-col-resize select-none bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-r border-[#1e212d]"
+                className="group relative w-1.5 shrink-0 cursor-col-resize bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-r border-[#1e212d]"
                 title="Drag to resize Drawer (Double-click to reset)"
               >
                 <div className="h-7 w-0.5 rounded-full bg-zinc-600 group-hover:bg-cyan-300 transition-colors" />
@@ -1047,7 +1047,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
               aria-label="Resize details inspector"
               onMouseDown={layout.startResizingInspector}
               onDoubleClick={layout.resetInspectorWidth}
-              className="group relative w-1.5 shrink-0 cursor-col-resize select-none bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-l border-[#1e212d]"
+              className="group relative w-1.5 shrink-0 cursor-col-resize bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-l border-[#1e212d]"
               title="Drag to resize Inspector (Double-click to reset)"
             >
               <div className="h-7 w-0.5 rounded-full bg-zinc-600 group-hover:bg-cyan-300 transition-colors" />
@@ -1089,7 +1089,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
             aria-label="Resize timeline dock"
             onMouseDown={layout.startResizingTimeline}
             onDoubleClick={layout.resetTimelineHeight}
-            className="group relative h-1.5 shrink-0 cursor-row-resize select-none bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-t border-b border-[#222533]"
+            className="group relative h-1.5 shrink-0 cursor-row-resize bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-t border-b border-[#222533]"
             title="Drag to resize Timeline Dock (Double-click to reset)"
           >
             <div className="w-12 h-0.5 rounded-full bg-zinc-600 group-hover:bg-cyan-300 transition-colors" />

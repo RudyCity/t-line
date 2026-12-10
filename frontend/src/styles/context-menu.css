@@ -17,12 +17,11 @@
   -webkit-backdrop-filter: blur(8px);
   outline: none;
   animation: appContextMenuIn 0.12s cubic-bezier(0.16, 1, 0.3, 1);
-  user-select: none;
 }
 
 @keyframes appContextMenuIn {
   from { opacity: 0; transform: scale(0.96) translateY(-2px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .app-context-menu-title {

@@ -21,29 +21,29 @@ interface Props {
 const EMPTY_FORM = { name: '', command: '', args: '', env: '' };
 
 function StatusBadge({ status }: { status?: string }) {
-  if (status === 'connected')  return <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />;
-  if (status === 'error')      return <XCircle className="w-3.5 h-3.5 text-rose-400" />;
+  if (status === 'connected') return <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />;
+  if (status === 'error') return <XCircle className="w-3.5 h-3.5 text-rose-400" />;
   if (status === 'connecting') return <Loader className="w-3.5 h-3.5 text-amber-400 animate-spin" />;
   return <Server className="w-3.5 h-3.5 text-[var(--r-ui-color-text-tertiary)]" />;
 }
 
 function statusCls(status?: string) {
-  if (status === 'connected')  return 'text-emerald-400 bg-emerald-400/10 border-emerald-500/30';
-  if (status === 'error')      return 'text-rose-400 bg-rose-400/10 border-rose-500/30';
+  if (status === 'connected') return 'text-emerald-400 bg-emerald-400/10 border-emerald-500/30';
+  if (status === 'error') return 'text-rose-400 bg-rose-400/10 border-rose-500/30';
   if (status === 'connecting') return 'text-amber-400 bg-amber-400/10 border-amber-500/30';
   return 'text-[var(--r-ui-color-text-tertiary)] bg-[var(--r-ui-color-surface-elevated)] border-[var(--r-ui-color-border-subtle)]';
 }
 
 export const SuperAgentMcpManager: React.FC<Props> = ({ getAuthHeader }) => {
-  const [servers,      setServers]      = useState<McpServer[]>([]);
-  const [loading,      setLoading]      = useState(false);
-  const [reloading,    setReloading]    = useState(false);
-  const [error,        setError]        = useState<string | null>(null);
-  const [showForm,     setShowForm]     = useState(false);
-  const [form,         setForm]         = useState(EMPTY_FORM);
-  const [adding,       setAdding]       = useState(false);
+  const [servers, setServers] = useState<McpServer[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [adding, setAdding] = useState(false);
   const [deletingName, setDeletingName] = useState<string | null>(null);
-  const [expanded,     setExpanded]     = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const authH = useCallback(() => ({ ...getAuthHeader(), 'Content-Type': 'application/json' }), [getAuthHeader]);
 

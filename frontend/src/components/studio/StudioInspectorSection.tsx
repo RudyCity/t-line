@@ -42,7 +42,7 @@ export function StudioInspectorSection({
   busy,
 }: Props) {
   return (
-    <aside className="h-full overflow-y-auto border-t border-[#222533] bg-[#0e1017] p-4 lg:border-l lg:border-t-0 select-none custom-scrollbar" aria-label="Layer inspector">
+    <aside className="h-full overflow-y-auto border-t border-[#222533] bg-[#0e1017] p-4 lg:border-l lg:border-t-0 custom-scrollbar" aria-label="Layer inspector">
       <div className="mb-4 flex items-center justify-between border-b border-[#222533] pb-3">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-200">
           <ChevronDown size={14} className="text-cyan-400" />

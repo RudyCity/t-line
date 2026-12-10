@@ -14,7 +14,7 @@ export function SuperAgentPanelResizer({ side, onMouseDown }: SuperAgentPanelRes
   return (
     <div
       onMouseDown={onMouseDown}
-      className={`sa-panel-resizer sa-panel-resizer--${side} w-[4px] -ml-[2px] bg-transparent hover:bg-[var(--color-primary)]/50 active:bg-[var(--color-primary)] cursor-col-resize select-none transition-colors duration-150 h-full shrink-0 z-20`}
+      className={`sa-panel-resizer sa-panel-resizer--${side} w-[4px] -ml-[2px] bg-transparent hover:bg-[var(--color-primary)]/50 active:bg-[var(--color-primary)] cursor-col-resize transition-colors duration-150 h-full shrink-0 z-20`}
       title={`Drag to resize ${side === 'left' ? 'History panel' : 'Right panel'}`}
     />
   );

@@ -45,7 +45,7 @@ export function EmptyDashboard({
         </p>
         <div className="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
           <button 
-            className="px-4 py-2 rounded-lg text-white font-semibold text-xs transition-all duration-150 active:scale-98  cursor-pointer" 
+            className="px-4 py-2 rounded-lg text-white font-semibold text-xs transition-all duration-150 active:scale-98 cursor-pointer" 
             onClick={() => setShowWorkspaceModal(true)}
             style={{
               backgroundColor: 'var(--color-primary)',

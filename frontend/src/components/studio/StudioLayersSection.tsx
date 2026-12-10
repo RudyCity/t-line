@@ -194,7 +194,7 @@ export function StudioLayersSection({
                   setDraggingIndex(null);
                   setDragOverIndex(null);
                 }}
-                className={`group flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-xs transition-all cursor-grab active:cursor-grabbing select-none ${
+                className={`group flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-xs transition-all cursor-grab active:cursor-grabbing ${
                   isDragging ? 'opacity-30 border-dashed border-[var(--r-ui-color-border-standard)]' : ''
                 } ${
                   isDragOver ? 'ring-2 ring-cyan-400 bg-cyan-950/60 border-cyan-400' : ''

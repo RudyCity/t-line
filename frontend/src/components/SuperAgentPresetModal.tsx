@@ -381,7 +381,7 @@ export const SuperAgentPresetModal: React.FC<SuperAgentPresetModalProps> = ({
                 <span>Subagent Default Model Config</span>
               </div>
               <label
-                className="flex items-center gap-1.5 text-[11px] font-normal text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer select-none py-0.5 px-2 rounded-md hover:bg-[var(--surface-overlay-hover)] transition-colors border border-transparent hover:border-[var(--border-color)]"
+                className="flex items-center gap-1.5 text-[11px] font-normal text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer py-0.5 px-2 rounded-md hover:bg-[var(--surface-overlay-hover)] transition-colors border border-transparent hover:border-[var(--border-color)]"
                 title="Centang untuk menyamakan provider dan model subagent dengan Main SuperAgent"
               >
                 <input

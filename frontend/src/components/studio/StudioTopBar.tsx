@@ -76,7 +76,7 @@ export function StudioTopBar({
 }: Props) {
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222533] bg-[#0e1017] px-3 py-1 shadow-sm select-none">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222533] bg-[#0e1017] px-3 py-1 shadow-sm ">
         <div className="flex min-w-0 items-center gap-3">
           {project && (
             <span className="rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2 py-0.5 font-mono text-[9px] leading-4 font-bold text-cyan-300 shadow-inner">

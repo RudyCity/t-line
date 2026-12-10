@@ -67,7 +67,7 @@ export function StudioCanvasStage({
   const panGesture = useRef<{ pointerId: number; x: number; y: number } | null>(null);
 
   return (
-    <div className="flex min-h-[320px] min-w-0 flex-1 flex-col bg-[#0b0c10] select-none">
+    <div className="flex min-h-[320px] min-w-0 flex-1 flex-col bg-[#0b0c10] ">
       {/* Monitor Viewport Header */}
       <div className="flex items-center justify-between gap-3 border-b border-[#222533] bg-[#0e1017] px-4 py-2.5 text-[10px] uppercase tracking-[0.12em] text-zinc-400">
         <div className="flex items-center gap-2">

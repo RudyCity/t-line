@@ -99,12 +99,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const electron = (window as any).electron;
     if (typeof electron.onUpdateStatus !== 'function') return;
     const unlisten = electron.onUpdateStatus((payload: any) => {
-      if (payload.status === 'checking')   setUpdateCheckStatus('checking');
-      if (payload.status === 'available')  { setUpdateCheckStatus('available');  setUpdateCheckVersion(payload.version ?? null); }
+      if (payload.status === 'checking') setUpdateCheckStatus('checking');
+      if (payload.status === 'available') { setUpdateCheckStatus('available'); setUpdateCheckVersion(payload.version ?? null); }
       if (payload.status === 'downloading'){ setUpdateCheckStatus('downloading'); setUpdateCheckPercent(payload.percent ?? 0); setUpdateCheckVersion(payload.version ?? null); }
-      if (payload.status === 'ready')      { setUpdateCheckStatus('ready');       setUpdateCheckVersion(payload.version ?? null); }
+      if (payload.status === 'ready') { setUpdateCheckStatus('ready'); setUpdateCheckVersion(payload.version ?? null); }
       if (payload.status === 'not-available') setUpdateCheckStatus('up-to-date');
-      if (payload.status === 'error')      { setUpdateCheckStatus('error');       setUpdateCheckError(payload.message ?? 'Unknown error'); }
+      if (payload.status === 'error') { setUpdateCheckStatus('error'); setUpdateCheckError(payload.message ?? 'Unknown error'); }
     });
     return unlisten;
   }, [isElectron]);

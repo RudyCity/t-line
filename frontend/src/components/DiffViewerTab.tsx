@@ -269,7 +269,6 @@ export function DiffViewerTab({
           color: var(--color-primary);
           font-size: 0.7rem;
           cursor: pointer;
-          user-select: none;
           border-top: 1px solid var(--border-glow);
         }
         .dvt-hunk-header:hover {
@@ -310,7 +309,6 @@ export function DiffViewerTab({
           font-size: 0.66rem;
           color: var(--text-muted);
           opacity: 0.5;
-          user-select: none;
           border-right: 1px solid var(--border-color);
           flex-shrink: 0;
           font-family: monospace;
@@ -329,7 +327,6 @@ export function DiffViewerTab({
           font-weight: 700;
           font-size: 0.78rem;
           flex-shrink: 0;
-          user-select: none;
         }
         .dvt-line-add .dvt-sign { color: #4ade80; }
         .dvt-line-del .dvt-sign { color: #f87171; }

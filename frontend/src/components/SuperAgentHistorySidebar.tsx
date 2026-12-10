@@ -43,15 +43,15 @@ export function SuperAgentHistorySidebar({
   onLoadMoreSessions: _onLoadMoreSessions,
   isProcessing = false,
 }: SuperAgentHistorySidebarProps) {
-  const [searchQuery, setSearchQuery]       = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
-  const [editingId, setEditingId]           = useState<string | null>(null);
-  const [editTitle, setEditTitle]           = useState('');
-  const [deletingId, setDeletingId]         = useState<string | null>(null);
-  const [exportMenuId, setExportMenuId]     = useState<string | null>(null);
-  const [groupLimits, setGroupLimits]       = useState<Record<string, number>>({});
-  const exportMenuRef                       = useRef<HTMLDivElement>(null);
-  const sessionMenu                         = useContextMenu<ChatSession>();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [exportMenuId, setExportMenuId] = useState<string | null>(null);
+  const [groupLimits, setGroupLimits] = useState<Record<string, number>>({});
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+  const sessionMenu = useContextMenu<ChatSession>();
 
   const handleExpandGroup = (label: string) => {
     setGroupLimits(prev => ({
@@ -375,7 +375,7 @@ export function SuperAgentHistorySidebar({
                     <Download className="w-3 h-3" />
                   </button>
                   {exportMenuId === session.id && (
-                    <div className="absolute right-0 bottom-full mb-1 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-lg  z-50 overflow-hidden min-w-[110px]">
+                    <div className="absolute right-0 bottom-full mb-1 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-lg z-50 overflow-hidden min-w-[110px]">
                       <button
                         onClick={e => handleExport(session.id, 'json', e)}
                         className="w-full text-left px-3 py-1.5 text-[11px] text-[var(--text-main)] hover:bg-[var(--surface-overlay-hover)] transition flex items-center gap-1.5"
@@ -417,7 +417,7 @@ export function SuperAgentHistorySidebar({
   };
 
   return (
-    <div className="w-full bg-[var(--bg-main)] border-r border-[var(--border-color)]/25 flex flex-col h-full shrink-0 select-none font-sans text-xs">
+    <div className="w-full bg-[var(--bg-main)] border-r border-[var(--border-color)]/25 flex flex-col h-full shrink-0 font-sans text-xs">
       {/* Sidebar Header with History Title & Action Icon Buttons */}
       <div className="p-2.5 px-3 border-b border-[var(--border-color)]/20 flex items-center justify-between min-h-[40px]">
         <div className="flex items-center gap-2 font-semibold text-xs text-[var(--text-main)] tracking-wide">
@@ -444,7 +444,7 @@ export function SuperAgentHistorySidebar({
 
           <button
             onClick={onNewChat}
-            className="p-1.5 rounded-md bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] border border-[var(--color-primary)] text-white  hover:shadow transition cursor-pointer flex items-center gap-1 font-medium text-[11px]"
+            className="p-1.5 rounded-md bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] border border-[var(--color-primary)] text-white hover:shadow transition cursor-pointer flex items-center gap-1 font-medium text-[11px]"
             title="New Chat"
           >
             <Plus className="w-3.5 h-3.5" />

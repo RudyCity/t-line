@@ -7,8 +7,8 @@ import type { useTerminals, TabData, TerminalInstanceData, WorkspaceInfo } from 
 type TerminalsApi = ReturnType<typeof useTerminals>;
 
 /** Detached-window counterparts of App's lazy wrappers. Keeping these lazy
- *  mirrors the main window: a detached tab must never eagerly pull the
- *  editors, grids or SplitLayoutRenderer into the initial renderer bundle. */
+ * mirrors the main window: a detached tab must never eagerly pull the
+ * editors, grids or SplitLayoutRenderer into the initial renderer bundle. */
 const LazyFileViewerTab = lazy(() => import('./FileViewerTab').then(m => ({ default: m.FileViewerTab })));
 function FileViewerTab(props: ComponentProps<typeof LazyFileViewerTab>) {
   return <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-slate-400" role="status">Loading FileViewerTab...</div>}><LazyFileViewerTab {...props} /></Suspense>;
@@ -67,7 +67,7 @@ export interface DetachedTabWindowProps {
 }
 
 /** Detached (dual-screen) tab window: renders one tab in its own OS window.
- *  App still owns the early return, so this component is presentation only. */
+ * App still owns the early return, so this component is presentation only. */
 export function DetachedTabWindow({
   detachedTabId,
   tabs,
@@ -135,7 +135,7 @@ export function DetachedTabWindow({
     <div className={`app-container theme-${theme} h-screen w-screen flex flex-col overflow-hidden`}>
       {/* Custom Header for Detached Window */}
       <div 
-        className={`top-bar flex items-center justify-between shrink-0 select-none ${((window as any).electron || (window as any).__TAURI__) ? 'has-window-controls' : ''}`}
+        className={`top-bar flex items-center justify-between shrink-0 ${((window as any).electron || (window as any).__TAURI__) ? 'has-window-controls' : ''}`}
         data-tauri-drag-region 
         style={{ 
           height: '36px', 

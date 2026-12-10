@@ -248,7 +248,7 @@ export const SuperAgentLoginManager: React.FC<SuperAgentLoginManagerProps> = ({
       {/* Add / Edit Provider Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl w-full max-w-md p-5  space-y-4 animate-in fade-in zoom-in-95 duration-150 text-[var(--text-main)]">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl w-full max-w-md p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150 text-[var(--text-main)]">
             <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
               <h4 className="font-semibold text-[var(--text-main)] text-sm flex items-center gap-2">
                 <Key className="w-4 h-4 text-[var(--color-primary)]" />

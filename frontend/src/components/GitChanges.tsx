@@ -57,10 +57,10 @@ function StatusIcon({ status }: { status: GitFileStatus['status'] }) {
 
 const STATUS_LABEL: Record<GitFileStatus['status'], { label: string; color: string }> = {
   modified: { label: 'M', color: '#fbbf24' },
-  added:    { label: 'A', color: '#4ade80' },
-  deleted:  { label: 'D', color: '#f87171' },
+  added: { label: 'A', color: '#4ade80' },
+  deleted: { label: 'D', color: '#f87171' },
   untracked:{ label: 'U', color: '#94a3b8' },
-  renamed:  { label: 'R', color: '#a78bfa' }
+  renamed: { label: 'R', color: '#a78bfa' }
 };
 
 function parseDiff(diff: string): { header: string; hunks: { header: string; lines: { type: '+' | '-' | ' '; text: string }[] }[] } {
@@ -458,7 +458,6 @@ export function GitChanges({
           font-size: 0.75rem;
           color: var(--text-muted);
           cursor: pointer;
-          user-select: none;
         }
         .git-commit-btn {
           background: var(--color-primary, #6366f1);

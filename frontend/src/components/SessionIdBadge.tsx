@@ -26,7 +26,7 @@ export const SessionIdBadge: React.FC<SessionIdBadgeProps> = ({ sessionId }) => 
   };
 
   return (
-    <CaptionStrip className="select-none tracking-wider">
+    <CaptionStrip className=" tracking-wider">
       <AccessibleTooltip content={<span className="break-all">{sessionId}</span>}>
         <CaptionItem className="max-w-[200px] truncate">{sessionId}</CaptionItem>
       </AccessibleTooltip>

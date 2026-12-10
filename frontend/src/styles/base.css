@@ -107,6 +107,21 @@
     text-decoration: none;
   }
 
+  /* Text must stay selectable everywhere (see AGENTS.md "Text Selection Is
+     Always On"). This is a safety net only: components must not reintroduce
+     `select-none` / `user-select: none`. The one deliberate exception is the
+     transient `body.is-resizing` guard in layout.css, which suppresses
+     selection only while a panel is being dragged/resized. */
+  * {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  body.is-resizing * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
+
   /* Custom Scrollbars */
   ::-webkit-scrollbar {
     width: 6px;

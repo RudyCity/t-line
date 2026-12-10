@@ -950,7 +950,7 @@ export function SuperAgentConsole({
 
           {/* Drag Overlay to prevent mouse event loss */}
           {(isResizingLeft || isResizingRight) && (
-            <div className="fixed inset-0 z-50 cursor-col-resize select-none bg-transparent" />
+            <div className="fixed inset-0 z-50 cursor-col-resize bg-transparent" />
           )}
         </div>
       <SuperAgentConsoleOverlays

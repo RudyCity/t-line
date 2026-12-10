@@ -675,7 +675,7 @@ export const ThoughtAccordionItem: React.FC<{
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-full flex items-center justify-between px-3 py-1.5 text-left text-[11px] text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition-colors select-none cursor-pointer"
+        className="w-full flex items-center justify-between px-3 py-1.5 text-left text-[11px] text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition-colors cursor-pointer"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-1.5 font-bold tracking-wider uppercase">

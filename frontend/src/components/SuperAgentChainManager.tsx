@@ -321,7 +321,7 @@ export const SuperAgentChainManager: React.FC<Props> = ({ workspace, setWorkspac
   const selectedChain = chains.find(c => c.id === selectedChainId);
 
   return (
-    <div className="space-y-4 text-xs font-sans text-[var(--text-muted)] select-none">
+    <div className="space-y-4 text-xs font-sans text-[var(--text-muted)] ">
       {error && (
         <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-lg text-rose-400 flex items-start gap-2">
           <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0" />

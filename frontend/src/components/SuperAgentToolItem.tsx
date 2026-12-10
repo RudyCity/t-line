@@ -326,7 +326,7 @@ export function SuperAgentToolItem({ msg }: SuperAgentToolItemProps) {
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
         aria-label={`Show ${info.action} tool details`}
-        className="w-full text-left flex items-center gap-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer transition-colors py-0.5 select-none"
+        className="w-full text-left flex items-center gap-1.5 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer transition-colors py-0.5 "
       >
         {info.icon}
         <span className="font-sans font-medium text-[var(--text-muted)]">{info.action}</span>

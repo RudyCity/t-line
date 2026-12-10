@@ -121,7 +121,7 @@ export function StudioMediaBin({
 
   return (
     <aside
-      className="flex h-full w-full flex-col border-r border-[#222533] bg-[#0e1017] text-zinc-100 select-none"
+      className="flex h-full w-full flex-col border-r border-[#222533] bg-[#0e1017] text-zinc-100 "
       aria-label="Studio Media Bin"
     >
       {/* Category Navigation Tabs */}

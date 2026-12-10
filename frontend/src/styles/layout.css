@@ -35,7 +35,6 @@
   align-items: center;
   padding: 8px 0;
   z-index: 12;
-  user-select: none;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -736,7 +735,6 @@ body.tab-dragging .drag-drop-overlay {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  user-select: none;
 }
 
 /* Light Theme Overrides */
@@ -877,7 +875,6 @@ body.tab-dragging .drag-drop-overlay {
   min-width: 0;
   height: 100%;
   padding: 0 4px 0 8px;
-  user-select: none;
 }
 
 /* Base .tab rules in components.css already supply the compact pill, hover and

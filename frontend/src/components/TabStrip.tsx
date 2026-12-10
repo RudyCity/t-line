@@ -70,8 +70,8 @@ export interface TabStripProps {
 }
 
 /** Desktop tab strip docked inside the unified title bar: worktree badge,
- *  compact tab list, new-tab actions, Quick Launch dropdown and the grid/tabs
- *  dropdown controls. */
+ * compact tab list, new-tab actions, Quick Launch dropdown and the grid/tabs
+ * dropdown controls. */
 export function TabStrip({
   filteredTabs,
   visibleTabs,
@@ -121,7 +121,7 @@ export function TabStrip({
   const tabListRef = useRef<HTMLDivElement>(null);
 
   /** With many tabs the list scrolls sideways so each tab keeps a readable
-   *  width; a plain vertical wheel over the strip moves it horizontally. */
+   * width; a plain vertical wheel over the strip moves it horizontally. */
   const handleTabListWheel = (event: WheelEvent<HTMLDivElement>) => {
     const list = event.currentTarget;
     if (list.scrollWidth <= list.clientWidth) return;

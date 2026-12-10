@@ -49,7 +49,7 @@ function entryLabel(entry: BrowserPresence): string {
  * Two deliberate modes, because the native browser owns its own window:
  * - Mirror: read-only JPEG frames, safe while the browser stays in its tab.
  * - Native: the real window is re-hosted over this panel's viewport, fully
- *   interactive, and handed back the moment the card leaves the screen.
+ * interactive, and handed back the moment the card leaves the screen.
  *
  * The card never claims more than it can prove: "agent attached" comes from a
  * verified CDP claim, and page activity is labelled as page activity because

@@ -20,7 +20,7 @@ export interface WorkspaceAddModalProps {
   createWorkspaceFolder: (folderName: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
   folderCreating: boolean;
   /** Opens the explorer at the typed path (or its parent) and suggests the segment to create.
-   *  Optional so a caller that predates typed-path creation can still render the modal. */
+   * Optional so a caller that predates typed-path creation can still render the modal. */
   prepareWorkspaceFolderCreation?: () => Promise<{ ok: boolean; suggestedName?: string; error?: string }>;
   folderPreparing?: boolean;
 }
