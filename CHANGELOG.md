@@ -1,3 +1,12 @@
+## [1.3.858] - 2026-12-10
+
+### Quiet Backend-Startup Proxy Noise
+
+- **The noise**: Tauri loads the Vite page before the Bun backend finishes listening on :5779, so the first `/api/system/version` request was refused and Vite printed a full `http proxy error` stack trace (the `(x2)` repeat included) even though the backend came up seconds later and the app recovered on its own.
+- **Retry before fallback**: `fetchLocalVersion` now retries up to 3 attempts 1s apart — on a refused connection and on the proxy's 502 — before logging once and falling back to the bundled version. A backend that is merely starting no longer costs the version check.
+- **One-line warning instead of a stack trace**: a custom Vite logger (`frontend/viteDevLogger.ts`, wired as `customLogger` in `vite.config.ts`) downgrades only the startup `ECONNREFUSED` proxy error to a single `[vite] backend not ready yet` warning line. A proxy `configure` hook cannot do this — Vite registers its own error handler after calling `configure` — so the logger is the interception point; every other proxy error keeps the default full stack trace.
+- **Verification**: `tsc --noEmit` exit 0; new `useUpdateChecker` 4/4 (immediate success, refused-then-success without logging, proxy-502 retry, single log after 3 failed attempts) and `viteDevLogger` 11/11 (aggregate/`errors[]` matching, non-refused codes authoritative, delegation incl. `hasWarned`); live smoke against an empty proxy target returned 502 with exactly one warning line and zero stack-trace lines.
+
 ## [1.3.857] - 2026-12-10
 
 ### All Text Is Selectable Again
