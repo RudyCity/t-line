@@ -17,7 +17,7 @@ export const MAX_INSPECTOR_WIDTH = 480;
 export const MIN_TIMELINE_HEIGHT = 200;
 export const MAX_TIMELINE_HEIGHT = 650;
 
-export function useStudioLayoutResize(containerRef: React.RefObject<HTMLElement | null>) {
+export function useStudioLayoutResize(containerRef: React.RefObject<HTMLElement | null>, displayZoom: number = 1) {
   const [drawerWidth, setDrawerWidth] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_DRAWER);
@@ -180,24 +180,24 @@ export function useStudioLayoutResize(containerRef: React.RefObject<HTMLElement 
 
         if (isResizingDrawer) {
           // Rail is 56px wide (w-14)
-          const calculatedWidth = e.clientX - rect.left - 56;
-          const maxAllowed = Math.min(MAX_DRAWER_WIDTH, Math.max(MIN_DRAWER_WIDTH, rect.width * 0.45));
+          const calculatedWidth = (e.clientX - rect.left) / displayZoom - 56;
+          const maxAllowed = Math.min(MAX_DRAWER_WIDTH, Math.max(MIN_DRAWER_WIDTH, rect.width / displayZoom * 0.45));
           const clamped = Math.max(MIN_DRAWER_WIDTH, Math.min(maxAllowed, calculatedWidth));
           drawerWidthRef.current = clamped;
           if (drawerEl) {
             drawerEl.style.width = `${clamped}px`;
           }
         } else if (isResizingInspector) {
-          const calculatedWidth = rect.right - e.clientX;
-          const maxAllowed = Math.min(MAX_INSPECTOR_WIDTH, Math.max(MIN_INSPECTOR_WIDTH, rect.width * 0.4));
+          const calculatedWidth = (rect.right - e.clientX) / displayZoom;
+          const maxAllowed = Math.min(MAX_INSPECTOR_WIDTH, Math.max(MIN_INSPECTOR_WIDTH, rect.width / displayZoom * 0.4));
           const clamped = Math.max(MIN_INSPECTOR_WIDTH, Math.min(maxAllowed, calculatedWidth));
           inspectorWidthRef.current = clamped;
           if (inspectorEl) {
             inspectorEl.style.width = `${clamped}px`;
           }
         } else if (isResizingTimeline) {
-          const calculatedHeight = rect.bottom - e.clientY;
-          const maxAllowed = Math.min(MAX_TIMELINE_HEIGHT, Math.max(MIN_TIMELINE_HEIGHT, rect.height * 0.7));
+          const calculatedHeight = (rect.bottom - e.clientY) / displayZoom;
+          const maxAllowed = Math.min(MAX_TIMELINE_HEIGHT, Math.max(MIN_TIMELINE_HEIGHT, rect.height / displayZoom * 0.7));
           const clamped = Math.max(MIN_TIMELINE_HEIGHT, Math.min(maxAllowed, calculatedHeight));
           timelineHeightRef.current = clamped;
           if (timelineEl) {
@@ -248,7 +248,7 @@ export function useStudioLayoutResize(containerRef: React.RefObject<HTMLElement 
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isResizingDrawer, isResizingInspector, isResizingTimeline, containerRef]);
+  }, [isResizingDrawer, isResizingInspector, isResizingTimeline, containerRef, displayZoom]);
 
   return {
     drawerWidth,

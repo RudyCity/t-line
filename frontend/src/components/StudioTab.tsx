@@ -2,6 +2,7 @@ import { useCallback, useState, useRef } from 'react';
 import { STUDIO_DISPLAY_NAME } from '../services/studioBranding';
 import { useStudioState } from './studio/useStudioState';
 import { useStudioLayoutResize } from './studio/useStudioLayoutResize';
+import { useStudioZoom } from './studio/useStudioZoom';
 import { StudioTopBar } from './studio/StudioTopBar';
 import { StudioInspectorSection } from './studio/StudioInspectorSection';
 import { StudioCanvasStage } from './studio/StudioCanvasStage';
@@ -75,7 +76,8 @@ const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d
 
 export function StudioTab({ workspacePath, isActive }: Props) {
   const containerRef = useRef<HTMLElement>(null);
-  const layout = useStudioLayoutResize(containerRef);
+  const studioZoom = useStudioZoom(isActive);
+  const layout = useStudioLayoutResize(containerRef, studioZoom.zoom);
   const s = useStudioState(workspacePath, isActive);
   const [selectedTimelineClipId, setSelectedTimelineClipId] = useState<string | null>(null);
   const [activeRailTab, setActiveRailTab] = useState<StudioRailTab>('all');
@@ -447,6 +449,8 @@ export function StudioTab({ workspacePath, isActive }: Props) {
   return (
     <section
       ref={containerRef}
+      data-testid="studio-tab-root"
+      style={{ zoom: studioZoom.zoom }}
       className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0a0c10] text-zinc-100 font-sans "
       aria-label={STUDIO_DISPLAY_NAME}
     >
@@ -895,6 +899,10 @@ export function StudioTab({ workspacePath, isActive }: Props) {
             onCancelCreating={() => s.setCreating(false)}
             layoutPreset={layout.currentPreset}
             onLayoutPreset={layout.applyPreset}
+            zoom={studioZoom.zoom}
+            onZoomIn={studioZoom.zoomIn}
+            onZoomOut={studioZoom.zoomOut}
+            onZoomReset={studioZoom.resetZoom}
           />
 
           {(s.error || s.success) && (
@@ -988,6 +996,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                     onSelectLayer={s.setSelectedLayer}
                     imageUrls={s.imageUrls}
                     isActive={isActive}
+                    displayZoom={studioZoom.zoom}
                     busy={s.busy}
                     hasPreview={s.hasPreview}
                     onApplyEdits={s.applyEditorEdits}
@@ -1093,6 +1102,7 @@ export function StudioTab({ workspacePath, isActive }: Props) {
               onSelectLayer={s.setSelectedLayer}
               onClipContextMenu={handleClipContextMenu}
               onTimelineContextMenu={handleTimelineContextMenu}
+              displayZoom={studioZoom.zoom}
             />
 
             {/* Studio Keyframe & Curves Timeline (kept in DOM for test suite & curve editing) */}

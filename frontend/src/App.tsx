@@ -1179,9 +1179,11 @@ export default function App() {
     },
     onSplitHorizontal: () => splitFocusedTerminal('horizontal'),
     onSplitVertical: () => splitFocusedTerminal('vertical'),
-    onZoomIn: handleZoomIn,
-    onZoomOut: handleZoomOut,
-    onZoomReset: handleZoomReset,
+    // Saat tab Studio aktif, Ctrl +/-/0 khusus untuk zoom tampilan Studio
+    // (ditangani useStudioZoom di StudioTab) — jangan dobel ke zoom terminal.
+    onZoomIn: () => { if (tabs.find(t => t.id === activeTabId)?.type !== 'studio') handleZoomIn(); },
+    onZoomOut: () => { if (tabs.find(t => t.id === activeTabId)?.type !== 'studio') handleZoomOut(); },
+    onZoomReset: () => { if (tabs.find(t => t.id === activeTabId)?.type !== 'studio') handleZoomReset(); },
     onOpenShellByDigit: (digit) => {
       const shell = shellForDigit(digit);
       if (shell) openTerminal('Shell', panelWorkspace?.path || workspaces[0]?.path || '', shell);

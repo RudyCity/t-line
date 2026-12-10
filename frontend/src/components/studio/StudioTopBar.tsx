@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, Undo2, Redo2, X } from 'lucide-react';
+import { Minus, Plus, RefreshCw, Undo2, Redo2, X } from 'lucide-react';
 import type {
   StudioProject,
   StudioProjectSummary,
@@ -9,6 +9,7 @@ import type {
 } from '../../services/studioApi';
 import type { StudioRenderSizeId } from '../../services/studioRenderSizes';
 import { StudioHeaderMenu } from './StudioHeaderMenu';
+import { STUDIO_ZOOM_MAX, STUDIO_ZOOM_MIN } from './useStudioZoom';
 
 interface Props {
   projects: StudioProjectSummary[];
@@ -38,6 +39,10 @@ interface Props {
   onCancelCreating: () => void;
   layoutPreset?: 'default' | 'cinema' | 'timeline';
   onLayoutPreset?: (preset: 'default' | 'cinema' | 'timeline') => void;
+  zoom?: number;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onZoomReset?: () => void;
 }
 
 const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 text-[11px] leading-4 text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
@@ -73,6 +78,10 @@ export function StudioTopBar({
   onCancelCreating,
   layoutPreset,
   onLayoutPreset,
+  zoom,
+  onZoomIn,
+  onZoomOut,
+  onZoomReset,
 }: Props) {
   return (
     <>
@@ -148,6 +157,41 @@ export function StudioTopBar({
           >
             <Redo2 size={11} />
           </button>
+
+          {zoom !== undefined && (
+            <>
+              <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
+              <button
+                className={action}
+                type="button"
+                disabled={zoom <= STUDIO_ZOOM_MIN}
+                aria-label="Zoom out Studio view"
+                onClick={onZoomOut}
+                title="Zoom out (Ctrl+-)"
+              >
+                <Minus size={11} />
+              </button>
+              <button
+                className={action}
+                type="button"
+                aria-label="Reset Studio view zoom"
+                onClick={onZoomReset}
+                title="Reset zoom (Ctrl+0)"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                className={action}
+                type="button"
+                disabled={zoom >= STUDIO_ZOOM_MAX}
+                aria-label="Zoom in Studio view"
+                onClick={onZoomIn}
+                title="Zoom in (Ctrl++)"
+              >
+                <Plus size={11} />
+              </button>
+            </>
+          )}
 
           <div className="mx-1 h-5 w-px bg-[#2a2d3d]" />
 

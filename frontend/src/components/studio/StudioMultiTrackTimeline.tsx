@@ -45,6 +45,7 @@ interface Props {
   onSelectLayer?: (layerId: string) => void;
   onClipContextMenu?: (event: React.MouseEvent, clip: StudioTrackClip, trackId: string) => void;
   onTimelineContextMenu?: (event: React.MouseEvent, frameAtMouse: number) => void;
+  displayZoom?: number;
 }
 
 export function StudioMultiTrackTimeline({
@@ -62,6 +63,7 @@ export function StudioMultiTrackTimeline({
   onSelectLayer,
   onClipContextMenu,
   onTimelineContextMenu,
+  displayZoom = 1,
 }: Props) {
   // Derive initial tracks from composition
   const [tracks, setTracks] = useState<StudioMultiTrack[]>(() =>
@@ -104,7 +106,7 @@ export function StudioMultiTrackTimeline({
     if (!activeGesture) return;
 
     const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - activeGesture.startX;
+      const deltaX = (e.clientX - activeGesture.startX) / displayZoom;
       const deltaFrames = Math.round(deltaX / pixelsPerFrame);
       const init = activeGesture.initialClip;
 
@@ -210,14 +212,14 @@ export function StudioMultiTrackTimeline({
     (clientX: number) => {
       if (!timelineRulerRef.current) return;
       const rect = timelineRulerRef.current.getBoundingClientRect();
-      const offsetX = Math.max(0, clientX - rect.left);
+      const offsetX = Math.max(0, (clientX - rect.left) / displayZoom);
       const targetFrame = Math.min(
         totalDuration,
         Math.max(0, Math.round(offsetX / pixelsPerFrame))
       );
       onSeek(targetFrame);
     },
-    [pixelsPerFrame, totalDuration, onSeek]
+    [pixelsPerFrame, totalDuration, onSeek, displayZoom]
   );
 
   const handleRulerMouseDown = (e: React.MouseEvent) => {
@@ -356,7 +358,7 @@ export function StudioMultiTrackTimeline({
       if (track.kind === 'audio' && media.kind !== 'audio') return;
 
       const rect = e.currentTarget.getBoundingClientRect();
-      const dropX = Math.max(0, e.clientX - rect.left);
+      const dropX = Math.max(0, (e.clientX - rect.left) / displayZoom);
       let dropFrame = Math.max(0, Math.round(dropX / pixelsPerFrame));
 
       const duration = media.durationFrames || 90;
@@ -691,7 +693,7 @@ export function StudioMultiTrackTimeline({
                     if (e.target === e.currentTarget) {
                       e.preventDefault();
                       const rect = e.currentTarget.getBoundingClientRect();
-                      const clickX = e.clientX - rect.left;
+                      const clickX = (e.clientX - rect.left) / displayZoom;
                       const frameAtMouse = Math.max(0, Math.round(clickX / pixelsPerFrame));
                       onTimelineContextMenu?.(e, frameAtMouse);
                     }

@@ -4,6 +4,7 @@ import { StudioTab } from '../StudioTab';
 import { studioApi, type StudioProject } from '../../services/studioApi';
 import { studioControlChannel } from '../../services/studioControlChannel';
 import { evaluateLayer, evaluateTrack, makeKeyframeTrack } from '../../services/studioScene';
+import { STUDIO_ZOOM_STORAGE_KEY } from '../studio/useStudioZoom';
 
 vi.mock('../../services/studioApi', () => ({
   studioApi: {
@@ -740,5 +741,51 @@ describe('Studio desktop control handoff', () => {
       });
     });
     expect(document.querySelector('[data-clip-id="clip-layer-missing"]')).toBeNull();
+  });
+});
+
+describe('Studio display zoom (Ctrl +/-/0)', () => {
+  beforeEach(() => { localStorage.removeItem(STUDIO_ZOOM_STORAGE_KEY); });
+  afterEach(() => { localStorage.removeItem(STUDIO_ZOOM_STORAGE_KEY); });
+
+  it('tombol TopBar mengubah zoom root Studio dan persist', async () => {
+    render(<StudioTab workspacePath="D:/projects/studio" isActive />);
+    const root = await screen.findByTestId('studio-tab-root');
+    expect(screen.getByRole('button', { name: 'Reset Studio view zoom' })).toHaveTextContent('100%');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in Studio view' }));
+    expect(screen.getByRole('button', { name: 'Reset Studio view zoom' })).toHaveTextContent('110%');
+    expect(root.style.zoom).toBe('1.1');
+    expect(localStorage.getItem(STUDIO_ZOOM_STORAGE_KEY)).toBe('1.1');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out Studio view' }));
+    expect(root.style.zoom).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in Studio view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Studio view zoom' }));
+    expect(root.style.zoom).toBe('1');
+    expect(screen.getByRole('button', { name: 'Reset Studio view zoom' })).toHaveTextContent('100%');
+  });
+
+  it('Ctrl+= / Ctrl+- / Ctrl+0 mengubah zoom root saat Studio aktif', async () => {
+    render(<StudioTab workspacePath="D:/projects/studio" isActive />);
+    const root = await screen.findByTestId('studio-tab-root');
+    const key = (k: string) => act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    key('=');
+    expect(root.style.zoom).toBe('1.1');
+    key('-');
+    expect(root.style.zoom).toBe('1');
+    key('='); key('=');
+    expect(root.style.zoom).toBe('1.2');
+    key('0');
+    expect(root.style.zoom).toBe('1');
+  });
+
+  it('shortcut tidak mengubah zoom saat Studio tidak aktif', async () => {
+    render(<StudioTab workspacePath="D:/projects/studio" isActive={false} />);
+    const root = await screen.findByTestId('studio-tab-root');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '=', ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    expect(root.style.zoom).toBe('1');
   });
 });

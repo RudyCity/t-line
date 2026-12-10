@@ -29,6 +29,7 @@ interface Props {
   onSelectLayer: (layerId: string | null) => void;
   imageUrls: Record<string, string>;
   isActive: boolean;
+  displayZoom?: number;
   busy: boolean;
   hasPreview: boolean;
   onApplyEdits: (edits: StudioEdit[], note: string) => void;
@@ -58,6 +59,7 @@ export function StudioCanvasStage({
   onSelectLayer,
   imageUrls,
   isActive,
+  displayZoom = 1,
   busy,
   hasPreview,
   onApplyEdits,
@@ -151,11 +153,13 @@ export function StudioCanvasStage({
           if (!isActive) return;
           event.preventDefault();
           const rect = event.currentTarget.getBoundingClientRect();
+          const localRect = { left: rect.left, top: rect.top, width: rect.width / displayZoom, height: rect.height / displayZoom };
+          const localPoint = { x: rect.left + (event.clientX - rect.left) / displayZoom, y: rect.top + (event.clientY - rect.top) / displayZoom };
           setViewport(previous => zoomStudioViewport(
             previous,
             previous.zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12),
-            { x: event.clientX, y: event.clientY },
-            rect
+            localPoint,
+            localRect
           ));
         }}
         onPointerDown={event => {
@@ -169,8 +173,8 @@ export function StudioCanvasStage({
           const pending = panGesture.current;
           if (!pending || pending.pointerId !== event.pointerId) return;
           setViewport(previous => panStudioViewport(previous, {
-            x: event.clientX - pending.x,
-            y: event.clientY - pending.y,
+            x: (event.clientX - pending.x) / displayZoom,
+            y: (event.clientY - pending.y) / displayZoom,
           }));
           panGesture.current = { pointerId: pending.pointerId, x: event.clientX, y: event.clientY };
         }}
