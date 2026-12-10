@@ -525,16 +525,25 @@ export function StudioTab({ workspacePath, isActive }: Props) {
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[320px_minmax(0,1fr)]">
           {/* Left Column: Project Browser & Creator */}
           <div className="flex min-h-0 flex-col border-b border-[#222533] bg-[#0e1017] lg:border-b-0 lg:border-r overflow-y-auto p-4 space-y-5">
-            <div className="pb-3 border-b border-[#222533]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#222533]">
               <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider font-mono">
                 Studio Projects
               </span>
+              <button
+                type="button"
+                onClick={() => s.setCreating(true)}
+                disabled={s.busy}
+                className="inline-flex items-center gap-1 rounded-md bg-cyan-500 px-2.5 py-1 text-xs font-bold text-zinc-950 shadow-sm hover:bg-cyan-400 disabled:opacity-50 transition-all"
+              >
+                <Plus size={12} />
+                <span>New Project</span>
+              </button>
             </div>
 
             {s.projects.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[#2a2d3d] p-6 text-center text-xs text-zinc-400 space-y-3 bg-[#12141e]">
                 <p>No Studio projects found in this workspace.</p>
-                <p className="text-[11px] text-zinc-500">Click "New Project" in the header or ask the Assistant in chat to create one.</p>
+                <p className="text-[11px] text-zinc-500">Click "New Project" above or ask the Assistant in chat to create one.</p>
               </div>
             ) : (
               <div className="space-y-2.5">
