@@ -42,7 +42,6 @@ const CHROME_ANIMATION_ALLOWLIST = [
 
 const CHROME_FILES = [
   'components/Footer.tsx',
-  'components/SuperAgentHeader.tsx',
   'components/RightSidebar.tsx',
   'components/SuperAgentSidebar.tsx',
   'components/TabsDropdown.tsx',
@@ -95,6 +94,25 @@ describe('idle motion budget', () => {
     const motion = read('styles/motion.css');
     expect(motion).toContain('@media (prefers-reduced-motion: reduce)');
     expect(motion).toContain('html[data-calm-motion="off"]');
+    expect(motion).toContain('@media not (prefers-reduced-motion: reduce)');
+    expect(motion).toContain(':not(.motion-transient)');
+    expect(motion).toContain(':not(.motion-transient *)');
+  });
+
+  it('keeps transient loading feedback animating with low-power motion off', () => {
+    const transientSurfaces = [
+      'components/superAgent/SuperAgentProgressNotice.tsx',
+      'components/superAgent/SuperAgentConsoleChatThread.tsx',
+      'components/SuperAgentGroupedMessages.tsx',
+      'components/SuperAgentHistorySidebar.tsx',
+    ];
+
+    for (const file of transientSurfaces) {
+      expect(read(file), `${file} must opt into transient motion`).toContain('motion-transient');
+    }
+
+    const chromeOffenders = CHROME_FILES.filter((file) => read(file).includes('motion-transient'));
+    expect(chromeOffenders).toEqual([]);
   });
 
   it('flattens animation for every theme through the low-power switch', () => {

@@ -24,8 +24,13 @@ describe('AcpEngineRegistry - Multi-Engine Discovery', () => {
     expect(codex.capabilities).toContain('code-review');
   });
 
-  it('falls back to Superagent when unknown engine is requested', () => {
+  it('falls back to an installed engine when an unknown engine is requested', () => {
     const fallback = getAcpEngine('unknown_engine_xyz');
-    expect(fallback.id).toBe('superagent');
+    const antigravity = listAcpEngines().find((e) => e.id === 'antigravity');
+
+    // Documented precedence in getAcpEngine(): a locally installed Antigravity
+    // wins, otherwise Superagent. Asserting the precedence keeps this test
+    // deterministic on machines where the agy binary is (or is not) present.
+    expect(fallback.id).toBe(antigravity?.isInstalled ? 'antigravity' : 'superagent');
   });
 });

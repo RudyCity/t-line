@@ -120,7 +120,7 @@ export function SuperAgentConsoleOverlays({
         defaultTab={settingsModalTab}
       />
 
-      {/* Multi-Agent Orchestration Engine Dashboard Modal (M6) */}
+      {/* CLI Bridge Orchestration Engine Dashboard Modal (M6) */}
       {showOrchestrationModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4 sm:p-8 animate-fade-in">
           <div className="bg-[var(--r-ui-color-surface)] border border-[var(--r-ui-color-border-standard)] rounded-2xl w-full max-w-6xl h-[90vh] shadow-[var(--r-ui-shadow-lg)] overflow-hidden flex flex-col">

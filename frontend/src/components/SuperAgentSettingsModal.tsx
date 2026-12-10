@@ -9,6 +9,7 @@ import { SuperAgentChainManager } from './SuperAgentChainManager';
 import { SkillMarketplaceInspector } from './SkillMarketplaceInspector';
 import { SuperAgentMemoryInspector } from './SuperAgentMemoryInspector';
 import { SuperAgentPluginManager } from './superAgent/SuperAgentPluginManager';
+import { SuperAgentExecutionPolicyPanel } from './SuperAgentExecutionPolicyPanel';
 
 interface SuperAgentSettingsModalProps {
   isOpen: boolean;
@@ -35,7 +36,7 @@ interface SuperAgentSettingsModalProps {
   onSaveCustomPreset: (mode: AgentChatMode, preset: { id: string; name: string; description?: string; models: any }) => Promise<void>;
   onDeleteCustomPreset: (mode: AgentChatMode, presetId: string) => Promise<void>;
   getAuthHeader: () => Record<string, string>;
-  defaultTab?: 'login' | 'presets' | 'execution' | 'monitor' | 'mcp' | 'skills' | 'memory' | 'plugins' | 'chains';
+  defaultTab?: 'login' | 'presets' | 'execution' | 'monitor' | 'mcp' | 'skills' | 'memory' | 'plugins' | 'chains' | 'policy';
 }
 
 export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = ({
@@ -65,7 +66,7 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
   getAuthHeader,
   defaultTab = 'login'
 }) => {
-  const [activeTab, setActiveTab] = useState<'login' | 'presets' | 'execution' | 'skills' | 'memory' | 'mcp' | 'plugins' | 'chains'>(defaultTab as any);
+  const [activeTab, setActiveTab] = useState<'login' | 'presets' | 'execution' | 'skills' | 'memory' | 'mcp' | 'plugins' | 'chains' | 'policy'>(defaultTab as any);
 
   useEffect(() => {
     if (isOpen && defaultTab) {
@@ -99,9 +100,9 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
     return () => { active = false; };
   }, [isOpen, activeTab]);
   const [execSettings, setExecSettings] = useState<Record<string, any>>({});
-  const [trustedDirs,  setTrustedDirs]  = useState<string[]>([]);
-  const [newDir,       setNewDir]       = useState('');
-  const [addingDir,    setAddingDir]    = useState(false);
+  const [trustedDirs, setTrustedDirs] = useState<string[]>([]);
+  const [newDir, setNewDir] = useState('');
+  const [addingDir, setAddingDir] = useState(false);
 
   // Load settings & trusted dirs when execution tab is active
   useEffect(() => {
@@ -192,6 +193,7 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
               { id: 'login' as const, label: `Management Login (${providers.length})`, icon: Key },
               { id: 'presets' as const, label: 'Model Presets', icon: Sparkles },
               { id: 'execution' as const, label: 'Execution & Workspace', icon: Sliders },
+              { id: 'policy' as const, label: 'Execution Policy', icon: ShieldCheck },
               { id: 'skills' as const, label: 'Skills Marketplace', icon: Sparkles },
               { id: 'plugins' as const, label: 'Plugins', icon: Plug },
               { id: 'memory' as const, label: 'Long-term Memory', icon: Activity },
@@ -363,7 +365,7 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
                       execSettings?.disableStreaming ? 'bg-[var(--color-primary)]' : 'bg-[var(--bg-main)] border-[var(--border-color)]'
                     }`}
                   >
-                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white  ring-0 transition duration-200 ease-in-out ${
+                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white ring-0 transition duration-200 ease-in-out ${
                       execSettings?.disableStreaming ? 'translate-x-4' : 'translate-x-0'
                     }`} />
                   </button>
@@ -434,6 +436,10 @@ export const SuperAgentSettingsModal: React.FC<SuperAgentSettingsModalProps> = (
               setWorkspace={setWorkspace}
               getAuthHeader={getAuthHeader}
             />
+          )}
+
+          {activeTab === 'policy' && (
+            <SuperAgentExecutionPolicyPanel getAuthHeader={getAuthHeader} />
           )}
         </div>
         </div>

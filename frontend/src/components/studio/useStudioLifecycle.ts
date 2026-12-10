@@ -52,9 +52,7 @@ export function useStudioLifecycle(
   const [codeExportAvailable, setCodeExportAvailable] = useState(false);
   const [codeToVideoAvailable, setCodeToVideoAvailable] = useState(false);
   const [interactionRulesAvailable, setInteractionRulesAvailable] = useState(false);
-  const [multiVideoAvailable, setMultiVideoAvailable] = useState(false);
-  const [textOcrAvailable, setTextOcrAvailable] = useState(false);
-  const [textOcrTimelineAvailable, setTextOcrTimelineAvailable] = useState(false);
+
   const [reactCodeAvailable, setReactCodeAvailable] = useState(false);
   const [editableReactAvailable, setEditableReactAvailable] = useState(false);
 
@@ -125,15 +123,7 @@ export function useStudioLifecycle(
         setReactCodeAvailable(motionInfo?.capabilities?.studioToCodeFormats?.includes('react') === true);
         setEditableReactAvailable(motionInfo?.capabilities?.studioToCodeFormats?.includes('react-jsx') === true);
         setInteractionRulesAvailable(motionInfo?.capabilities?.studioInteractionRules === 'declarative-bindings-v1');
-        setMultiVideoAvailable(motionInfo?.capabilities?.experimentalMultiVectorReconstruction === 'two-to-four-bright-separated-objects-api-v1');
-        setTextOcrAvailable(
-          motionInfo?.capabilities?.experimentalTextOcrReconstruction === 'local-english-stable-captions-v1' &&
-            motionInfo?.capabilities?.localTextOcrReady === true
-        );
-        setTextOcrTimelineAvailable(
-          motionInfo?.capabilities?.experimentalTextOcrTimeline === 'local-english-caption-timeline-v1' &&
-            motionInfo?.capabilities?.localTextOcrReady === true
-        );
+
         const latest = existingJobs.find(job => job.status === 'completed') || existingJobs[0];
         setActiveJobId(latest?.id || '');
       } catch (cause) {
@@ -364,9 +354,9 @@ export function useStudioLifecycle(
     codeExportAvailable,
     codeToVideoAvailable,
     interactionRulesAvailable,
-    multiVideoAvailable,
-    textOcrAvailable,
-    textOcrTimelineAvailable,
+
+
+
     reactCodeAvailable,
     editableReactAvailable,
 

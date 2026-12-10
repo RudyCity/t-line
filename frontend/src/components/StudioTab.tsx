@@ -23,7 +23,7 @@ import { StudioMediaBin } from './studio/StudioMediaBin';
 import { StudioAgentPanel } from './studio/StudioAgentPanel';
 import { StudioAudioPanel } from './StudioAudioPanel';
 import { StudioInteractionPanel } from './StudioInteractionPanel';
-import { StudioVideoToCodePanel } from './StudioVideoToCodePanel';
+
 import { StudioCodeToVideoPanel } from './StudioCodeToVideoPanel';
 import { studioApi, type StudioLayer, type StudioProperty } from '../services/studioApi';
 import { useStudioControlActions, type StudioControlPanel } from './studio/useStudioControlActions';
@@ -520,57 +520,6 @@ export function StudioTab({ workspacePath, isActive }: Props) {
         </div>
       )}
 
-      {/* Tools & Reconstruct Drawers */}
-      {s.multiVideoAvailable && (
-        <div className="border-b border-[#222533] bg-[#0d0f16] px-5 py-3 text-xs space-y-2">
-          {s.multiVideoAvailable && (
-            <details className="py-0.5">
-              <summary className="cursor-pointer font-medium text-zinc-400 hover:text-zinc-200 flex items-center gap-1.5">
-                <Film size={12} className="text-cyan-400" />
-                <span>Video → Editable Studio Code (Experimental shapes/OCR)</span>
-              </summary>
-              <div className="mt-2 pt-2 border-t border-[#222533]">
-                <StudioVideoToCodePanel
-                  key={workspacePath}
-                  workspacePath={workspacePath}
-                  ocrAvailable={s.textOcrAvailable}
-                  ocrTimelineAvailable={s.textOcrTimelineAvailable}
-                  onUpdated={(next, layerId, at) => {
-                    if (s.selectedId === next.id && s.project && s.project.revision === next.revision - 1)
-                      s.setUndoStack(prev => [...prev.slice(-29), structuredClone(s.project!.composition)]);
-                    else s.setUndoStack([]);
-                    s.setRedoStack([]);
-                    s.setProject(next);
-                    s.setSelectedId(next.id);
-                    s.setSelectedLayer(layerId);
-                    s.setFrame(at);
-                    s.setProjects(prev => prev.map(item => (item.id === next.id ? { id: next.id, name: next.name, revision: next.revision } : item)));
-                    s.setSuccess('Tracked layer correction saved at frame ' + at);
-                  }}
-                  onCreated={result => {
-                    s.setProjects(prev => [
-                      {
-                        id: result.projectId,
-                        name: 'Reconstructed video shapes',
-                        revision: result.revision,
-                      },
-                      ...prev.filter(item => item.id !== result.projectId),
-                    ]);
-                    s.setSelectedId(result.projectId);
-                    s.setSuccess(
-                      result.status === 'experimental-ocr'
-                        ? 'Video OCR extracted ' + result.lines.length + ' editable text layers'
-                        : result.status === 'experimental-ocr-timeline'
-                        ? 'Video timeline reconstructed into ' + result.captions.length + ' editable captions'
-                        : 'Video reconstructed into ' + result.objects.length + ' editable Studio layers'
-                    );
-                  }}
-                />
-              </div>
-            </details>
-          )}
-        </div>
-      )}
 
       {!s.project ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[320px_minmax(0,1fr)]">

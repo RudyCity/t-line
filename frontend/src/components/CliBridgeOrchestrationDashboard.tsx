@@ -294,7 +294,7 @@ export function CliBridgeOrchestrationDashboard({
   };
 
   return (
-    <div className="flex flex-col h-full w-full bg-[var(--r-ui-color-canvas,var(--bg-main))] text-[var(--r-ui-color-text-primary,var(--text-main))] overflow-y-auto select-none font-sans">
+    <div className="flex flex-col h-full w-full bg-[var(--r-ui-color-canvas,var(--bg-main))] text-[var(--r-ui-color-text-primary,var(--text-main))] overflow-y-auto font-sans">
       {/* Top Header Bar */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--r-ui-color-border-subtle,var(--border-color))] bg-[var(--r-ui-color-surface,var(--bg-card))] sticky top-0 z-20">
         <div className="flex items-center gap-3">
@@ -303,7 +303,7 @@ export function CliBridgeOrchestrationDashboard({
           </div>
           <div>
             <h1 className="text-base font-bold text-[var(--r-ui-color-text-primary,var(--text-main))] tracking-wide flex items-center gap-2">
-              Multi-Agent Orchestration Engine
+              CLI Bridge Orchestration Engine
               <span className="text-[10px] uppercase font-mono px-2 py-0.5 bg-[var(--r-ui-color-surface-elevated,var(--bg-card-hover))] text-[var(--r-ui-color-text-secondary,var(--text-muted))] rounded border border-[var(--r-ui-color-border-subtle,var(--border-color))]">M1–M6 Live</span>
             </h1>
             <p className="text-xs text-[var(--r-ui-color-text-secondary,var(--text-muted))] mt-0.5">

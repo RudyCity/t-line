@@ -4,17 +4,17 @@ const STORAGE_KEY_DRAWER = 'tline_studio_drawer_width';
 const STORAGE_KEY_INSPECTOR = 'tline_studio_inspector_width';
 const STORAGE_KEY_TIMELINE = 'tline_studio_timeline_height';
 
-export const DEFAULT_DRAWER_WIDTH = 310;
-export const DEFAULT_INSPECTOR_WIDTH = 280;
-export const DEFAULT_TIMELINE_HEIGHT = 280;
+export const DEFAULT_DRAWER_WIDTH = 340;
+export const DEFAULT_INSPECTOR_WIDTH = 320;
+export const DEFAULT_TIMELINE_HEIGHT = 320;
 
-export const MIN_DRAWER_WIDTH = 200;
+export const MIN_DRAWER_WIDTH = 240;
 export const MAX_DRAWER_WIDTH = 550;
 
-export const MIN_INSPECTOR_WIDTH = 220;
+export const MIN_INSPECTOR_WIDTH = 260;
 export const MAX_INSPECTOR_WIDTH = 480;
 
-export const MIN_TIMELINE_HEIGHT = 160;
+export const MIN_TIMELINE_HEIGHT = 200;
 export const MAX_TIMELINE_HEIGHT = 650;
 
 export function useStudioLayoutResize(containerRef: React.RefObject<HTMLElement | null>) {
@@ -117,13 +117,13 @@ export function useStudioLayoutResize(containerRef: React.RefObject<HTMLElement 
       let th = DEFAULT_TIMELINE_HEIGHT;
 
       if (preset === 'cinema') {
-        dw = 240;
-        iw = 240;
-        th = 180;
+        dw = 280;
+        iw = 280;
+        th = 200;
       } else if (preset === 'timeline') {
-        dw = 240;
-        iw = 240;
-        th = 460;
+        dw = 280;
+        iw = 280;
+        th = 480;
       }
 
       setDrawerWidth(dw);

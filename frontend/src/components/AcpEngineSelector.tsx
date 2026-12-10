@@ -477,10 +477,10 @@ export function AcpEngineSelector({
         aria-haspopup="true"
         aria-expanded={isOpen}
         title={`Execution Core: ${activeEngine.name} (${activeModel ? activeModel.name : activeEngine.badge}) - Click to switch`}
-        className={`group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition-all duration-150 cursor-pointer select-none ${
+        className={`group flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono transition-all duration-150 cursor-pointer ${
           isOpen
-            ? 'bg-[var(--color-primary-glow)] border-[var(--color-primary)] text-[var(--color-primary)] shadow-xs'
-            : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-main)] hover:border-[var(--color-primary)]/50 hover:bg-[var(--bg-sidebar)]'
+            ? 'bg-[var(--color-primary-glow)] text-[var(--color-primary)] shadow-xs'
+            : 'bg-[var(--bg-card)] text-[var(--text-main)] hover:bg-[var(--bg-sidebar)]'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         <span className="flex items-center text-[var(--color-primary)]">

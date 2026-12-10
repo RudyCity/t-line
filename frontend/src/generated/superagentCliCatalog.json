@@ -33,6 +33,12 @@
       "tlineHandler": "cli-only"
     },
     {
+      "command": "/context",
+      "description": "Show context window, working set, calibration and last compaction",
+      "sourceFile": "src/core/commands/contextCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
       "command": "/core",
       "description": "Inspect or roll supervised API worker without touching MCP, Muse, Telegram or background processes",
       "sourceFile": "src/core/commands/coreRuntimeCommand.ts",
@@ -243,12 +249,6 @@
       "tlineHandler": "cli-only"
     },
     {
-      "command": "/setting-checklist-limit",
-      "description": "Set maximum visible items in active task checklist",
-      "sourceFile": "src/core/commands/settingsCommand.ts",
-      "tlineHandler": "cli-only"
-    },
-    {
       "command": "/setting-classifier",
       "description": "Enable, disable, or pre-download the multi-category request classifier model",
       "sourceFile": "src/core/commands/settingsCommand.ts",
@@ -273,6 +273,18 @@
       "tlineHandler": "cli-only"
     },
     {
+      "command": "/setting-context-working",
+      "description": "Set the compaction working set in tokens (0 = auto)",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/setting-fastpath-rules",
+      "description": "Cap the project-rules digest injected on the conversational fast path (0-300 lines; 0 disables)",
+      "sourceFile": "src/core/commands/guidelinesSettingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
       "command": "/setting-force-prompt-tools",
       "description": "Force prompt-based (XML) tool calling even if the model/endpoint supports native tools",
       "sourceFile": "src/core/commands/settingsCommand.ts",
@@ -287,12 +299,6 @@
     {
       "command": "/setting-hide-timeline",
       "description": "Hide or show the timeline lines connecting conversation turns",
-      "sourceFile": "src/core/commands/settingsCommand.ts",
-      "tlineHandler": "cli-only"
-    },
-    {
-      "command": "/setting-history-limit",
-      "description": "Set maximum visible completed items in checklist history",
       "sourceFile": "src/core/commands/settingsCommand.ts",
       "tlineHandler": "cli-only"
     },
