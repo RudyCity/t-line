@@ -1,3 +1,11 @@
+## [1.3.865] - 2026-12-10
+
+### Force-Stop Dev Processes Before `tauri dev`
+
+- **Clean restart on demand**: `free-dev-ports.cjs` gains a `--force` mode (also `TLINE_FORCE_STOP_DEV=1`) that skips the backend identity probe, terminates whatever listens on 5779, and stops this repo's running Tauri dev app - matched by command line under `target/debug`, never by process name alone.
+- **New script**: `bun run tauri:dev` runs the force-stop first, then `tauri dev`. Plain `tauri dev` keeps the attach-friendly behavior (verified backend is reused) through `beforeDevCommand`.
+- **Verification**: `free-dev-ports` unit tests 11/11; a live `--force` run killed the stale 5779 listener (pid 24176) and left both dev ports free.
+
 ## [1.3.864] - 2026-12-10
 
 ### Oversized Modules Split - File Length Guard Green
