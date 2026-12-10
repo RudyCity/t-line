@@ -184,7 +184,7 @@
     },
     {
       "command": "/plugin",
-      "description": "List, inspect, enable, or disable plugins (tools, commands, event hooks, prompts, skills).",
+      "description": "List, inspect, install, enable, or disable plugins (tools, commands, event hooks, prompts, skills).",
       "sourceFile": "src/core/commands/pluginCommand.ts",
       "tlineHandler": "local-ui-handler"
     },
@@ -196,7 +196,7 @@
     },
     {
       "command": "/resume",
-      "description": "Resume a conversation session from history via wizard dialog",
+      "description": "Resume a previous session. Usage: /resume [number|session-id] — without args opens the picker (current workspace only).",
       "sourceFile": "src/core/commands/sessionCommands.ts",
       "tlineHandler": "local-ui-handler"
     },
@@ -351,6 +351,12 @@
       "tlineHandler": "cli-only"
     },
     {
+      "command": "/setting-time-context",
+      "description": "Inject or remove the per-step time-context block (clock, time zone, elapsed)",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
       "command": "/settings",
       "description": "Show current settings (rate limit, concurrency, streaming, focus, etc.)",
       "sourceFile": "src/core/commands/settingsCommand.ts",
@@ -420,6 +426,12 @@
       "command": "/tools",
       "description": "List, search, and describe available AI tools (/tools [list|describe <name>|search <query>])",
       "sourceFile": "src/core/commands/coreCommands.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/tray",
+      "description": "Show status or start the SuperAgent Tray companion app",
+      "sourceFile": "src/core/commands/trayCommand.ts",
       "tlineHandler": "cli-only"
     },
     {
