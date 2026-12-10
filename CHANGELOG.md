@@ -1,3 +1,11 @@
+## [1.3.856] - 2026-12-10
+
+### Studio Header Text Slimmed
+
+- **Text down one step**: the Studio top-bar controls drop from `text-xs` (12px) to `text-[11px]` with `leading-4` — project picker, action buttons, the gradient export button and the create-project label. The two header badges go from 10px to 9px (`py-0.5`), and the inline icons shrink with them (refresh/plus/undo/redo 12px to 11px, cancel X 13px to 11px).
+- **Overflow menu follows**: menu items, the render-size label, the FIFO supervisor caption, the empty-telemetry note and the queue/storage rows drop from 11px to 10px; the kebab icon goes 15px to 13px and the render-size/check icons 12px to 11px.
+- **Verification**: `tsc --noEmit` exit 0; `StudioTab` 22/22 and `StudioHeaderMenu` 15/15; frontend build exit 0. Headless Chrome geometry on the top-bar preview harness at 1280px: header 35px tall (was 36px), padding 4px/4px/12px, control text 11px, badge text 9px, tallest controls 26px.
+
 ## [1.3.855] - 2026-12-10
 
 ### Studio Header Slimmed Again
