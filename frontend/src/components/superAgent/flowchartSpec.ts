@@ -1,0 +1,193 @@
+export interface FlowNode {
+  id: string;
+  label: string;
+  shape: 'rect' | 'round' | 'diamond';
+}
+
+export interface FlowEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface FlowGraph {
+  direction: 'TB' | 'LR';
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+}
+
+const HEADER = /^(?:graph|flowchart)\s+(TB|TD|BT|LR|RL)\b/i;
+const SKIP = /^(?:subgraph|end|classDef|class|style|linkStyle|click|accTitle|accDescr)\b/;
+const NODE = /^([A-Za-z0-9_]+)\s*(?:\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\})?$/;
+const ARROW = /(-{2,}>|-{3}|-\.->|==>)\s*(?:\|([^|]*)\|)?\s*/;
+
+function cleanLabel(value?: string): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim().replace(/^"|"$/g, '');
+  return trimmed || undefined;
+}
+
+function readNode(chunk: string): { id: string; label?: string; shape: FlowNode['shape'] } | null {
+  const spec = chunk.trim().replace(/^["']|["']$/g, '');
+  if (!spec) return null;
+  const match = spec.match(NODE);
+  if (!match) return null;
+  const shape: FlowNode['shape'] = match[4] !== undefined ? 'diamond' : match[3] !== undefined ? 'round' : 'rect';
+  return { id: match[1], label: cleanLabel(match[2] ?? match[3] ?? match[4]), shape };
+}
+
+/**
+ * Minimal, dependency-free Mermaid subset: `graph|flowchart TD|LR` with node
+ * boxes, one or more arrows per line and `-->|label|` edge labels. Anything the
+ * subset cannot represent makes the whole fence fall back to a code block.
+ */
+export function parseFlowchart(source: string): FlowGraph | null {
+  const lines = source.split('\n').map(line => line.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
+  const header = lines[0].match(HEADER);
+  if (!header) return null;
+  const direction: FlowGraph['direction'] = header[1].toUpperCase() === 'LR' ? 'LR' : 'TB';
+
+  const nodes = new Map<string, FlowNode>();
+  const edges: FlowEdge[] = [];
+
+  const register = (spec: { id: string; label?: string; shape: FlowNode['shape'] }) => {
+    const existing = nodes.get(spec.id);
+    if (!existing) {
+      nodes.set(spec.id, { id: spec.id, label: spec.label || spec.id, shape: spec.shape });
+    } else if (spec.label && existing.label === existing.id) {
+      existing.label = spec.label;
+      existing.shape = spec.shape;
+    }
+  };
+
+  for (const rawLine of lines.slice(1)) {
+    const line = rawLine.replace(/;+$/, '').trim();
+    if (!line || line.startsWith('%%') || SKIP.test(line)) continue;
+
+    const chunks: string[] = [];
+    const arrows: Array<{ label?: string }> = [];
+    let rest = line;
+    for (;;) {
+      const match = rest.match(ARROW);
+      if (!match || match.index === undefined) break;
+      chunks.push(rest.slice(0, match.index));
+      arrows.push({ label: cleanLabel(match[2]) });
+      rest = rest.slice(match.index + match[0].length);
+    }
+    chunks.push(rest);
+
+    const parsed = chunks.map(readNode);
+    if (parsed.some(node => node === null)) continue;
+    parsed.forEach(node => register(node!));
+
+    for (let index = 0; index < arrows.length; index += 1) {
+      const from = parsed[index]!.id;
+      const to = parsed[index + 1]!.id;
+      if (from !== to) edges.push({ from, to, label: arrows[index].label });
+    }
+  }
+
+  if (nodes.size === 0) return null;
+  return { direction, nodes: [...nodes.values()], edges };
+}
+
+const NODE_WIDTH = 152;
+const NODE_HEIGHT = 40;
+const GAP_X = 64;
+const GAP_Y = 26;
+
+export interface LaidOutNode extends FlowNode {
+  x: number;
+  y: number;
+}
+
+export interface LaidOutEdge {
+  path: string;
+  labelX: number;
+  labelY: number;
+  label?: string;
+}
+
+export interface FlowLayout {
+  width: number;
+  height: number;
+  nodes: LaidOutNode[];
+  edges: LaidOutEdge[];
+}
+
+export function layoutFlowchart(graph: FlowGraph): FlowLayout {
+  const incoming = new Map<string, number>(graph.nodes.map(node => [node.id, 0]));
+  for (const edge of graph.edges) {
+    incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
+  }
+  const roots = graph.nodes.filter(node => (incoming.get(node.id) ?? 0) === 0);
+  const startIds = (roots.length > 0 ? roots : graph.nodes.slice(0, 1)).map(node => node.id);
+
+  const level = new Map<string, number>(graph.nodes.map(node => [node.id, 0]));
+  const queue = [...startIds];
+  const settled = new Set<string>();
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (settled.has(id)) continue;
+    settled.add(id);
+    for (const edge of graph.edges.filter(item => item.from === id)) {
+      level.set(edge.to, Math.max(level.get(edge.to) ?? 0, (level.get(id) ?? 0) + 1));
+      queue.push(edge.to);
+    }
+  }
+
+  const byLevel = new Map<number, FlowNode[]>();
+  for (const node of graph.nodes) {
+    const depth = level.get(node.id) ?? 0;
+    const bucket = byLevel.get(depth) ?? [];
+    bucket.push(node);
+    byLevel.set(depth, bucket);
+  }
+
+  const positioned: LaidOutNode[] = [];
+  for (const [depth, bucket] of [...byLevel.entries()].sort((a, b) => a[0] - b[0])) {
+    bucket.forEach((node, index) => {
+      positioned.push({
+        ...node,
+        x: graph.direction === 'LR' ? depth * (NODE_WIDTH + GAP_X) : index * (NODE_WIDTH + GAP_X),
+        y: graph.direction === 'LR' ? index * (NODE_HEIGHT + GAP_Y) : depth * (NODE_HEIGHT + GAP_Y),
+      });
+    });
+  }
+
+  const lookup = new Map(positioned.map(node => [node.id, node]));
+  const edges: LaidOutEdge[] = [];
+  for (const edge of graph.edges) {
+    const from = lookup.get(edge.from);
+    const to = lookup.get(edge.to);
+    if (!from || !to) continue;
+    if (graph.direction === 'LR') {
+      const x1 = from.x + NODE_WIDTH;
+      const y1 = from.y + NODE_HEIGHT / 2;
+      const x2 = to.x;
+      const y2 = to.y + NODE_HEIGHT / 2;
+      edges.push({
+        path: `M ${x1} ${y1} C ${x1 + 32} ${y1}, ${x2 - 32} ${y2}, ${x2} ${y2}`,
+        label: edge.label,
+        labelX: (x1 + x2) / 2,
+        labelY: (y1 + y2) / 2 - 6,
+      });
+    } else {
+      const x1 = from.x + NODE_WIDTH / 2;
+      const y1 = from.y + NODE_HEIGHT;
+      const x2 = to.x + NODE_WIDTH / 2;
+      const y2 = to.y;
+      edges.push({
+        path: `M ${x1} ${y1} C ${x1} ${y1 + 26}, ${x2} ${y2 - 26}, ${x2} ${y2}`,
+        label: edge.label,
+        labelX: (x1 + x2) / 2,
+        labelY: (y1 + y2) / 2,
+      });
+    }
+  }
+
+  const width = Math.max(...positioned.map(node => node.x)) + NODE_WIDTH;
+  const height = Math.max(...positioned.map(node => node.y)) + NODE_HEIGHT;
+  return { width, height, nodes: positioned, edges };
+}
