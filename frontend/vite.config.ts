@@ -1,7 +1,8 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { createLogger, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { createDevLogger } from './viteDevLogger.ts';
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -13,6 +14,9 @@ export default defineConfig(({ mode }) => {
   if (mode === 'test') process.env.NODE_ENV = 'test';
   return {
   plugins: [react(), tailwindcss()],
+  // Downgrade the proxy ECONNREFUSED stack trace printed while the
+  // backend is still starting to a one-line warning (viteDevLogger.ts).
+  customLogger: createDevLogger(createLogger()),
   server: {
     port: 5773,
     proxy: {

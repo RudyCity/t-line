@@ -4,6 +4,17 @@ import { logFetchError } from '../utils/network';
 
 const DEFAULT_VERSION = version || '1.3.397';
 
+// Tauri loads the page before the Bun backend finishes listening on
+// :5779, so the first /api/system/version request can be refused (or
+// answered 502 by the Vite proxy). Retry briefly before giving up.
+const LOCAL_VERSION_MAX_ATTEMPTS = 3;
+const LOCAL_VERSION_RETRY_DELAY_MS = 1000;
+
+const delay = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(() => resolve(), ms);
+  });
+
 export function useUpdateChecker() {
   const [appVersion, setAppVersion] = useState<string>(DEFAULT_VERSION);
   const [latestVersion, setLatestVersion] = useState<string>('');
@@ -53,27 +64,40 @@ export function useUpdateChecker() {
   }, []);
 
   const fetchLocalVersion = useCallback(async () => {
-    try {
-      const res = await fetch('/api/system/version');
-      if (!res.ok) {
-        checkUpdates(DEFAULT_VERSION);
+    for (let attempt = 1; attempt <= LOCAL_VERSION_MAX_ATTEMPTS; attempt++) {
+      try {
+        const res = await fetch('/api/system/version');
+        // 502 from the Vite dev proxy means the backend is not listening
+        // yet; retry instead of falling back to the bundled version.
+        if (res.status === 502 && attempt < LOCAL_VERSION_MAX_ATTEMPTS) {
+          await delay(LOCAL_VERSION_RETRY_DELAY_MS);
+          continue;
+        }
+        if (!res.ok) {
+          checkUpdates(DEFAULT_VERSION);
+          return;
+        }
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          checkUpdates(DEFAULT_VERSION);
+          return;
+        }
+        const data = await res.json();
+        if (data && data.version) {
+          setAppVersion(data.version);
+          checkUpdates(data.version);
+        } else {
+          checkUpdates(DEFAULT_VERSION);
+        }
         return;
-      }
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        checkUpdates(DEFAULT_VERSION);
-        return;
-      }
-      const data = await res.json();
-      if (data && data.version) {
-        setAppVersion(data.version);
-        checkUpdates(data.version);
-      } else {
+      } catch (e) {
+        if (attempt < LOCAL_VERSION_MAX_ATTEMPTS) {
+          await delay(LOCAL_VERSION_RETRY_DELAY_MS);
+          continue;
+        }
+        logFetchError('Failed to fetch local version', e);
         checkUpdates(DEFAULT_VERSION);
       }
-    } catch (e) {
-      logFetchError('Failed to fetch local version', e);
-      checkUpdates(DEFAULT_VERSION);
     }
   }, [checkUpdates]);
 
