@@ -1,3 +1,11 @@
+## [1.3.867] - 2026-12-10
+
+### GitHub CI Green Again
+
+- **Frozen lockfile repaired**: the committed `bun.lock` had been generated from a different `package.json` (v1.3.804, carrying an `overrides` block that HEAD no longer declares), so every workflow running `bun install --frozen-lockfile` failed with "lockfile had changes, but lockfile is frozen". The lockfile is regenerated from the HEAD manifests with Bun 1.4.2; natural resolution already satisfies the previously pinned versions (hono, dompurify, cross-spawn, fast-uri, follow-redirects, `@hono/node-server`, MCP SDK), and frontend `vite ^5.2.11` resolves as declared while vitest keeps its nested vite 8.4.1.
+- **Parity catalog refreshed**: `superagentCliCatalog.json` was stale against upstream SuperAgent `main` - missing `/setting-time-context` and `/tray`, with outdated descriptions for `/plugin` and `/resume`. Regenerated from a clean clone of upstream `main` (79c0e62f); `audit-superagent-parity.cjs --check` exits 0.
+- **Verification**: in a clean HEAD copy, `bun install --frozen-lockfile` exits 0 and the CI suites pass - brain explorer 16/16, team board 34/34, stream relay 32/32, core-owner routing 7/7, CLI parity 7/7. File-length guard was already green at 1.3.866; its local red came only from uncommitted work in progress.
+
 ## [1.3.866] - 2026-12-10
 
 ### Title Bar Window Controls Use Lucide Icons
