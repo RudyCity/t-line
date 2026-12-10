@@ -1,3 +1,10 @@
+## [1.3.862] - 2026-12-10
+
+### New Project Button Restored in the Projects Panel
+
+- **Both entry points stay**: the Studio Projects panel keeps its own "New Project" button alongside the header action from 1.3.861 - the panel button was restored exactly as it was, and the empty-state hint points back above again.
+- **Verification**: `tsc --noEmit` exit 0.
+
 ## [1.3.861] - 2026-12-10
 
 ### New Project Lives in the Studio Header
