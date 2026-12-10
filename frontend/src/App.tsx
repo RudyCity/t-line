@@ -2054,6 +2054,10 @@ export default function App() {
             handleTabClick={handleTabClick}
             closeTerminal={closeTerminal}
             openTerminal={openTerminal}
+            openBrowserTab={openBrowserTab}
+            openStudioTab={openStudioTab}
+            openAgentTab={openAgentTab}
+            openGridTab={openGridTab}
             showMobileKeyboard={showMobileKeyboard}
             setShowMobileKeyboard={setShowMobileKeyboard}
             rightMenuOpen={rightMenuOpen}

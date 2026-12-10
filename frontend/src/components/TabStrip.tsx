@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, type Dispatch, type SetStateAction, type WheelEvent } from 'react';
 import { Bot, ChevronDown, Clapperboard, ExternalLink, FileCode, GitCompare, Globe, LayoutGrid, Loader2, MessageSquareText, Plus, Terminal as TerminalIcon, Zap } from 'lucide-react';
 import { GitBranchIcon } from './GitBranchIcon';
-import { NewTerminalButton } from './NewTerminalButton';
+import { NewTabMenu } from './NewTabMenu';
 import { TabsDropdown } from './TabsDropdown';
 import { tabProfileId } from './browser/browserTypes';
 import { getShellMeta, isCustomShell } from '../utils/shellUtils';
@@ -286,46 +286,21 @@ export function TabStrip({
       </div>
       {/* Launch actions stay pinned outside the scrolling tab list. */}
       <div className="top-bar-tab-launchers" style={{ WebkitAppRegion: 'no-drag' } as any}>
-        {/* New Terminal button */}
-        <NewTerminalButton
+        {/* New-tab menu: Browser / Studio / Terminal / SuperAgent Chat / Terminal Grid */}
+        <NewTabMenu
           defaultShell={defaultShell}
           setDefaultShell={setDefaultShell}
           cwd={panelWorkspace?.path || workspaces[0]?.path || ''}
           shellAvailability={shellAvailability || undefined}
           recentShells={recentShells}
           onOpenTerminal={(name, cwd, shellType, initialCommand) => openTerminal(name, cwd, shellType, initialCommand)}
+          onOpenBrowser={() => openBrowserTab('', 'Preview', panelWorkspace?.id)}
+          onOpenStudio={() => openStudioTab(panelWorkspace?.id)}
+          studioDisabled={!panelWorkspace?.id}
+          studioLabel={STUDIO_DISPLAY_NAME}
+          onOpenAgent={() => openAgentTab(panelWorkspace?.id)}
+          onOpenGrid={openGridTab}
         />
-        {/* New Browser Preview button */}
-        <button
-          className="action-btn shrink-0"
-          onClick={() => openBrowserTab('', 'Preview', panelWorkspace?.id)}
-          title="New Web Preview"
-          style={{ marginLeft: '6px' }}
-        >
-          <Globe size={14} />
-        </button>
-        {/* Studio Studio native editor, scoped to the selected workspace */}
-        <button
-          className="action-btn shrink-0"
-          onClick={() => openStudioTab(panelWorkspace?.id)}
-          disabled={!panelWorkspace?.id}
-          title={`Open ${STUDIO_DISPLAY_NAME}`}
-          aria-label={`Open ${STUDIO_DISPLAY_NAME}`}
-          style={{ marginLeft: '6px' }}
-        >
-          <Clapperboard size={14} />
-        </button>
-        {/* SuperAgent Chat button — a chat glyph, never a terminal, so this
-            entry cannot be read as another shell shortcut. */}
-        <button
-          className="action-btn shrink-0"
-          onClick={() => openAgentTab(panelWorkspace?.id)}
-          title="SuperAgent Chat"
-          aria-label="Open SuperAgent Chat"
-          style={{ marginLeft: '6px', color: 'var(--color-primary)' }}
-        >
-          <MessageSquareText size={14} />
-        </button>
 
       </div>
 
@@ -391,15 +366,6 @@ export function TabStrip({
             </div>
           )}
         </div>
-
-        {/* Terminal Grid button */}
-        <button
-          className="action-btn shrink-0"
-          onClick={openGridTab}
-          title="New Terminal Grid"
-        >
-          <LayoutGrid size={14} />
-        </button>
 
         {/* Tabs list dropdown switcher */}
         {filteredTabs.length > 1 && (

@@ -1,6 +1,7 @@
 import { type Dispatch, type SetStateAction } from 'react';
 import { Camera, Clapperboard, Copy, FileCode, GitCompare, HelpCircle, Keyboard, LayoutGrid, Loader2, LogOut, Minus, MoreVertical, Square, Terminal as TerminalIcon, X } from 'lucide-react';
-import { NewTerminalButton } from './NewTerminalButton';
+import { NewTabMenu } from './NewTabMenu';
+import { STUDIO_DISPLAY_NAME } from '../services/studioBranding';
 import type { useTerminals, TabData, TerminalInstanceData, WorkspaceInfo } from '../hooks/useTerminals';
 
 type TerminalsApi = ReturnType<typeof useTerminals>;
@@ -18,6 +19,10 @@ export interface AppHeaderProps {
   handleTabClick: (tab: TabData) => void;
   closeTerminal: TerminalsApi['closeTerminal'];
   openTerminal: TerminalsApi['openTerminal'];
+  openBrowserTab: TerminalsApi['openBrowserTab'];
+  openStudioTab: TerminalsApi['openStudioTab'];
+  openAgentTab: TerminalsApi['openAgentTab'];
+  openGridTab: TerminalsApi['openGridTab'];
   showMobileKeyboard: boolean;
   setShowMobileKeyboard: Dispatch<SetStateAction<boolean>>;
   rightMenuOpen: boolean;
@@ -48,6 +53,10 @@ export function AppHeader({
   handleTabClick,
   closeTerminal,
   openTerminal,
+  openBrowserTab,
+  openStudioTab,
+  openAgentTab,
+  openGridTab,
   showMobileKeyboard,
   setShowMobileKeyboard,
   rightMenuOpen,
@@ -100,13 +109,19 @@ export function AppHeader({
             })}
           </div>
           <div className="mobile-tab-new" style={{ display: 'inline-flex' }}>
-            <NewTerminalButton
+            <NewTabMenu
               defaultShell={defaultShell}
               setDefaultShell={setDefaultShell}
               cwd={panelWorkspace?.path || workspaces[0]?.path || ''}
               shellAvailability={shellAvailability || undefined}
               recentShells={recentShells}
               onOpenTerminal={(name, cwd, shellType, initialCommand) => openTerminal(name, cwd, shellType, initialCommand)}
+              onOpenBrowser={() => openBrowserTab('', 'Preview', panelWorkspace?.id)}
+              onOpenStudio={() => openStudioTab(panelWorkspace?.id)}
+              studioDisabled={!panelWorkspace?.id}
+              studioLabel={STUDIO_DISPLAY_NAME}
+              onOpenAgent={() => openAgentTab(panelWorkspace?.id)}
+              onOpenGrid={openGridTab}
             />
           </div>
         </div>
