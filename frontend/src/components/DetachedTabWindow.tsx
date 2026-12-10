@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentProps, type Dispatch, type SetStateAction } from 'react';
-import { FileCode, GitCompare, LayoutGrid, Globe, Terminal as TerminalIcon, Zap } from 'lucide-react';
+import { Copy, FileCode, GitCompare, LayoutGrid, Globe, Minus, Square, Terminal as TerminalIcon, X, Zap } from 'lucide-react';
 import { getAuthToken } from '../utils/tokenStorage';
 import { MONO_FONTS, THEMES } from '../hooks/useThemeAndFonts';
 import type { useTerminals, TabData, TerminalInstanceData, WorkspaceInfo } from '../hooks/useTerminals';
@@ -193,13 +193,13 @@ export function DetachedTabWindow({
           {((window as any).electron || (window as any).__TAURI__) && (
             <div className="window-controls flex items-center gap-0.5" style={{ marginLeft: '8px' }}>
               <button type="button" className="window-control-btn" onClick={handleMinimize} title="Minimize">
-                <span style={{ fontSize: '10px' }}>—</span>
+                <Minus size={14} />
               </button>
               <button type="button" className="window-control-btn" onClick={handleToggleMaximize} title={isMaximized ? "Restore" : "Maximize"}>
-                <span style={{ fontSize: '10px' }}>{isMaximized ? "❐" : "▢"}</span>
+                {isMaximized ? <Copy size={14} /> : <Square size={14} />}
               </button>
               <button type="button" className="window-control-btn window-control-btn-close" onClick={handleClose} title="Close">
-                <span style={{ fontSize: '10px' }}>✕</span>
+                <X size={14} />
               </button>
             </div>
           )}

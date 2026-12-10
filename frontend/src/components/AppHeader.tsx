@@ -1,5 +1,5 @@
 import { type Dispatch, type SetStateAction } from 'react';
-import { Camera, Clapperboard, FileCode, GitCompare, HelpCircle, Keyboard, LayoutGrid, Loader2, LogOut, MoreVertical, Terminal as TerminalIcon } from 'lucide-react';
+import { Camera, Clapperboard, Copy, FileCode, GitCompare, HelpCircle, Keyboard, LayoutGrid, Loader2, LogOut, Minus, MoreVertical, Square, Terminal as TerminalIcon, X } from 'lucide-react';
 import { NewTerminalButton } from './NewTerminalButton';
 import type { useTerminals, TabData, TerminalInstanceData, WorkspaceInfo } from '../hooks/useTerminals';
 
@@ -162,7 +162,7 @@ export function AppHeader({
               onClick={handleMinimize} 
               title="Minimize"
             >
-              <span style={{ fontSize: '10px' }}>—</span>
+              <Minus size={14} />
             </button>
             <button 
               type="button" 
@@ -170,7 +170,7 @@ export function AppHeader({
               onClick={handleToggleMaximize} 
               title={isMaximized ? "Restore" : "Maximize"}
             >
-              <span style={{ fontSize: '10px' }}>{isMaximized ? "❐" : "▢"}</span>
+              {isMaximized ? <Copy size={14} /> : <Square size={14} />}
             </button>
             <button 
               type="button" 
@@ -178,7 +178,7 @@ export function AppHeader({
               onClick={handleClose} 
               title="Close"
             >
-              <span style={{ fontSize: '10px' }}>✕</span>
+              <X size={14} />
             </button>
           </div>
         )}

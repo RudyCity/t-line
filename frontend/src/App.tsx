@@ -1,16 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy, type ComponentProps } from 'react';
-import {
-  Folder,
-  Loader2,
-  Menu as MenuIcon,
-  GitCompare,
-  FolderTree,
-  Settings,
-  Camera,
-  Zap,
-  Globe,
-  Lock
-} from 'lucide-react';
+import { Folder, Loader2, Menu as MenuIcon, GitCompare, FolderTree, Settings, Camera, Zap, Globe, Lock, Copy, Minus, Square, X } from 'lucide-react';
 import { wsManager } from './services/websocket';
 
 
@@ -1621,7 +1610,7 @@ export default function App() {
                 onClick={handleMinimize} 
                 title="Minimize"
               >
-                <span style={{ fontSize: '10px' }}>—</span>
+                <Minus size={14} />
               </button>
               <button 
                 type="button" 
@@ -1629,7 +1618,7 @@ export default function App() {
                 onClick={handleToggleMaximize} 
                 title={isMaximized ? "Restore" : "Maximize"}
               >
-                <span style={{ fontSize: '10px' }}>{isMaximized ? "❐" : "▢"}</span>
+                {isMaximized ? <Copy size={14} /> : <Square size={14} />}
               </button>
               <button 
                 type="button" 
@@ -1637,7 +1626,7 @@ export default function App() {
                 onClick={handleClose} 
                 title="Close"
               >
-                <span style={{ fontSize: '10px' }}>✕</span>
+                <X size={14} />
               </button>
             </div>
           </div>
