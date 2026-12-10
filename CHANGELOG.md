@@ -1,3 +1,12 @@
+## [1.3.854] - 2026-12-10
+
+### Tauri Dev Recovers From a Stale Backend Instead of Dead-Ending
+
+- **The failure**: `dev.cjs` killed only the `bun` wrapper on exit (`shell: true`), leaving `bun --watch src/server.ts` orphaned on port 5779. The Rust shell then refused to attach (the orphan's bypass token no longer matched `~/.tline-bypass-token`, which rotates on every backend start) and refused to kill an unverified occupant, so `tauri dev` dead-ended on the error page until someone cleaned up by hand.
+- **Process-tree kill**: `dev.cjs` now terminates the whole tree (`taskkill /T /F` on Windows) and sweeps any remaining listener on 5773/5779 at exit, so no orphan survives a stopped dev session.
+- **Verified cleanup before dev**: new `scripts/free-dev-ports.cjs` runs first in `beforeDevCommand`. It probes `/api/desktop/identity` and verifies the HMAC proof against the published token exactly like `backend_identity.rs`: a verified backend is left alone for Rust to attach, only an unverified occupant (stale orphan or foreign process) is terminated by PID. Port 5773 is freed only when the listener's command line is this repo's Vite dev server.
+- **Verification**: `scripts/free-dev-ports.test.cjs` 11/11 (proof accept/reject, stale-token fail-closed, listener parsing, Vite matching); live runs proved both paths - a planted stale orphan was killed and `tauri dev` recovered automatically, a healthy verified backend was left running for attach, and `dev:tauri` exited with ports 5773/5779 free and no orphan behind.
+
 ## [1.3.853] - 2026-12-09
 
 ### AI Studio Director Removed
