@@ -1,3 +1,12 @@
+## [1.3.864] - 2026-12-10
+
+### Oversized Modules Split - File Length Guard Green
+
+- **Chart & diagram**: `ChatChart` (550 lines) and `ChatDiagram` (608) exceeded the 400-line superAgent cap. The chart spec parser, chart bodies, flowchart/sequence parsers and views, and the SVG sanitizer now live in focused modules; the original entry points re-export, so consumers are unchanged.
+- **Backend server**: `server.ts` (1110 lines) exceeded the 1000-line hard limit. The shared per-terminal polling block moved to `terminalPolling.ts` behind a small deps interface; route registration order is untouched.
+- **Ratchet**: the `StudioTab.tsx` baseline drops from 1224 to its new 1159 lines.
+- **Verification**: `tsc --noEmit` exit 0 (frontend + backend); full suites green - frontend 876/876, backend 24/24 + 20/20.
+
 ## [1.3.863] - 2026-12-10
 
 ### Left Project Column Raised to Full Height
