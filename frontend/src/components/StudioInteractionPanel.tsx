@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { StudioInteractionBinding, StudioInteractionGraph, StudioProject } from "../services/studioApi";
 
-const inputClass = "rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-2 py-1 text-xs text-[var(--text-main)]";
-const buttonClass = "rounded border border-[var(--border-color)] px-2 py-1 text-xs text-[var(--text-main)] hover:bg-[var(--surface-overlay-hover)] disabled:opacity-50";
+const inputClass = "rounded border border-[var(--border-color)] bg-[var(--bg-main)] px-1.5 py-0.5 text-[11px] text-[var(--text-main)]";
+const buttonClass = "rounded border border-[var(--border-color)] px-1.5 py-0.5 text-[11px] text-[var(--text-main)] hover:bg-[var(--surface-overlay-hover)] disabled:opacity-50";
+const labelClass = "text-[10px] text-[var(--text-muted)]";
 
 export interface StudioInteractionPanelProps {
   project: StudioProject;
@@ -44,30 +45,29 @@ export function StudioInteractionPanel({ project, busy, onSave, onError }: Studi
     onSave({ version: 1, bindings: [...rules, entry] });
   };
 
-  return <section className="border-t border-[var(--border-color)] px-4 py-3.5" aria-label="Studio Interaction Graph">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h3 className="text-xs font-semibold text-[var(--text-main)]">Interaction Graph</h3>
-        <p className="text-[11px] text-[var(--text-muted)]">
-          Browser-only events. Saved with the Studio project revision; independent of MP4 rendering.
-        </p>
-      </div>
-      <span className="text-[11px] text-[var(--text-muted)]">{rules.length}/12 rules</span>
+  return <section className="border-t border-[var(--border-color)] px-2.5 py-2" aria-label="Studio Interaction Graph">
+    <div className="mb-1.5 flex items-center justify-between gap-2">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-main)]">Interaction Graph</h3>
+      <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">{rules.length}/12</span>
     </div>
-    {rules.length > 0 && <ol className="mb-2 flex flex-col gap-1">
+    <p className="mb-1.5 truncate text-[10px] leading-tight text-[var(--text-muted)]"
+      title="Browser-only events. Saved with the Studio project revision; independent of MP4 rendering.">
+      Browser-only events. Saved with the Studio project revision; independent of MP4 rendering.
+    </p>
+    {rules.length > 0 && <ol className="mb-1.5 flex flex-col gap-px">
       {rules.map(rule => <li key={rule.id}
-        className="flex flex-wrap items-center justify-between gap-2 rounded bg-[var(--bg-card)] px-2 py-1.5 text-xs text-[var(--text-main)]">
-        <span>{rule.event} on {rule.target === "layer" ? rule.layerId : "stage"}
+        className="flex items-center justify-between gap-2 rounded-sm bg-[var(--bg-card)] px-1.5 py-1 text-[11px] text-[var(--text-main)]">
+        <span className="truncate">{rule.event} on {rule.target === "layer" ? rule.layerId : "stage"}
           {" → "}{rule.action}{rule.progress !== undefined ? " (" + Math.round(rule.progress * 100) + "%)" : ""}</span>
-        <button type="button" disabled={busy} className={buttonClass}
+        <button type="button" disabled={busy} className={buttonClass + " shrink-0 leading-none"}
           onClick={() => {
             const bindings = rules.filter(item => item.id !== rule.id);
             onSave(bindings.length ? { version: 1, bindings } : null);
-          }} aria-label={"Remove interaction " + rule.id}>Remove</button>
+          }} aria-label={"Remove interaction " + rule.id} title="Remove rule">×</button>
       </li>)}
     </ol>}
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="text-[11px] text-[var(--text-muted)]">Event
+    <div className="flex flex-wrap items-center gap-1.5">
+      <label className={labelClass}>Event
         <select aria-label="Interaction event" value={event} disabled={busy} className={"ml-1 " + inputClass}
           onChange={e => {
             const v = e.target.value as StudioInteractionBinding["event"];
@@ -83,7 +83,7 @@ export function StudioInteractionPanel({ project, busy, onSave, onError }: Studi
           <option value="scroll">Scroll</option>
         </select>
       </label>
-      <label className="text-[11px] text-[var(--text-muted)]">Target
+      <label className={labelClass}>Target
         <select aria-label="Interaction target" disabled={busy || event === "ready" || event === "scroll"}
           className={"ml-1 " + inputClass} value={target}
           onChange={e => setTarget(e.target.value)}>
@@ -91,7 +91,7 @@ export function StudioInteractionPanel({ project, busy, onSave, onError }: Studi
           {targets.map(layer => <option key={layer.id} value={layer.id}>{layer.id}</option>)}
         </select>
       </label>
-      <label className="text-[11px] text-[var(--text-muted)]">Action
+      <label className={labelClass}>Action
         <select aria-label="Interaction action" className={"ml-1 " + inputClass}
           disabled={busy || event === "scroll"} value={event === "scroll" ? "seek" : action}
           onChange={e => setAction(e.target.value as StudioInteractionBinding["action"])}>
@@ -101,8 +101,8 @@ export function StudioInteractionPanel({ project, busy, onSave, onError }: Studi
           <option value="seek">Seek</option>
         </select>
       </label>
-      {action === "seek" && event !== "scroll" && <label className="text-[11px] text-[var(--text-muted)]">
-        Progress % <input type="number" min={0} max={100} step={1} className={"ml-1 w-16 " + inputClass}
+      {action === "seek" && event !== "scroll" && <label className={labelClass}>
+        Progress % <input type="number" min={0} max={100} step={1} className={"ml-1 w-14 " + inputClass}
           aria-label="Seek progress percent" disabled={busy} value={progress}
           onChange={e => setProgress(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
       </label>}
