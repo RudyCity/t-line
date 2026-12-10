@@ -1,3 +1,11 @@
+## [1.3.861] - 2026-12-10
+
+### New Project Lives in the Studio Header
+
+- **One create action**: the Studio Projects panel no longer carries its own "New Project" button. The header action that already opened the same create form is now labelled **New Project**, so project creation has a single home in the top bar.
+- **Hint follows**: the empty-state copy now points at the header ("Click \"New Project\" in the header...") instead of the removed panel button.
+- **Verification**: `tsc --noEmit` exit 0; full frontend suite 874/876 - the two reds are the pre-existing `FileLengthGuard` reports on `ChatChart.tsx`/`ChatDiagram.tsx`, reproduced identically on a clean tree without this change.
+
 ## [1.3.860] - 2026-12-10
 
 ### Video-to-Code Panel Removed
