@@ -1,3 +1,11 @@
+## [1.3.859] - 2026-12-10
+
+### Transient Motion Opt-Out Honored
+
+- **The gap**: `IdleMotionGuard` expected genuinely transient indicators (spinners mounted only while work runs, marked `.motion-transient`) to keep animating under the OS reduced-motion preference, but `motion.css` flattened every animation unconditionally — hiding live state such as the running-task spinner.
+- **The split**: the `prefers-reduced-motion` gate now excludes `.motion-transient` subtrees (`:not(.motion-transient)` / `:not(.motion-transient *)`), while the low-power switch (`html[data-calm-motion="off"]`) still flattens all animation unconditionally. Ambient chrome animation stays flattened in every theme, as before.
+- **Verification**: `IdleMotionGuard` 6/6 and `TextSelectionGuard` 6/6 green; `vite build` exit 0.
+
 ## [1.3.858] - 2026-12-10
 
 ### Quiet Backend-Startup Proxy Noise
