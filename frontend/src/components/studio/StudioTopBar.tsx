@@ -40,9 +40,9 @@ interface Props {
   onLayoutPreset?: (preset: 'default' | 'cinema' | 'timeline') => void;
 }
 
-const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-3 py-2 text-xs text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
-const action = 'inline-flex items-center gap-2 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-3 py-2 text-xs font-medium text-zinc-200 transition-all hover:bg-[#232736] hover:border-cyan-500/50 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
-const exportActionBtn = 'inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-4 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
+const control = 'rounded-md border border-[#2a2d3d] bg-[#161822] px-2.5 py-1 text-xs leading-4 text-zinc-200 transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400';
+const action = 'inline-flex items-center gap-1.5 rounded-md border border-[#2a2d3d] bg-[#1a1d28] px-2.5 py-1 text-xs leading-4 font-medium text-zinc-200 transition-all hover:bg-[#232736] hover:border-cyan-500/50 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-40 disabled:pointer-events-none';
+const exportActionBtn = 'inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3 py-1 text-xs leading-4 font-bold text-zinc-950 shadow-md shadow-cyan-500/20 transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 const primary = exportActionBtn;
 
 export function StudioTopBar({
@@ -76,7 +76,7 @@ export function StudioTopBar({
 }: Props) {
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222533] bg-[#0e1017] px-5 py-3 shadow-sm select-none">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222533] bg-[#0e1017] px-3 py-1 shadow-sm select-none">
         <div className="flex min-w-0 items-center gap-3">
           {project && (
             <span className="rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300 shadow-inner">
@@ -171,7 +171,7 @@ export function StudioTopBar({
 
       {creating && (
         <form
-          className="flex flex-wrap items-center gap-2.5 border-b border-[var(--border-color)] bg-[var(--bg-card)] px-5 py-3 animate-fadeIn"
+          className="flex flex-wrap items-center gap-2 border-b border-[var(--border-color)] bg-[var(--bg-card)] px-3 py-1 animate-fadeIn"
           onSubmit={event => {
             event.preventDefault();
             if (projectName.trim()) onCreateProject();

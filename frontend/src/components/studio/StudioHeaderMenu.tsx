@@ -185,7 +185,7 @@ export function StudioHeaderMenu({
         ref={triggerRef}
         type="button"
         className={
-          'relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-md border border-[#2a2d3d] bg-[#1a1d28] text-zinc-300 transition-all hover:border-cyan-500/50 hover:bg-[#232736] hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 ' +
+          'relative inline-flex h-[26px] w-[26px] items-center justify-center rounded-md border border-[#2a2d3d] bg-[#1a1d28] text-zinc-300 transition-all hover:border-cyan-500/50 hover:bg-[#232736] hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400 ' +
           (open ? 'border-cyan-500/50 bg-[#232736] text-white' : '')
         }
         aria-label="More Studio options"
@@ -216,7 +216,7 @@ export function StudioHeaderMenu({
           aria-label="Studio options"
           tabIndex={-1}
           onKeyDown={onKeyDown}
-          className="absolute right-0 top-[calc(100%+6px)] z-50 max-h-[calc(100vh-72px)] w-72 overflow-y-auto overscroll-contain rounded-lg border border-[#2a2d3d] bg-[#12141c] p-1.5 shadow-lg shadow-black/40"
+          className="absolute right-0 top-[calc(100%+6px)] z-50 max-h-[calc(100vh-48px)] w-72 overflow-y-auto overscroll-contain rounded-lg border border-[#2a2d3d] bg-[#12141c] p-1.5 shadow-lg shadow-black/40"
         >
           <p className={sectionLabel}>
             Export{project ? ` · ${selected.width}×${selected.height}` : ''}
