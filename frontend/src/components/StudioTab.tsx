@@ -450,81 +450,12 @@ export function StudioTab({ workspacePath, isActive }: Props) {
       className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#0a0c10] text-zinc-100 font-sans "
       aria-label={STUDIO_DISPLAY_NAME}
     >
-      <StudioTopBar
-        projects={s.projects}
-        selectedId={s.selectedId}
-        onSelectProject={s.setSelectedId}
-        project={s.project}
-        supervisor={s.supervisor}
-        scheduler={s.scheduler}
-        queueRecovery={s.queueRecovery}
-        storage={s.storage}
-        busy={s.busy}
-        onRefresh={() =>
-          void s.operation(async () => {
-            const [_, latestJobs, latestScheduler, latestStorage, latestRecovery, latestSupervisor] = await Promise.all([
-              s.refreshProjects(),
-              studioApi.jobs(workspacePath),
-              studioApi.scheduler(workspacePath).catch(() => null),
-              studioApi.storage(workspacePath).catch(() => null),
-              studioApi.queueRecovery(workspacePath).catch(() => null),
-              studioApi.supervisor(workspacePath).catch(() => null),
-            ]);
-            s.setJobs(latestJobs);
-            if (latestScheduler) s.scheduler;
-            if (latestStorage) s.storage;
-            if (latestRecovery) s.queueRecovery;
-            if (latestSupervisor) s.supervisor;
-            if (s.selectedId) s.setProject(await studioApi.inspect(workspacePath, s.selectedId));
-          })
-        }
-        creating={s.creating}
-        onToggleCreating={() => s.setCreating(v => !v)}
-        undoDisabled={!s.project || s.busy || s.undoStack.length === 0}
-        redoDisabled={!s.project || s.busy || s.redoStack.length === 0}
-        onUndo={() => s.restoreHistory('undo')}
-        onRedo={() => s.restoreHistory('redo')}
-        renderSize={s.renderSize}
-        onChangeRenderSize={s.setRenderSize}
-        supervisedRender={s.supervisedRender}
-        onToggleSupervisedRender={s.setSupervisedRender}
-        onRender={s.render}
-        projectName={s.projectName}
-        onChangeProjectName={s.setProjectName}
-        onCreateProject={s.createProject}
-        onCancelCreating={() => s.setCreating(false)}
-        layoutPreset={layout.currentPreset}
-        onLayoutPreset={layout.applyPreset}
-      />
-
-      {(s.error || s.success) && (
-        <div
-          role={s.error ? 'alert' : 'status'}
-          className={
-            'flex items-center gap-2.5 border-b px-5 py-2.5 text-xs font-medium transition-all ' +
-            (s.error ? 'border-red-800 bg-red-950/60 text-red-300' : 'border-teal-800 bg-teal-950/50 text-teal-300')
-          }
-        >
-          {s.error ? <AlertCircle size={14} className="shrink-0 text-red-400" /> : <CheckCircle2 size={14} className="shrink-0 text-teal-400" />}
-          <span className="min-w-0 flex-1 break-words">{s.error || s.success}</span>
-          <button
-            aria-label="Dismiss notice"
-            className="rounded p-0.5 hover:bg-white/10"
-            onClick={() => {
-              s.setError('');
-              s.setSuccess('');
-            }}
-          >
-            <X size={13} />
-          </button>
-        </div>
-      )}
-
-
-      {!s.project ? (
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[320px_minmax(0,1fr)]">
-          {/* Left Column: Project Browser & Creator */}
-          <div className="flex min-h-0 flex-col border-b border-[#222533] bg-[#0e1017] lg:border-b-0 lg:border-r overflow-y-auto p-4 space-y-5">
+      {/* Top row: full-height left column + header/stage column */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        {!s.project ? (
+          <>
+            {/* Left Column: Project Browser & Creator */}
+          <div className="flex min-h-0 flex-col border-b border-[#222533] bg-[#0e1017] overflow-y-auto p-4 space-y-5 max-lg:max-h-[42%] lg:h-full lg:w-[320px] lg:shrink-0 lg:border-b-0 lg:border-r">
             <div className="flex items-center justify-between pb-3 border-b border-[#222533]">
               <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider font-mono">
                 Studio Projects
@@ -568,53 +499,9 @@ export function StudioTab({ workspacePath, isActive }: Props) {
               </div>
             )}
           </div>
-
-          {/* Center & Bottom: Video Monitor Stage + Timeline Standby */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#07080c]">
-            <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-8 relative">
-              <div className="w-full max-w-2xl aspect-video rounded-2xl border border-[#222533] bg-[#10121a] shadow-2xl shadow-cyan-950/20 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-950/40 shadow-lg text-cyan-400 mb-4">
-                  <Film size={26} />
-                </div>
-                <h3 className="text-sm font-bold tracking-wide text-zinc-100">
-                  {s.projects.length ? 'Choose a scene to edit' : 'Your motion workspace is empty'}
-                </h3>
-                <p className="max-w-md mt-2.5 text-xs text-zinc-400 leading-relaxed">
-                  Create a project to edit built-in text and rectangle layers, animate keyframes, and render a local MP4 preview.
-                </p>
-
-                <div className="mt-6 flex items-center gap-3">
-                  <button
-                    onClick={() => s.setCreating(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 hover:brightness-110 active:scale-95 transition-all"
-                  >
-                    <Plus size={12} className="stroke-[2.5]" /> Create Blank Scene
-                  </button>
-                </div>
-
-                {s.busy && (
-                  <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center gap-2 text-xs font-medium text-cyan-400">
-                    <Loader2 size={18} className="animate-spin" />
-                    <span>Generating motion scene…</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Timeline Standby Dock */}
-            <div className="border-t border-[#222533] bg-[#0e1017] px-4 py-3 text-xs text-zinc-400 flex items-center justify-between">
-              <div className="flex items-center gap-2 font-mono text-[11px]">
-                <span className="flex h-2 w-2 rounded-full bg-cyan-400 ring-2 ring-cyan-400/20" />
-                <span className="text-zinc-300">Timeline Standby · Tracks and keyframes will populate upon scene creation</span>
-              </div>
-              <span className="font-mono text-[10px] text-zinc-500">00:00:00 / 00:00:00</span>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <>
-          {/* Main Workstation: NLE Workstation Layout (Left Rail + Context Drawer + Center Monitor + Right Inspector) */}
-          <div className="flex min-h-0 flex-1 overflow-hidden">
+          </>
+        ) : (
+          <div className="flex min-h-0 shrink-0 overflow-hidden max-lg:max-h-[45%] lg:h-full">
             {/* 1. Slim Left Activity Rail (56px) */}
             <aside className="w-14 shrink-0 flex flex-col items-center py-3 border-r border-[#222533] bg-[#0c0d13] z-10 gap-1.5 ">
               <div className="flex flex-col items-center gap-2 w-full px-1 flex-1">
@@ -959,78 +846,204 @@ export function StudioTab({ workspacePath, isActive }: Props) {
                 <div className="h-7 w-0.5 rounded-full bg-zinc-600 group-hover:bg-cyan-300 transition-colors" />
               </div>
             )}
-
-            {/* 3. Center Stage: Viewport, Canvas & Floating HUD */}
-            <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-              <StudioCanvasStage
-                project={s.project}
-                activeProject={s.activeProject || s.project}
-                frame={s.frame}
-                setFrame={s.setFrame}
-                playing={s.playing}
-                setPlaying={s.setPlaying}
-                totalFrames={s.totalFrames}
-                fps={s.fps}
-                viewport={s.viewport}
-                setViewport={s.setViewport}
-                panMode={s.panMode}
-                setPanMode={s.setPanMode}
-                canvasSnapping={s.canvasSnapping}
-                setCanvasSnapping={s.setCanvasSnapping}
-                selectedLayer={s.selectedLayer}
-                onSelectLayer={s.setSelectedLayer}
-                imageUrls={s.imageUrls}
-                isActive={isActive}
-                busy={s.busy}
-                hasPreview={s.hasPreview}
-                onApplyEdits={s.applyEditorEdits}
-                onLayerContextMenu={handleLayerContextMenu}
-                onCanvasContextMenu={handleCanvasContextMenu}
-              />
-            </div>
-
-            {/* Splitter 2: Between Center Stage and Right Inspector */}
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize details inspector"
-              onMouseDown={layout.startResizingInspector}
-              onDoubleClick={layout.resetInspectorWidth}
-              className="group relative w-1.5 shrink-0 cursor-col-resize bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-l border-[#1e212d]"
-              title="Drag to resize Inspector (Double-click to reset)"
-            >
-              <div className="h-7 w-0.5 rounded-full bg-zinc-600 group-hover:bg-cyan-300 transition-colors" />
-            </div>
-
-            {/* 4. Right Column: Details Inspector */}
-            <div
-              className="studio-inspector-panel shrink-0 border-l border-[#222533] bg-[#0e1017] overflow-hidden"
-              style={{ width: `${layout.inspectorWidth}px` }}
-            >
-              <StudioInspectorSection
-                layer={s.layer}
-                frame={s.frame}
-                draftText={s.draftText}
-                onChangeDraftText={s.setDraftText}
-                onSaveText={s.saveText}
-                cornerDraft={s.cornerDraft}
-                onChangeCornerDraft={s.setCornerDraft}
-                onSaveCornerRadius={s.saveCornerRadius}
-                propertyDraft={s.propertyDraft}
-                onChangePropertyDraft={s.setPropertyDraft}
-                onSaveProperty={s.saveProperty}
-                onKeyframe={s.keyframe}
-                onJumpToFrame={(f, field, val) => {
-                  s.setFrame(f);
-                  s.setPlaying(false);
-                  s.setPropertyDraft({ field, value: String(val) });
-                }}
-                onPropertyContextMenu={handlePropertyContextMenu}
-                busy={s.busy}
-              />
-            </div>
           </div>
+        )}
 
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <StudioTopBar
+            projects={s.projects}
+            selectedId={s.selectedId}
+            onSelectProject={s.setSelectedId}
+            project={s.project}
+            supervisor={s.supervisor}
+            scheduler={s.scheduler}
+            queueRecovery={s.queueRecovery}
+            storage={s.storage}
+            busy={s.busy}
+            onRefresh={() =>
+              void s.operation(async () => {
+                const [_, latestJobs, latestScheduler, latestStorage, latestRecovery, latestSupervisor] = await Promise.all([
+                  s.refreshProjects(),
+                  studioApi.jobs(workspacePath),
+                  studioApi.scheduler(workspacePath).catch(() => null),
+                  studioApi.storage(workspacePath).catch(() => null),
+                  studioApi.queueRecovery(workspacePath).catch(() => null),
+                  studioApi.supervisor(workspacePath).catch(() => null),
+                ]);
+                s.setJobs(latestJobs);
+                if (latestScheduler) s.scheduler;
+                if (latestStorage) s.storage;
+                if (latestRecovery) s.queueRecovery;
+                if (latestSupervisor) s.supervisor;
+                if (s.selectedId) s.setProject(await studioApi.inspect(workspacePath, s.selectedId));
+              })
+            }
+            creating={s.creating}
+            onToggleCreating={() => s.setCreating(v => !v)}
+            undoDisabled={!s.project || s.busy || s.undoStack.length === 0}
+            redoDisabled={!s.project || s.busy || s.redoStack.length === 0}
+            onUndo={() => s.restoreHistory('undo')}
+            onRedo={() => s.restoreHistory('redo')}
+            renderSize={s.renderSize}
+            onChangeRenderSize={s.setRenderSize}
+            supervisedRender={s.supervisedRender}
+            onToggleSupervisedRender={s.setSupervisedRender}
+            onRender={s.render}
+            projectName={s.projectName}
+            onChangeProjectName={s.setProjectName}
+            onCreateProject={s.createProject}
+            onCancelCreating={() => s.setCreating(false)}
+            layoutPreset={layout.currentPreset}
+            onLayoutPreset={layout.applyPreset}
+          />
+
+          {(s.error || s.success) && (
+            <div
+              role={s.error ? 'alert' : 'status'}
+              className={
+                'flex items-center gap-2.5 border-b px-5 py-2.5 text-xs font-medium transition-all ' +
+                (s.error ? 'border-red-800 bg-red-950/60 text-red-300' : 'border-teal-800 bg-teal-950/50 text-teal-300')
+              }
+            >
+              {s.error ? <AlertCircle size={14} className="shrink-0 text-red-400" /> : <CheckCircle2 size={14} className="shrink-0 text-teal-400" />}
+              <span className="min-w-0 flex-1 break-words">{s.error || s.success}</span>
+              <button
+                aria-label="Dismiss notice"
+                className="rounded p-0.5 hover:bg-white/10"
+                onClick={() => {
+                  s.setError('');
+                  s.setSuccess('');
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+
+          {!s.project ? (
+            <>
+              {/* Center & Bottom: Video Monitor Stage + Timeline Standby */}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#07080c]">
+              <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-8 relative">
+                <div className="w-full max-w-2xl aspect-video rounded-2xl border border-[#222533] bg-[#10121a] shadow-2xl shadow-cyan-950/20 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-950/40 shadow-lg text-cyan-400 mb-4">
+                    <Film size={26} />
+                  </div>
+                  <h3 className="text-sm font-bold tracking-wide text-zinc-100">
+                    {s.projects.length ? 'Choose a scene to edit' : 'Your motion workspace is empty'}
+                  </h3>
+                  <p className="max-w-md mt-2.5 text-xs text-zinc-400 leading-relaxed">
+                    Create a project to edit built-in text and rectangle layers, animate keyframes, and render a local MP4 preview.
+                  </p>
+
+                  <div className="mt-6 flex items-center gap-3">
+                    <button
+                      onClick={() => s.setCreating(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-teal-400 to-cyan-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-cyan-500/20 hover:brightness-110 active:scale-95 transition-all"
+                    >
+                      <Plus size={12} className="stroke-[2.5]" /> Create Blank Scene
+                    </button>
+                  </div>
+
+                  {s.busy && (
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center gap-2 text-xs font-medium text-cyan-400">
+                      <Loader2 size={18} className="animate-spin" />
+                      <span>Generating motion scene…</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Timeline Standby Dock */}
+              <div className="border-t border-[#222533] bg-[#0e1017] px-4 py-3 text-xs text-zinc-400 flex items-center justify-between">
+                <div className="flex items-center gap-2 font-mono text-[11px]">
+                  <span className="flex h-2 w-2 rounded-full bg-cyan-400 ring-2 ring-cyan-400/20" />
+                  <span className="text-zinc-300">Timeline Standby · Tracks and keyframes will populate upon scene creation</span>
+                </div>
+                <span className="font-mono text-[10px] text-zinc-500">00:00:00 / 00:00:00</span>
+              </div>
+            </div>
+            </>
+          ) : (
+            <>
+              <div className="flex min-h-0 flex-1 overflow-hidden">
+                {/* 3. Center Stage: Viewport, Canvas & Floating HUD */}
+                <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+                  <StudioCanvasStage
+                    project={s.project}
+                    activeProject={s.activeProject || s.project}
+                    frame={s.frame}
+                    setFrame={s.setFrame}
+                    playing={s.playing}
+                    setPlaying={s.setPlaying}
+                    totalFrames={s.totalFrames}
+                    fps={s.fps}
+                    viewport={s.viewport}
+                    setViewport={s.setViewport}
+                    panMode={s.panMode}
+                    setPanMode={s.setPanMode}
+                    canvasSnapping={s.canvasSnapping}
+                    setCanvasSnapping={s.setCanvasSnapping}
+                    selectedLayer={s.selectedLayer}
+                    onSelectLayer={s.setSelectedLayer}
+                    imageUrls={s.imageUrls}
+                    isActive={isActive}
+                    busy={s.busy}
+                    hasPreview={s.hasPreview}
+                    onApplyEdits={s.applyEditorEdits}
+                    onLayerContextMenu={handleLayerContextMenu}
+                    onCanvasContextMenu={handleCanvasContextMenu}
+                  />
+                </div>
+
+                {/* Splitter 2: Between Center Stage and Right Inspector */}
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize details inspector"
+                  onMouseDown={layout.startResizingInspector}
+                  onDoubleClick={layout.resetInspectorWidth}
+                  className="group relative w-1.5 shrink-0 cursor-col-resize bg-[#10121a] hover:bg-cyan-500/40 active:bg-cyan-400 transition-colors z-20 flex items-center justify-center border-l border-[#1e212d]"
+                  title="Drag to resize Inspector (Double-click to reset)"
+                >
+                  <div className="h-7 w-0.5 rounded-full bg-zinc-600 group-hover:bg-cyan-300 transition-colors" />
+                </div>
+
+                {/* 4. Right Column: Details Inspector */}
+                <div
+                  className="studio-inspector-panel shrink-0 border-l border-[#222533] bg-[#0e1017] overflow-hidden"
+                  style={{ width: `${layout.inspectorWidth}px` }}
+                >
+                  <StudioInspectorSection
+                    layer={s.layer}
+                    frame={s.frame}
+                    draftText={s.draftText}
+                    onChangeDraftText={s.setDraftText}
+                    onSaveText={s.saveText}
+                    cornerDraft={s.cornerDraft}
+                    onChangeCornerDraft={s.setCornerDraft}
+                    onSaveCornerRadius={s.saveCornerRadius}
+                    propertyDraft={s.propertyDraft}
+                    onChangePropertyDraft={s.setPropertyDraft}
+                    onSaveProperty={s.saveProperty}
+                    onKeyframe={s.keyframe}
+                    onJumpToFrame={(f, field, val) => {
+                      s.setFrame(f);
+                      s.setPlaying(false);
+                      s.setPropertyDraft({ field, value: String(val) });
+                    }}
+                    onPropertyContextMenu={handlePropertyContextMenu}
+                    busy={s.busy}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {!s.project ? null : (
+        <>
           {/* Horizontal Splitter: Upper Workstation vs Bottom Timeline Dock */}
           <div
             role="separator"
