@@ -116,13 +116,21 @@ export function emptyTeamState(): TeamStatePayload {
 export async function fetchTeamState(
   workspace: string,
   auth: () => Record<string, string>,
-  opts: { negotiated?: boolean; signal?: AbortSignal } = {},
+  opts: { negotiated?: boolean; signal?: AbortSignal; sessionId?: string } = {},
   request: typeof fetch = fetch,
 ): Promise<TeamStateResult> {
   if (!workspace) throw new Error('Select a workspace before opening the team board.');
   const headers = auth();
   const base = '/api/superagent/parity/';
   const suffix = '?workspace=' + encodeURIComponent(workspace);
+  // The Core scopes the board to the requesting chat session when given its
+  // id (the same id the chat runs under), so two chats on one workspace each
+  // see their own board. An absent or malformed id is simply not forwarded;
+  // the bridge and Core remain the validating gatekeepers.
+  const sessionId = opts.sessionId?.trim();
+  const teamSuffix = sessionId && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(sessionId)
+    ? suffix + '&sessionId=' + encodeURIComponent(sessionId)
+    : suffix;
   if (!opts.negotiated) {
     const handshake = await request(base + 'capabilities' + suffix, { headers, signal: opts.signal });
     if (!handshake.ok) throw new Error('SuperAgent team capability unavailable (HTTP ' + handshake.status + ').');
@@ -130,7 +138,7 @@ export async function fetchTeamState(
       throw new Error('Current SuperAgent server does not advertise a team board API.');
     }
   }
-  const response = await request(base + 'team.state' + suffix, { headers, signal: opts.signal });
+  const response = await request(base + 'team.state' + teamSuffix, { headers, signal: opts.signal });
   if (!response.ok) throw new Error('Team board read failed (HTTP ' + response.status + ').');
   const state = await response.json();
   if (!validTeamState(state)) throw new Error('Invalid team board response.');

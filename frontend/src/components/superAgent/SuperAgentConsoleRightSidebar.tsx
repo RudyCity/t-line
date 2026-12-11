@@ -144,8 +144,9 @@ export function SuperAgentConsoleRightSidebar({
                         daemon / Muse task monitor. Both are read-only. */}
                     <div className="shrink-0">
                       <SuperAgentTeamBoard
-                        key={'team::' + workspace}
+                        key={'team::' + workspace + '::' + activeSessionId}
                         workspace={workspace}
+                        sessionId={activeSessionId}
                         onSelectAssignee={agentId => {
                           const owner = subagentList.find(sa => sa.id === agentId);
                           if (owner) setSelectedSubagent(owner);

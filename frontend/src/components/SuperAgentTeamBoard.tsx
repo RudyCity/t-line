@@ -18,6 +18,12 @@ const LEASE_TICK_MS = 5000;
 
 type Props = {
   workspace: string;
+  /**
+   * Core session id of the owning chat. Forwarded on each read so the board
+   * resolves to that chat's own session-scoped board instead of the newest
+   * board on the workspace.
+   */
+  sessionId?: string;
   /** Opens the owning agent's transcript; the owner id is the subagent id. */
   onSelectAssignee?: (agentId: string) => void;
 };
@@ -34,7 +40,7 @@ function statusLabel(status: string): string {
   return status.replace(/_/g, ' ').toUpperCase();
 }
 
-export function SuperAgentTeamBoard({ workspace, onSelectAssignee }: Props) {
+export function SuperAgentTeamBoard({ workspace, sessionId, onSelectAssignee }: Props) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<TeamStatePayload>(() => emptyTeamState());
   const [loading, setLoading] = useState(false);
@@ -45,14 +51,14 @@ export function SuperAgentTeamBoard({ workspace, onSelectAssignee }: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    // A panel from another workspace must never show the previous board. Only a
-    // workspace change resets: collapsing the panel keeps its summary, which is
-    // the whole point of the collapsed header.
+    // A panel from another workspace — or another chat session on the same
+    // workspace — must never show the previous board. Collapsing the panel
+    // keeps its summary, which is the whole point of the collapsed header.
     setState(emptyTeamState());
     setError('');
     setUnavailable('');
     setSynced(null);
-  }, [workspace]);
+  }, [workspace, sessionId]);
 
   useEffect(() => {
     if (!open || !workspace) return;
@@ -65,7 +71,7 @@ export function SuperAgentTeamBoard({ workspace, onSelectAssignee }: Props) {
       if (pending || disposed || document.hidden) return;
       pending = true;
       try {
-        const result = await fetchTeamState(workspace, getAuthHeader, { negotiated, signal: abort.signal });
+        const result = await fetchTeamState(workspace, getAuthHeader, { negotiated, signal: abort.signal, sessionId });
         if (disposed) return;
         negotiated = true;
         setState(result.state);
@@ -95,7 +101,7 @@ export function SuperAgentTeamBoard({ workspace, onSelectAssignee }: Props) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [workspace, open, refreshKey]);
+  }, [workspace, sessionId, open, refreshKey]);
 
   useEffect(() => {
     if (!open) return;

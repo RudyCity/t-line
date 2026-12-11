@@ -191,7 +191,9 @@ router.get('/parity/:action', async (req, res) => {
   const workspace = typeof req.query.workspace === 'string' ? req.query.workspace : '';
   const cursor = action === 'tasks.snapshot' && typeof req.query.cursor === 'string'
     ? req.query.cursor : undefined;
-  const result = await fetchParityReadAction(action as ParityReadAction, workspace, { cursor });
+  const sessionId = action === 'team.state' && typeof req.query.sessionId === 'string'
+    ? req.query.sessionId : undefined;
+  const result = await fetchParityReadAction(action as ParityReadAction, workspace, { cursor, sessionId });
   res.status(result.status).json(result.payload);
 });
 

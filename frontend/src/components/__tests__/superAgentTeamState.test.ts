@@ -121,6 +121,21 @@ describe('team state fetch protocol', () => {
     expect(calls).toEqual(['/api/superagent/parity/team.state?workspace=D%3A%2Fwork']);
   });
 
+  it('forwards a valid session id on the board read only', async () => {
+    const calls: string[] = [];
+    const request = vi.fn(async (url: any) => {
+      calls.push(String(url));
+      return response(board);
+    }) as unknown as typeof fetch;
+
+    await fetchTeamState('D:/work', () => ({ Authorization: 'Bearer t' }), { negotiated: true, sessionId: 'sess-chat-1' }, request);
+    expect(calls).toEqual(['/api/superagent/parity/team.state?workspace=D%3A%2Fwork&sessionId=sess-chat-1']);
+
+    calls.length = 0;
+    await fetchTeamState('D:/work', () => ({ Authorization: 'Bearer t' }), { negotiated: true, sessionId: 'bad session' }, request);
+    expect(calls).toEqual(['/api/superagent/parity/team.state?workspace=D%3A%2Fwork']);
+  });
+
   it('refuses to read a Core that does not advertise the board', async () => {
     const request = vi.fn(async () => response({ ...manifest, httpActions: [] })) as unknown as typeof fetch;
     await expect(fetchTeamState('D:/work', () => ({}), {}, request)).rejects.toThrow(/does not advertise/);

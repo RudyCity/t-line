@@ -147,6 +147,14 @@ describe('team board panel', () => {
     await waitFor(() => expect(boardReads()).toBeGreaterThan(before));
   });
 
+  it('scopes board reads to the owning chat session when one is given', async () => {
+    const calls = stubBoard(populated);
+    openBoard({ sessionId: 'sess-chat-1' });
+    await screen.findByText('Ship the board panel');
+    expect(calls.some(call => call.includes('/team.state') && call.includes('sessionId=sess-chat-1'))).toBe(true);
+    expect(calls.some(call => call.includes('/capabilities') && call.includes('sessionId='))).toBe(false);
+  });
+
   it('shows a real failure status when the workspace is rejected', async () => {
     stubBoard({ success: false, error: 'nope' }, manifest, 403);
     openBoard();

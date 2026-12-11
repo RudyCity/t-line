@@ -40,7 +40,7 @@ const BOARD = {
 };
 
 async function fixture(reply: (url: string) => { status: number; body: unknown }) {
-  const observed: Array<{ url: string; method: string; auth?: string; mode?: string; ws?: string }> = [];
+  const observed: Array<{ url: string; method: string; auth?: string; mode?: string; ws?: string; session?: string }> = [];
   const corePort = await start((req, res) => {
     observed.push({
       url: req.url || '',
@@ -48,6 +48,7 @@ async function fixture(reply: (url: string) => { status: number; body: unknown }
       auth: req.headers.authorization,
       mode: String(req.headers['x-client-mode'] || ''),
       ws: String(req.headers['x-workspace-path'] || ''),
+      session: req.headers['x-session-id'] ? String(req.headers['x-session-id']) : undefined,
     });
     const { status, body } = reply(req.url || '');
     res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -103,6 +104,30 @@ describe('team board read proxy', () => {
     expect(observed[0].auth).toBe('Bearer ' + 'a'.repeat(48));
     expect(observed[0].mode).toBe('tline');
     expect(observed[0].ws).toBe('D:/work');
+  });
+
+  it('forwards the chat session id as a header so the board resolves per session', async () => {
+    const { base, observed } = await fixture(() => ({ status: 200, body: BOARD }));
+    const response = await fetch(
+      base + '/team.state?workspace=' + encodeURIComponent('D:/work') + '&sessionId=sess-chat-1',
+      { headers: auth() },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(BOARD);
+    expect(observed).toHaveLength(1);
+    expect(observed[0].session).toBe('sess-chat-1');
+    // Forwarded as a header only: the upstream URL keeps its previous shape.
+    expect(observed[0].url).toBe('/api/team/state?workspace=D%3A%2Fwork');
+  });
+
+  it('rejects a malformed session id without contacting the Core', async () => {
+    const { base, observed } = await fixture(() => ({ status: 200, body: BOARD }));
+    const response = await fetch(
+      base + '/team.state?workspace=' + encodeURIComponent('D:/work') + '&sessionId=bad%20session%20id',
+      { headers: auth() },
+    );
+    expect(response.status).toBe(400);
+    expect(observed).toHaveLength(0);
   });
 
   it('passes an empty board through as a successful read, never as an error', async () => {
