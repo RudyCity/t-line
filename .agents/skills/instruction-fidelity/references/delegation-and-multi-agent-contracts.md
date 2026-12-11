@@ -40,6 +40,7 @@ Whenever invoking a child agent, background worker, or external CLI tool, the de
 ### 3. Constraint Invariants
 - **Negative Constraints ($C^-$)**: What the delegate must NOT do (e.g. no new dependencies, no signature changes, no broad refactors).
 - **Environment Invariants ($C^{env}$)**: Shell syntax (e.g. PowerShell `;` separator), package manager (`bun`), runtime version.
+- **Turn Discipline**: The delegate declares intent once at the start of its turn; on later steps it leads pre-tool text with the previous tool result (key finding/count/error/file:line) and how it changes the next action — never re-declaring intent per step or announcing tools without a result basis.
 
 ### 4. Acceptance Criteria & Test Commands
 - Exact criteria defining completion.
@@ -65,7 +66,7 @@ Whenever invoking a child agent, background worker, or external CLI tool, the de
 
 ### Bad Delegation Brief (High Drift Risk)
 > *"Hey Superagent, please fix the token tracking bug in ContextManager and make sure tests pass."*
-*(Fails to specify target files, negative constraints, verification commands, or non-interference rules).*
+*(Fails to specify allowed/forbidden target paths — it even names ContextManager, not TokenTracker.ts — negative constraints, env/turn-discipline invariants, exact verification commands, non-interference directives, workspace isolation, or any required receipt).*
 
 ### Good Delegation Brief (Instruction-Fidelity Compliant)
 > *"### Objective
@@ -80,13 +81,17 @@ Whenever invoking a child agent, background worker, or external CLI tool, the de
 > - Do not change the public method signature of `countTokens()`.
 > - Do not add external tokenization libraries; use existing tiktoken bindings.
 > - Environment: Windows PowerShell (use `;` instead of `&&` for command chaining).
+> - **Turn Discipline**: Declare intent once at the start; lead later steps with the previous tool result (finding/count/error/file:line) and how it changes the next action.
 >
 > ### Acceptance & Verification
 > - Add a test case for image token counting with multiple dimensions.
 > - Verification Command: `bun test tests/core/context/TokenTracker.test.ts` (all tests must pass with exit code 0).
 >
+> ### Non-Interference Directives
+> - Run `git status` before touching files; never `git add .` / `git checkout .` / `git restore .`; touch only the allowed paths above.
+>
 > ### Required Receipt
-> Return status, changed files, git diff summary, and the raw test output before requesting merge."*
+> Return status, changed files, git diff summary, the raw test output, a concise summary of key changes, and (visual/UI work only) verified screenshot paths or an explicit omission reason before requesting merge."*
 
 ---
 
@@ -103,6 +108,8 @@ flowchart TD
     E --> F{"Any Forbidden or Unrelated Files Modified?"}
     F -- Yes --> G["Revert Out-of-Scope Files / Flag Deviation"]
     F -- No --> H["Step 3: Independent Sanity Verification"]
+    G --> B
+    D --> A
     H --> I["Accept & Proceed"]
 ```
 

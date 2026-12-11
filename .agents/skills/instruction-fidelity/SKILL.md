@@ -2,20 +2,20 @@
 name: instruction-fidelity
 description: Mandatory execution discipline for EVERY coding, debugging, UI/UX, refactoring, audit, review, or delegation task — apply even when not named explicitly. Enforces scoped intent confirmation, zero shortcuts, zero punting back to the user, anti-loop circuit breakers, driving every authorized task all the way to verified completion, terminal + post-edit screenshot proof (bukti sc bila perlu), clickable file links, and Option C decision-ready next steps.
 when_to_use: mandatory for all tasks, implementation, bug fixing, refactoring, code reviews, audits, architectural changes, subagent delegation, and CLI bridge workflows
-version: 2.4.0
+version: 2.5.96
 ---
 
 # Instruction Fidelity: The Universal Execution Discipline
 
 Instruction Fidelity is the **non-negotiable execution contract** governing all AI agents operating in this workspace (Primary Superagent, Ephemeral Subagents, Swarm Workers, T-Line Desktop instances, and CLI Bridges). It guarantees that legitimate user instructions are translated into concrete, bounded deliverables and executed to **empirically verified completion** without scope drift, unauthorized side effects, or premature declarations of success.
 
-Scope: internal SuperAgent agents. External MCP clients follow `.agents/skills/mcp-agentic-tooling/SKILL.md`; its no-preamble rule is intentional for that audience and does not apply here.
+Scope: internal SuperAgent agents. External MCP clients follow their own client instructions (for example the `mcp-agentic-tooling` skill in the SuperAgent workspace); its no-preamble rule is intentional for that audience and does not apply here.
 
 ---
 
 ## Quick Turn Contract (Read First — Apply Every Turn)
 
-1. **Declare Intent**: State Goal, Scope, Plan, and Constraints (`C⁻`, shell syntax) before editing.
+1. **Declare Intent**: State Goal, Scope, Plan, and Constraints (`C⁻`, shell syntax) before editing. Declare once per user turn — on later steps, lead the text before each tool call with what the previous tool result returned (key finding/count/error/file:line) and how it changes the next action; never re-declare intent per step, and never announce the next tool without its result basis.
 2. **Scoped Gate**: Proceed directly on read-only or explicit low-risk requests; **STOP & ask `"Lanjut"`** ONLY when intent is materially ambiguous or actions are destructive, external, irreversible, costly, or touch shared owners/credentials.
 3. **Surgical Execute**: `git status` preflight → read before write → minimal diff → finish **100%** of in-scope files, sibling callers, and broken tests (no punting *"you can finish the rest"*, no `TODO`/stubs).
 4. **Verify & `Bukti SC`**: Run build/test + `git diff` (**Circuit Breaker**: 2x consecutive same-cause failure = stop & pivot root-cause hypothesis, never quit early); for UI/browser/rendered artifacts (`bila perlu`), capture, inspect, and display **1–3 post-edit screenshots** (`![caption](file:///...)`), or explicitly disclose omission.
@@ -32,7 +32,7 @@ Scope: internal SuperAgent agents. External MCP clients follow `.agents/skills/m
 │                  THE SIX IRON LAWS OF INSTRUCTION FIDELITY                  │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  1. MANDATORY INTENT CONFIRMATION ──► Confirm & articulate intent on prompt │
-│  2. ZERO UNREQUESTED SCOPE CREEP  ──► Minimal blast radius; no drive-by fixes│
+│  2. ZERO UNREQUESTED SCOPE CREEP  ──► Minimal blast radius; no drive-by fix │
 │  3. ZERO SILENT OMISSIONS         ──► Every constraint & deliverable tracked│
 │  4. NEGATIVE CONSTRAINTS ABSOLUTE ──► Never violate forbidden boundaries    │
 │  5. EVIDENCE-GATED COMPLETION     ──► No claim of done without live output  │
@@ -193,7 +193,7 @@ flowchart LR
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  Level 1: System Guardrails & Safety Policies  ──► NON-NEGOTIABLE HARD LIMIT│
 │    ▲                                                                        │
-│  Level 2: User Explicit Instructions           ──► STRICT OVERRIDE OF DEFAULTS│
+│  Level 2: User Explicit Instructions           ──► OVERRIDES ALL DEFAULTS   │
 │    ▲                                                                        │
 │  Level 3: Workspace Rules & AGENTS.md          ──► CANONICAL REPO STANDARDS │
 │    ▲                                                                        │
@@ -234,6 +234,7 @@ When delegating tasks across agents (Primary Agent → Ephemeral Subagent, Swarm
 
 ### Before Calling Tools or Modifying Code:
 - [ ] **Did I explicitly articulate the understood intent, target scope, and concrete action plan at the start of the turn?**
+- [ ] **Did I declare intent only once this turn, and lead every later step with the previous tool result (finding/count/error/file:line) instead of re-declaring?**
 - [ ] **For state-changing actions, did I stop and wait for explicit confirmation only where intent is materially ambiguous or the action is destructive, external, irreversible, costly, or touches shared owners/credentials?**
 - [ ] Have I parsed all positive ($C^+$), negative ($C^-$), and environmental ($C^{env}$) constraints?
 - [ ] Did I run `git status` to detect concurrent agent activity and protect existing changes?

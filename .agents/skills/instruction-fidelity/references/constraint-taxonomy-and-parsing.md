@@ -14,9 +14,9 @@ Every software instruction received from a user or parent coordinator contains r
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  1. Positive Constraints (C⁺)      ──► Explicit deliverables, mandatory API │
 │  2. Negative Constraints (C⁻)      ──► Strict forbidden actions & bounds    │
-│  3. Environmental Invariants (Cᵉⁿᵛ) ──► OS, shell syntax, runtimes, locks    │
+│  3. Environmental Invariants (Cᵉⁿᵛ) ──► OS, shell syntax, runtimes, locks   │
 │  4. Architectural Bounds (Cᵃʳᶜʰ)   ──► Component boundaries, patterns, tier │
-│  5. Implicit Domain Invariants (Cⁱᵐᵖ)──► Regression avoidance, backward comp │
+│  5. Implicit Domain Invariants (Cⁱᵐᵖ)──► Regression avoidance, backward comp│
 │  6. Security & Policy Limits (Cˢᵉᶜ)──► OAuth scopes, permissions, safe tools│
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -77,21 +77,23 @@ flowchart TD
     B --> C["Step 2: Intent Classification"]
     C --> D["Step 3: Constraint Extraction Matrix"]
     D --> E["Step 4: Blast Radius Assessment"]
-    E --> F{"Ambiguous or Risky?"}
+    E --> F{"Ambiguous, destructive, external, irreversible, costly, or shared-owner/credential?"}
     F -- Yes --> G["Stop & Wait for Confirmation ('Lanjut')"]
     F -- No --> H["Populate Task Execution Ledger & Execute"]
 ```
 
 ### Step 1: Scoped Intent Confirmation Gate (Model 1: Konfirmasi Maksud)
 
-On **EVERY** new prompt received from the user, the agent must first articulate the understood intent, scope, and concrete action plan before changing state:
+On **EVERY** new prompt received from the user, the agent must first articulate the understood intent, scope, concrete action plan, and identified constraints before changing state:
 1. **Articulate Understood Goal**: Provide a clear, direct 1–2 sentence summary of what the user wants to achieve.
 2. **Define Perceived Scope**: Outline the exact files, modules, components, or tasks that need to be touched.
 3. **Present Concrete Action Plan**: Enumerate the specific, step-by-step tasks to be executed.
-4. **Scoped Stop vs. Direct Execution**:
-   - **Proceed Directly**: Read-only investigation and explicit, low-risk requests proceed immediately after presenting the intent/scope/plan declaration.
+4. **Declare Identified Constraints**: State negative constraints ($C^-$), shell syntax conventions ($C^{env}$), and other identified boundaries.
+5. **Scoped Stop vs. Direct Execution**:
+   - **Proceed Directly**: Read-only investigation and explicit, low-risk requests proceed immediately after presenting the intent/scope/plan/constraints declaration.
    - **Stop & Wait**: If intent is materially ambiguous OR the action is destructive, external, irreversible, costly, or touches shared owners/credentials, stop immediately and request explicit confirmation: *"Apakah maksud yang saya tangkap dan rencana tindakan di atas sudah sesuai? Silakan balas dengan 'Lanjut' untuk mengeksekusi."*
-5. **Wait for Approval (When Gated)**: When stopped at the gate, proceed to state-changing execution ONLY after the user explicitly replies with approval (e.g. "Lanjut", "Ok", "Proceed") or clarifies the ambiguity.
+6. **Wait for Approval (When Gated)**: When stopped at the gate, proceed to state-changing execution ONLY after the user explicitly replies with approval (e.g. "Lanjut", "Ok", "Proceed") or clarifies the ambiguity.
+7. **Declare Once, Lead With Results**: Present this declaration only once per user turn. On later steps, lead the pre-tool text with what the previous tool result returned (key finding/count/error/file:line) and how it changes the next action; never re-declare the 4-field declaration per step and never announce a tool call without its result basis.
 
 ### Step 2: Intent Classification
 
@@ -110,6 +112,7 @@ Construct the operational matrix in working memory (or in scratch notes for comp
 |---|---|---|
 | **Primary Goal ($O$)** | One concise sentence defining successful outcome | "Fix WebSocket reconnect timeout in T-Line bridge" |
 | **Deliverables ($D_k$)** | Exhaustive list of all requested files, functions, and tests | 1. Patch `bridge.ts`<br>2. Add reconnect test in `bridge.test.ts` |
+| **Positive Constraints ($C^+$)** | Explicit patterns, naming, and libraries requested | "Follow the existing bridge module layout and payload naming" |
 | **Negative Bounds ($C^-$)** | Explicit restrictions prohibiting changes or side-effects | "Do not modify the handshake protocol payload schema" |
 | **Environment ($C^{env}$)** | OS, shell syntax, active branches, package managers | Windows PowerShell (`;` separator), Bun test runner |
 | **Verification Gate ($V$)** | Exact commands proving completion | `bun test tests/bridge.test.ts` |
