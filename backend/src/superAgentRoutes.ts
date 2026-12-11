@@ -206,7 +206,8 @@ router.post("/log", (req, res) => {
 
 
 // Helper for forwarding requests to SuperAgent HTTP Server (port 7888)
-function proxyToSuperAgent(pathName: string, fallback: any, workspace?: string, timeoutMs: number = 1500, method: string = 'GET', body?: any): Promise<any> {
+function proxyToSuperAgent(pathName: string, fallback: any, workspace?: string, timeoutMs: number = 1500, method: string = 'GET', body?: any, sessionId?: string): Promise<any> {
+  if (sessionId) pathName += (pathName.includes('?') ? '&' : '?') + 'sessionId=' + encodeURIComponent(sessionId);
   return new Promise((resolve) => {
     const separator = pathName.includes('?') ? '&' : '?';
     const url = workspace
@@ -481,31 +482,31 @@ router.post('/history', async (req, res) => {
 // Config & preset routes → proxy to SA
 router.get('/config', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/config', { error: 'SuperAgent config unavailable' }, workspace, 3000);
+  const data = await proxyToSuperAgent('/api/config', { error: 'SuperAgent config unavailable' }, workspace, 3000, 'GET', undefined, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 
 router.post('/config/active-preset', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/config/active-preset', { success: false }, workspace, 3000, 'POST', req.body);
+  const data = await proxyToSuperAgent('/api/config/active-preset', { success: false }, workspace, 3000, 'POST', req.body, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 
 router.post('/config/provider', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/config/provider', { success: false }, workspace, 3000, 'POST', req.body);
+  const data = await proxyToSuperAgent('/api/config/provider', { success: false }, workspace, 3000, 'POST', req.body, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 
 router.delete('/config/provider/:id', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent(`/api/config/provider/${encodeURIComponent(req.params.id)}`, { success: false }, workspace, 3000, 'DELETE');
+  const data = await proxyToSuperAgent(`/api/config/provider/${encodeURIComponent(req.params.id)}`, { success: false }, workspace, 3000, 'DELETE', undefined, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 
 router.post('/config/active-provider', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/config/active-provider', { success: false }, workspace, 3000, 'POST', req.body);
+  const data = await proxyToSuperAgent('/api/config/active-provider', { success: false }, workspace, 3000, 'POST', req.body, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 
@@ -518,13 +519,13 @@ router.get('/config/provider-models', async (req, res) => {
 
 router.post('/config/preset', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/config/preset', { success: false }, workspace, 3000, 'POST', req.body);
+  const data = await proxyToSuperAgent('/api/config/preset', { success: false }, workspace, 3000, 'POST', req.body, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 
 router.delete('/config/preset/:mode/:id', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent(`/api/config/preset/${encodeURIComponent(req.params.mode)}/${encodeURIComponent(req.params.id)}`, { success: false }, workspace, 3000, 'DELETE');
+  const data = await proxyToSuperAgent(`/api/config/preset/${encodeURIComponent(req.params.mode)}/${encodeURIComponent(req.params.id)}`, { success: false }, workspace, 3000, 'DELETE', undefined, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 
@@ -685,7 +686,7 @@ router.post('/sessions/import', async (req, res) => {
 // System settings → proxy to SA (POST /api/config with settings)
 router.post('/config/settings', async (req, res) => {
   const workspace = (req.query.workspace as string) || '';
-  const data = await proxyToSuperAgent('/api/config', { success: false }, workspace, 3000, 'POST', req.body);
+  const data = await proxyToSuperAgent('/api/config', { success: false }, workspace, 3000, 'POST', req.body, (req.query.sessionId as string) || undefined);
   res.json(data);
 });
 

@@ -8,6 +8,7 @@ import type { SuperAgentMessage } from '../useSuperAgentSessions';
 import type { ModelPreset, SettingsTab } from './types';
 
 export interface SuperAgentConfigDeps {
+  sessionId?: string;
   agentMode: AgentChatMode;
   setMessages: Dispatch<SetStateAction<SuperAgentMessage[]>>;
   ws: WebSocket | null;
@@ -44,7 +45,9 @@ export function useSuperAgentConfig({
   agentMode,
   setMessages,
   ws,
+  sessionId,
 }: SuperAgentConfigDeps): SuperAgentConfig {
+  const withSession = (path: string) => sessionId ? path + (path.includes('?') ? '&' : '?') + 'sessionId=' + encodeURIComponent(sessionId) : path;
   // ACP Execution Core Engine state (preserves unified single-thread chat session)
   const [acpEngine, setAcpEngine] = useState<string>(() => {
     return localStorage.getItem('tline_acp_engine') || 'superagent';
@@ -79,7 +82,7 @@ export function useSuperAgentConfig({
 
   const fetchConfig = async () => {
     try {
-      const response = await fetch('/api/superagent/config', {
+      const response = await fetch(withSession('/api/superagent/config'), {
         headers: getAuthHeader()
       });
       if (response.ok) {
@@ -99,7 +102,7 @@ export function useSuperAgentConfig({
   }, [connectTrigger]);
 
   const handleSaveProvider = async (provider: ProviderProfile) => {
-    const res = await fetch('/api/superagent/config/provider', {
+    const res = await fetch(withSession('/api/superagent/config/provider'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
       body: JSON.stringify({ provider })
@@ -108,7 +111,7 @@ export function useSuperAgentConfig({
   };
 
   const handleDeleteProvider = async (id: string) => {
-    const res = await fetch(`/api/superagent/config/provider/${encodeURIComponent(id)}`, {
+    const res = await fetch(withSession(`/api/superagent/config/provider/${encodeURIComponent(id)}`), {
       method: 'DELETE',
       headers: getAuthHeader()
     });
@@ -116,7 +119,7 @@ export function useSuperAgentConfig({
   };
 
   const handleSetActiveProvider = async (providerId: string) => {
-    const res = await fetch('/api/superagent/config/active-provider', {
+    const res = await fetch(withSession('/api/superagent/config/active-provider'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
       body: JSON.stringify({ providerId })
@@ -129,7 +132,7 @@ export function useSuperAgentConfig({
   };
 
   const handleSaveCustomPreset = async (mode: AgentChatMode, preset: any) => {
-    const res = await fetch('/api/superagent/config/preset', {
+    const res = await fetch(withSession('/api/superagent/config/preset'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
       body: JSON.stringify({ mode, preset })
@@ -143,7 +146,7 @@ export function useSuperAgentConfig({
   };
 
   const handleDeleteCustomPreset = async (mode: AgentChatMode, presetId: string) => {
-    const res = await fetch(`/api/superagent/config/preset/${mode}/${encodeURIComponent(presetId)}`, {
+    const res = await fetch(withSession(`/api/superagent/config/preset/${mode}/${encodeURIComponent(presetId)}`), {
       method: 'DELETE',
       headers: getAuthHeader()
     });
@@ -165,7 +168,7 @@ export function useSuperAgentConfig({
     const mode = (maybePresetId ? presetIdOrMode : agentMode) as AgentChatMode;
     const presetId = maybePresetId || presetIdOrMode;
     try {
-      const response = await fetch('/api/superagent/config/active-preset', {
+      const response = await fetch(withSession('/api/superagent/config/active-preset'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

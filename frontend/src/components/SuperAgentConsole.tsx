@@ -129,7 +129,7 @@ export function SuperAgentConsole({
     getMainModelLabel,
     handleAcpModelChange,
     handleAcpEngineSelect,
-  } = useSuperAgentConfig({ agentMode, setMessages, ws });
+  } = useSuperAgentConfig({ agentMode, setMessages, ws, sessionId: activeSessionId });
   // The retired multi-agent mode is normalized away, so a legacy request keeps
   // the current session instead of opening a new one.
   const selectAgentMode: React.Dispatch<React.SetStateAction<LegacyAgentChatMode>> = update => {
