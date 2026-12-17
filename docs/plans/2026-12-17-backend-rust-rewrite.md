@@ -197,7 +197,8 @@ the gate reads the socket, not the header.
 | 10 | `/api/tunnel/status`, `/api/tunnel/start`, `/api/tunnel/stop` (t-line + per-port custom tunnels) | done + live-tested |
 | 11 | `/api/orchestration/*` + `/api/superagent/orchestration/*` (5), `/api/superagent/desktop/yolo` (2), `/api/superagent/context/{compact,compaction}` (2), assistant route-path correction | done + live-tested against a stub Core |
 | 12 | `/api/superagent/brain/*` read-only: metrics, sessions, files, storage, retention preview, file preview, artifact download (7 of 38) | done + live-tested against a synthetic Brain tree |
-| next | brain tasks (12) + credentials (5) + launch recovery (2), transfers/cleanup/publish, preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
+| 13 | Brain tasks (9 routes) + task agent credentials (4 routes) | done + live-tested through the full lifecycle |
+| next | brain launch-recovery (2), transfers (5), cleanup (2), publish (2), annotate/import/jobs/projects/search/resume/memory-candidate (7), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -440,3 +441,29 @@ retention bad: {"error":"Retention preview supports 7, 30 or 90 days."} [400]
 ```
 
 `cargo test`: 73 passing.
+
+## 22. Slice 13 — Brain tasks and task credentials (13 routes)
+
+Task coordination is one JSON file per task under `.tasks/`, mutated under the
+same cross-process `.brain-write.lock` as the TypeScript runtime:
+
+| Piece | Notes |
+|:--|:--|
+| Lock | `create_new` lock file; stale reclamation only when the recorded PID is provably gone (`sysinfo`), 5 s grace |
+| Task store | 60 KiB cap, atomic temp+rename, membership checks, 100 tasks / 12 agents / 64 checkpoints / 64 handoffs |
+| Transitions | `pending` rejected, terminal states guarded by launch reservation, active-delegation scan and recorded delegation evidence (`succeeded` + `artifacts_verified` for completion, `cancelled|timed_out|failed` for cancel) |
+| Handoff | artifact-only source, `create_new` inbox copy with fsync, sha256 + bytes recorded, 50 MiB session quota including transfer reservations |
+| Credentials | `bag_` + 64 hex tokens, sha256 at rest, 60 s..7 d TTL, generation counter, 64-entry audit ring, single owner-recovery secret |
+
+Live lifecycle against a synthetic session:
+
+```
+create: id=task_56c90cdf54b02847f092 status=pending credMain=True recovery=True
+claim: running | checkpoint: 1 | transfer: reviewer | status blocked: blocked
+handoff: 13 bytes | completed: status=completed assigned=null
+rotate (no confirm): 409
+rotate: gen=2 token=bag_0c5... | revoke: True
+audit: issued,issued,owner-recovery-issued,rotated,revoked
+```
+
+`cargo test`: 81 passing.

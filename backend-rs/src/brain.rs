@@ -83,6 +83,25 @@ pub fn iso_days_ago(days: i64) -> String {
     system_time_iso(std::time::UNIX_EPOCH + std::time::Duration::from_secs(cutoff.max(0) as u64))
 }
 
+pub fn now_iso() -> String {
+    system_time_iso(std::time::SystemTime::now())
+}
+
+pub fn iso_from_millis(millis: u64) -> String {
+    system_time_iso(std::time::UNIX_EPOCH + std::time::Duration::from_millis(millis))
+}
+
+pub fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
 /// `sha256("local-cli")[0..24]` - the desktop CLI owner identity.
 pub fn owner_hash() -> String {
     let digest = Sha256::digest(b"local-cli");

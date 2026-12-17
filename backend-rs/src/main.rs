@@ -8,8 +8,12 @@
 mod auth;
 mod assistant;
 mod brain;
+mod brain_credentials;
+mod brain_lock;
 mod brain_metrics;
 mod brain_routes;
+mod brain_task_routes;
+mod brain_tasks;
 mod checkpoints;
 mod config;
 mod fs;
@@ -163,6 +167,54 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/brain/sessions/{session_id}/download",
             get(brain_routes::download),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks",
+            get(brain_task_routes::list).post(brain_task_routes::create),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}",
+            get(brain_task_routes::get),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/resume",
+            get(brain_task_routes::resume),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/claim",
+            post(brain_task_routes::claim),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/transfer",
+            post(brain_task_routes::transfer),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/checkpoint",
+            post(brain_task_routes::checkpoint),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/status",
+            post(brain_task_routes::status),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/handoff",
+            post(brain_task_routes::handoff),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/credentials",
+            get(brain_task_routes::credentials),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/credentials/audit",
+            get(brain_task_routes::credential_audit),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/credentials/{agent_id}/rotate",
+            post(brain_task_routes::rotate),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/credentials/{agent_id}/revoke",
+            post(brain_task_routes::revoke),
         )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
