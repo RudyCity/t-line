@@ -198,7 +198,8 @@ the gate reads the socket, not the header.
 | 11 | `/api/orchestration/*` + `/api/superagent/orchestration/*` (5), `/api/superagent/desktop/yolo` (2), `/api/superagent/context/{compact,compaction}` (2), assistant route-path correction | done + live-tested against a stub Core |
 | 12 | `/api/superagent/brain/*` read-only: metrics, sessions, files, storage, retention preview, file preview, artifact download (7 of 38) | done + live-tested against a synthetic Brain tree |
 | 13 | Brain tasks (9 routes) + task agent credentials (4 routes) | done + live-tested through the full lifecycle |
-| next | brain launch-recovery (2), transfers (5), cleanup (2), publish (2), annotate/import/jobs/projects/search/resume/memory-candidate (7), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
+| 14 | Brain resumable transfers (5 routes) | done + live-tested (begin/chunk/inspect/finish/abort) |
+| next | brain cleanup (2), publish (2), launch-recovery (2), annotate/import/jobs/projects/search/resume/memory-candidate (7), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -467,3 +468,32 @@ audit: issued,issued,owner-recovery-issued,rotated,revoked
 ```
 
 `cargo test`: 81 passing.
+
+## 23. Slice 14 — resumable Brain transfers (5 routes)
+
+Staged `.part` + `.json` pairs under `.transfers/`, offset-exact appends, and
+promotion only after the content hash and byte length both verify:
+
+| Rule | Implementation |
+|:--|:--|
+| Filename | extension allowlist, no separators, `validateDestination("artifacts/<name>")` must agree |
+| Limits | 256 KiB chunk, 20 MiB transfer, 10 pending per session, 50 MiB session quota including reservations |
+| TTL | 24 h metadata expiry; expired parts and orphan `.part` files pruned under the session lock |
+| Integrity | staging fstat before each append, `sync_all` after, sha256 verified before `create_new` promotion |
+| Crash safety | staging longer than committed metadata is truncated back to the committed offset |
+
+Live evidence:
+
+```
+begin:   id=btx_e8ce8b0fda8d27cc0e9c4447c54b1634 chunkLimit=262144
+chunk1:  {"offset":10,"complete":false}
+inspect: {"offset":10,"totalBytes":28,...}
+chunk2:  {"offset":28,"complete":true}
+finish:  {"success":true,"filePath":"artifacts/report.txt","bytes":28,"sha256":"1e4a6da..."} [200]
+file matches: True
+duplicate begin: 409
+abort:   {"aborted":true,...}
+inspect after abort: 404
+```
+
+`cargo test`: 84 passing.

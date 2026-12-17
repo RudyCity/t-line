@@ -14,6 +14,8 @@ mod brain_metrics;
 mod brain_routes;
 mod brain_task_routes;
 mod brain_tasks;
+mod brain_transfer_routes;
+mod brain_transfers;
 mod checkpoints;
 mod config;
 mod fs;
@@ -215,6 +217,22 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/credentials/{agent_id}/revoke",
             post(brain_task_routes::revoke),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/transfers",
+            post(brain_transfer_routes::begin),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/transfers/{transfer_id}",
+            get(brain_transfer_routes::inspect).delete(brain_transfer_routes::abort),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/transfers/{transfer_id}/chunk",
+            post(brain_transfer_routes::chunk),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/transfers/{transfer_id}/finish",
+            post(brain_transfer_routes::finish),
         )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
