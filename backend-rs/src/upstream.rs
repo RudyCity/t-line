@@ -29,6 +29,8 @@ pub enum UpstreamError {
     Transport(String),
     #[error("upstream returned a non-JSON body")]
     NonJson,
+    #[error("upstream response exceeded the allowed size")]
+    TooLarge,
 }
 
 pub fn core_port() -> u16 {
@@ -162,6 +164,66 @@ impl UpstreamClient {
 
         parse_json_body(&text)
     }
+
+    /// Forward a request and keep the upstream status plus raw body text.
+    ///
+    /// Used by the operator-only read proxies, which must pass a Core status
+    /// through unchanged and refuse oversized responses instead of buffering
+    /// them unbounded.
+    pub async fn request_raw(
+        &self,
+        method: &str,
+        path: &str,
+        workspace: Option<&str>,
+        session_id: Option<&str>,
+        body: Option<&Value>,
+        timeout_ms: u64,
+        max_bytes: usize,
+    ) -> Result<(u16, String), UpstreamError> {
+        let token = self.service_token().ok_or(UpstreamError::NoToken)?;
+        let url = build_url(self.port, path, workspace, session_id);
+
+        let mut request = self
+            .http
+            .request(
+                reqwest::Method::from_bytes(method.as_bytes())
+                    .map_err(|error| UpstreamError::Transport(error.to_string()))?,
+                &url,
+            )
+            .header("authorization", format!("Bearer {token}"))
+            .header("x-client-mode", "tline")
+            .timeout(Duration::from_millis(timeout_ms.max(1)));
+
+        if let Some(workspace) = workspace {
+            request = request.header("x-workspace-path", workspace);
+        }
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+
+        let response = request
+            .send()
+            .await
+            .map_err(|error| UpstreamError::Transport(error.to_string()))?;
+
+        if let Some(length) = response.content_length() {
+            if length as usize > max_bytes {
+                return Err(UpstreamError::TooLarge);
+            }
+        }
+
+        let status = response.status().as_u16();
+        let text = response
+            .text()
+            .await
+            .map_err(|error| UpstreamError::Transport(error.to_string()))?;
+
+        if text.len() > max_bytes {
+            return Err(UpstreamError::TooLarge);
+        }
+
+        Ok((status, text))
+    }
 }
 
 /// Parse an upstream body, rejecting HTML error pages.
@@ -201,7 +263,7 @@ fn build_url(port: u16, path: &str, workspace: Option<&str>, session_id: Option<
 }
 
 /// Percent-encode everything outside the unreserved set.
-fn encode_component(value: &str) -> String {
+pub(crate) fn encode_component(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.as_bytes() {
         match byte {

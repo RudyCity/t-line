@@ -6,6 +6,7 @@
 //! route parity is reached; see docs/plans/2026-12-17-backend-rust-rewrite.md.
 
 mod auth;
+mod assistant;
 mod config;
 mod fs;
 mod git;
@@ -76,6 +77,13 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/fs/create", post(fs::create))
         .route("/api/fs/rename", post(fs::rename))
         .route("/api/fs/open-explorer", post(fs::open_explorer))
+        .route("/api/assistant/approvals", get(assistant::approvals))
+        .route("/api/assistant/agent-timeline", get(assistant::agent_timeline))
+        .route("/api/assistant/turns", get(assistant::assistant_turns))
+        .route(
+            "/api/assistant/turns/recover",
+            post(assistant::assistant_turns_recover),
+        )
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_admin,

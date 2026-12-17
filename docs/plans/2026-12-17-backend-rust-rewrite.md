@@ -190,7 +190,8 @@ the gate reads the socket, not the header.
 | 3 | `/api/desktop/identity` | done + live-tested |
 | 4 | `/api/workspaces*` (4) + git routes (13): status, diff, history, stage, unstage, commit, checkout, branch create/delete, pull, push, fetch, branches | done + live-tested against a real repo |
 | 5 | `/api/fs/*` (9): list, explore, read (BOM/UTF-16 heuristics), raw (stream + MIME), write, delete, create, rename, open-explorer | done + live-tested; `ssh://` returns 501 explicitly |
-| next | `brain` (38), terminal + tunnel, preview/studio proxies, ACP, worktrees + checkpoints, assistant/timeline proxies, SSH remote fs | pending |
+| 6 | `/api/assistant/approvals`, `/agent-timeline`, `/turns`, `/turns/recover` | done + live-tested against a stub Core |
+| next | `brain` (38), terminal + tunnel, preview/studio proxies, ACP, worktrees + checkpoints, agent-stream SSE, SSH remote fs | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -243,3 +244,31 @@ Security note: the TypeScript explorer handler built a shell command string;
 this port passes arguments directly, removing a quoting/injection surface.
 
 `cargo test`: 50 passing.
+
+## 15. Slice 6 — operator-only assistant proxies (implemented)
+
+Three narrow read surfaces, ported with their security properties intact:
+
+| Route | Validation | Failure mapping |
+|:--|:--|:--|
+| `GET /api/assistant/approvals` | workspace <=4096 chars, no control chars; `^[a-zA-Z0-9_-]{1,128}$` session | 400 invalid scope, 503 no service token |
+| `GET /api/assistant/agent-timeline` | same + `^\d{1,15}$` cursor (default `0`) | 400, 502 invalid JSON, 503 transport |
+| `GET /api/assistant/turns` | `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$` session | 400, 502 malformed metadata |
+| `POST /api/assistant/turns/recover` | same session rule | 502 unless `success===true`, echoed session and integer `resumed` |
+
+Size caps are enforced on both `Content-Length` and decoded body (64 KB / 96 KB),
+matching the TypeScript guards.
+
+The projection is the important part: Core turn records are rebuilt field by
+field, so a new upstream field cannot leak. Live proof against a stub Core that
+deliberately returned `prompt: "SECRET_PROMPT"` and `token: "SECRET_TOKEN"`:
+
+```
+{"sessionId":"s-1","success":true,"turns":[{"createdAt":1,"finishedAt":null,"startedAt":null,"state":"queued","turnId":"abcdefgh"}, ...]}
+leaks SECRET: False
+```
+
+Also verified: `sessionId=s.1` -> 400 `Invalid approval scope`, `cursor=4x` -> 400
+`Exact workspace, session and cursor required`.
+
+`cargo test`: 53 passing.
