@@ -67,10 +67,10 @@ no live hot-switch POST because moving an active WebSocket connection
 might replay an accepted external tool action.
 
 Unit/rejection tests:
-`bun --bun x vitest run backend/tests/superAgentRuntimeTarget.test.ts`.
+`cargo test --manifest-path backend-rs/Cargo.toml runtime`.
 
 Real local Windows stage smoke (short-lived, no T-Line backend spawned):
-`bun scripts/verify-single-backend-runtime-target.ts`.
+`cargo test --manifest-path backend-rs/Cargo.toml runtime`.
 This test launches only one isolated, test-owned SuperAgent Core and
 exercises the real T-Line owner/authenticated port probe. It refuses
 foreign profiles, verifies existing production listener PIDs are

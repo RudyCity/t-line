@@ -11,10 +11,8 @@ own, and `git log --grep '^chore(release)'` is a trustworthy list of shipped ver
 manifest is a copy that `scripts/sync-version.cjs` writes from it:
 
 - `package.json` (root)
-- `backend/package.json`
 - `frontend/package.json`
 - `desktop-tauri/package.json` (source)
-- `desktop-tauri/backend/package.json`
 - `desktop-tauri/src-tauri/Cargo.toml` — top-level `version`
 - `desktop-tauri/src-tauri/tauri.conf.json` — `version`
 - `desktop-tauri/src-tauri/Cargo.lock` — the `app` package entry only; the script never touches the

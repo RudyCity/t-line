@@ -1,6 +1,6 @@
 # T-Line Brain Explorer — Unified Brain Runtime P0–P3 (2026-10-22)
 
-The T-Line Brain Explorer now shares **generated canonical Brain sources** with SuperAgent Core. Changes to storage, streaming, and artifact indexing are authored only in `superagent/src/core/brain/`, then synchronized using `bun scripts/sync-brain-runtime.ts` from SuperAgent. The check mode (`--check`) detects drift. T-Line's compatibility layer (`backend/src/brainRuntimeCompat.ts`) resolves only the `local-cli` owner; it is **not** a gateway into the MCP OAuth principals.
+The T-Line Brain Explorer now shares **generated canonical Brain sources** with SuperAgent Core. Changes to storage, streaming, and artifact indexing are authored only in `superagent/src/core/brain/`, then synchronized using `bun scripts/sync-brain-runtime.ts` from SuperAgent. The check mode (`--check`) detects drift. T-Line's compatibility layer (`backend-rs/src/brain*.rs`) resolves only the `local-cli` owner; it is **not** a gateway into the MCP OAuth principals.
 
 ## Workflow
 - Open **SuperAgent → Brain** in T-Line.

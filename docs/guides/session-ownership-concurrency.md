@@ -99,6 +99,6 @@ silently take over the other's transcript.
   workspace, brand-new chat, explicit move).
 - Core `tests/server.test.ts` — "refuses a CLI-style local resume of another
   workspace's chat" exercises the same guard against a real SQLite history row.
-- T-Line backend `backend/tests/coreReconnectSafety.test.ts` and frontend
+- T-Line backend `cargo test --manifest-path backend-rs/Cargo.toml runtime` and frontend
   `src/components/__tests__/superAgentLifecycleError.test.ts` cover the notice
   and the automatic new-chat recovery.

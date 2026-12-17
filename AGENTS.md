@@ -56,7 +56,7 @@ This document defines style guidelines, behavioral constraints, and coding stand
 ## One SuperAgent Runtime Target — Mandatory (2026-10-26)
 
 - **Exactly ONE T-Line backend per installed desktop instance**. Keep one normal **primary** SuperAgent runtime stack; Core, MCP and OAuth can be independently owned processes within that one stack. A bounded, private **temporary SuperAgent testing profile** is permitted for migration/QA, but **do not create a second T-Line backend**, duplicate provider state or permanent test daemon.
-- **Runtime selection is fixed at T-Line backend startup**. `primary` (default Core port 7888) and `testing` (separate existing private Core owner) are defined in `backend/src/superAgentRuntimeTarget.ts`. Configuration variables: `TLINE_SUPERAGENT_RUNTIME`, `TLINE_SUPERAGENT_CORE_PORT`, `TLINE_SUPERAGENT_OWNER_MODE`, and `SUPERAGENT_CONFIG_DIR`. Testing requires an authenticated `supervised-external` Core whose profile is an existing nonlinked child of `~/.superagent-local-staging/`.
+- **Runtime selection is fixed at T-Line backend startup**. `primary` (default Core port 7888) and `testing` (separate existing private Core owner) are defined in `backend-rs/src/runtime.rs` (selection) and `backend-rs/src/superagent_start.rs` (guarded primary launch). Configuration variables: `TLINE_SUPERAGENT_RUNTIME`, `TLINE_SUPERAGENT_CORE_PORT`, `TLINE_SUPERAGENT_OWNER_MODE`, `TLINE_SUPERAGENT_SOURCE_DIR` and `SUPERAGENT_CONFIG_DIR`. Testing requires an authenticated `supervised-external` Core whose profile is an existing nonlinked child of `~/.superagent-local-staging/`.
 - **No hot switching** across ongoing sessions, chats, approvals, WebSockets or unfinished tool operations. End/drain work and restart the same T-Line application with the selected profile. The UI in `SuperAgentSettingsModal.tsx` reports current selection; `GET /api/superagent/runtime-target` is authenticated, read-only and MUST NOT return secrets or permit rerouting via a POST.
 - **Fail closed for testing**. Never auto-start, adopt, kill, reroute to primary, reuse old session IDs or replay POST/tool effects when a temporary Core is offline or has an unverifiable owner. Readiness requires kernel listener PID, private owner status/bearer, correct profile and versioned Core-only ownership contract. Known legacy ports **6759, 6789, 7888, 9877** are protected; inspect current OS ownership instead of assuming old snapshots remain accurate.
 - **Legacy primary remains untouched during certification**. Do not stop legacy shared Core/MCP processes or migrate OAuth tokens. Installed desktop E2E, real public TLS, Windows recovery, extended soak, per-client PKCE reauthorization, safe rollback and operator approval are independent R0–R7 gates; passing source tests does not mean production certification.
@@ -103,8 +103,8 @@ Get-ChildItem "$env:APPDATA" -Recurse -Filter backend_exit.log -ErrorAction Sile
 1. First distinguish **backend T-Line port 5779**, **SuperAgent Core port 7888**, and **frontend WebSocket-only disconnect**. Disconnect does not necessarily mean any process crashed.
 2. Inspect crash JSONL, backend log and (if desktop-owned) Tauri lifecycle/output logs. Correlate **PID, UTC timestamps, exit code, and surrounding messages**; `backend_exit.log` uses Unix millisecond timestamps.
 3. `uncaught_exception` provides stack evidence, while `unhandled_rejection` alone does not prove an exit. `unexpected_exit` without a JS exit event suggests an external kill, native runtime issue or OS termination. `startup_timeout` is a readiness/auth failure, not proof of a crash.
-4. Reporter sources: `backend/src/crashDiagnostics.ts`, `backend/src/server.ts`, `desktop-tauri/src-tauri/src/backend_diagnostics.rs`, `desktop-tauri/src-tauri/src/lib.rs`. For bridge reconnects inspect `frontend/src/components/SuperAgentConsole.tsx` and `backend/src/superAgentBridge.ts`.
-5. Reproduce fatal errors **only in an isolated test child**; never force-kill the live backend, Core, or unrelated processes. Run `bun --bun x vitest run --environment node backend/tests/crashDiagnostics.test.ts backend/tests/coreReconnectSafety.test.ts` and `cargo test --manifest-path desktop-tauri/src-tauri/Cargo.toml --lib backend_diagnostics` for relevant changes.
+4. Reporter sources: `backend-rs/src/main.rs`, `backend-rs/src/upstream.rs`, `desktop-tauri/src-tauri/src/backend_diagnostics.rs`, `desktop-tauri/src-tauri/src/lib.rs`. For bridge reconnects inspect `frontend/src/components/SuperAgentConsole.tsx` and `backend-rs/src/superagent_ws.rs`.
+5. Reproduce fatal errors **only in an isolated test child**; never force-kill the live backend, Core, or unrelated processes. Run `cargo test --manifest-path backend-rs/Cargo.toml` and `cargo test --manifest-path desktop-tauri/src-tauri/Cargo.toml --lib backend_diagnostics` for relevant changes.
 6. Logs contain **best-effort redaction**, not guaranteed secret removal. Never forward unreviewed log content or tokens to external destinations. If Tauri itself is forcibly terminated, it cannot record a subsequent child exit. Do not mistake missing Tauri logs for evidence of no crash when backend was attached externally.
 
 ---
@@ -125,9 +125,9 @@ t-line communicates with SuperAgent via a local HTTP + WebSocket + SSE bridge:
 t-line Frontend (React)
     │  WebSocket (ws://.../superagent?workspace=...&agentMode=...)
     ▼
-t-line Backend (Express)
-    │  superAgentBridge.ts  ← process lifecycle manager + HTTP proxy
-    │  superAgentRoutes.ts  ← REST API bridge (sessions, config, history)
+t-line Backend (Rust gateway)
+    │  superagent_ws.rs     ← SSE relay + WebSocket dispatch + guarded Core start
+    │  proxy.rs             ← authenticated REST bridge (sessions, config, history)
     ▼
 Selected SuperAgent Core (primary :7888; testing verified isolated port)
     │  POST /api/init        ← initialize/resume a session
@@ -143,12 +143,12 @@ Selected SuperAgent Core (primary :7888; testing verified isolated port)
 ### Key Integration Files (t-line side)
 | File | Responsibility |
 |------|---------------|
-| `backend/src/superAgentBridge.ts` | Process lifecycle (auto-start/restart), SSE relay, WebSocket message dispatch |
-| `backend/src/superAgentRuntimeTarget.ts` | Startup-only primary/testing target validation; exactly one backend |
-| `backend/src/superAgentCoreOwnership.ts` | Authenticated owner contract and OS listener PID verification |
-| `backend/src/superAgentRoutes.ts` | Authenticated REST proxy to the selected Core; no duplicate backend or arbitrary upstream URL |
-| `backend/src/sessionManager.ts` | Server-based prompt history fallback helpers |
-| `backend/src/presetUtils.ts` | Deprecated direct file access — all config CRUD is proxied via `superAgentRoutes.ts` |
+| `backend-rs/src/superagent_ws.rs` | SSE relay, WebSocket message dispatch, prompt/approval/abort actions |
+| `backend-rs/src/superagent_start.rs` | Guarded primary Core auto-start from a verified checkout |
+| `backend-rs/src/runtime.rs` | Startup-only primary/testing target validation; owner contract and OS listener PID verification |
+| `backend-rs/src/proxy.rs` | Authenticated REST proxy to the selected Core; no duplicate backend or arbitrary upstream URL |
+| `backend-rs/src/acp_client.rs` + `acp_registry.rs` | Universal ACP engine discovery and stdio JSON-RPC sessions |
+| `backend-rs/src/multimodal.rs` | Typed prompt parts validation before the Core write |
 
 ### Key Integration Files (SuperAgent side)
 | File | Responsibility |
@@ -186,14 +186,14 @@ Selected SuperAgent Core (primary :7888; testing verified isolated port)
 ### Adding New SuperAgent API Endpoints (Cross-Project Workflow)
 When a new feature requires a new SuperAgent HTTP endpoint:
 1. **SuperAgent first**: Add the endpoint handler in `D:\backup from pc asus\Documents Development\superagent\src\serverRoutes.ts`.
-2. **Proxy in t-line**: Add the corresponding proxy handler in `backend/src/superAgentRoutes.ts` using `proxyToSuperAgent('/api/...', fallback, workspace, timeout, method, body)`.
+2. **Proxy in t-line**: Add the corresponding proxy handler in Rust (for example an entry in `backend-rs/src/proxy.rs` or a dedicated module wired in `backend-rs/src/main.rs`), keeping the fixed-path, authenticated Core call and the workspace/session headers.
 3. **Frontend last**: Call the `/api/superagent/...` route from frontend stores/hooks.
-4. Run `bun run build` in **both** `backend` and `superagent` to verify zero TypeScript errors.
+4. Run `cargo build --manifest-path backend-rs/Cargo.toml` and `bun run build` in `superagent` to verify both sides compile.
 
 ### Forbidden Patterns
-- ❌ Do NOT read/write SuperAgent model, token, history or session stores inside `superAgentRoutes.ts`. Proxy to the selected Core. The narrow, read-only owner/service-token discovery in dedicated auth/ownership modules is an exception; never expose these credentials to the renderer.
-- ❌ Do NOT hardcode any SuperAgent HTTP calls outside of `superAgentBridge.ts` or `superAgentRoutes.ts`.
-- ✅ Only the startup selector may read `TLINE_SUPERAGENT_RUNTIME`, `TLINE_SUPERAGENT_CORE_PORT`, `TLINE_SUPERAGENT_OWNER_MODE` and `SUPERAGENT_CONFIG_DIR` for a verified existing Core. Never switch active agent sessions; model/provider settings still use Core HTTP APIs.
+- ❌ Do NOT read/write SuperAgent model, token, history or session stores inside the proxy. Proxy to the selected Core. The narrow, read-only owner/service-token discovery in `upstream.rs`/`runtime.rs` is an exception; never expose these credentials to the renderer.
+- ❌ Do NOT hardcode any SuperAgent HTTP calls outside of `superagent_ws.rs`, `superagent_start.rs` or `proxy.rs`.
+- ✅ Only the startup selector may read `TLINE_SUPERAGENT_RUNTIME`, `TLINE_SUPERAGENT_CORE_PORT`, `TLINE_SUPERAGENT_OWNER_MODE`, `TLINE_SUPERAGENT_SOURCE_DIR` and `SUPERAGENT_CONFIG_DIR` for a verified existing Core. Never switch active agent sessions; model/provider settings still use Core HTTP APIs.
 - ❌ Do NOT suppress connection errors or auto-restart an unowned/testing Core. Show a clear unavailable/owner-verification error; primary startup is allowed only after existing safe port-ownership checks.
-- ❌ Do NOT add SuperAgent HTTP logic directly to `server.ts` of t-line; keep it isolated in `superAgentRoutes.ts` and `superAgentBridge.ts`.
-- ❌ Do NOT modify SuperAgent's `activeSessions` map behavior without updating the session resolution logic in `superAgentBridge.ts` accordingly.
+- ❌ Do NOT add SuperAgent HTTP logic to `main.rs`; keep it isolated in `proxy.rs`, `superagent_ws.rs` and `superagent_start.rs`.
+- ❌ Do NOT modify SuperAgent's `activeSessions` map behavior without updating the session resolution logic in `superagent_ws.rs` accordingly.

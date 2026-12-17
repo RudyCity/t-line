@@ -23,9 +23,8 @@ WS reconnection has a bounded eight-attempt automatic retry budget and a manual 
 
 Run in t-line:
 
-    bun --bun x tsc --noEmit --project backend/tsconfig.json
     bun --bun x tsc --noEmit --project frontend/tsconfig.json
-    bun --bun x vitest run backend/tests/coreReconnectSafety.test.ts
+    cargo test --manifest-path backend-rs/Cargo.toml runtime
     cd frontend && bun --bun x vitest run src/components/__tests__/coreReconnectNotice.test.ts
 
 SuperAgent staging, in its separate repo:
@@ -36,4 +35,4 @@ SuperAgent staging, in its separate repo:
 
 **Qualification caveat:** source-level policies and focused integration tests are not the same as the installed desktop executable. Before certifying a complete release, test the matching-version T-Line packaged Tauri UI against the rebuilt Core over authenticated localhost, including actual session owner crash, SSE detach/reconnect, unconfirmed POST and explicit resume. Do not force-stop the existing production listener. The native Desktop shell process must be upgraded during a separately approved maintenance window.
 
-The pure interface and model are at backend/src/coreReconnectSafety.ts and frontend/src/services/coreReconnectNotice.ts. SuperAgent counterpart is docs/guides/core-phase5d-restart-safety.md.
+The pure interface and model live in `backend-rs/src/runtime.rs` (`classify_reconnect`) and frontend/src/services/coreReconnectNotice.ts. SuperAgent counterpart is docs/guides/core-phase5d-restart-safety.md.

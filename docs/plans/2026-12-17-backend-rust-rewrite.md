@@ -961,6 +961,32 @@ One earlier attempt failed with `The directory name is invalid (os error 267)`
 because the test passed a non-existent workspace path; the engine now reports that
 as a clear launch error instead of hanging.
 
+## 41. Slice 32 — post-cutover documentation and stale-suite cleanup
+
+Eight test suites imported deleted TypeScript modules and could never run again:
+`auth.test.ts`, `browserSessions.test.ts`, `superAgentParityBridge.test.ts`,
+`superAgentPortProbe.test.ts`, `superAgentRuntime.test.ts`,
+`superAgentTaskCancel.test.ts`, `superAgentTaskEvents.test.ts`,
+`superAgentTaskRetry.test.ts`. They were removed together with
+`scripts/verify-single-backend-runtime-target.ts`; `package.json` now runs only the
+frontend suite, and the runtime/ownership coverage lives in Rust tests.
+
+Living documents now point at the Rust modules: `AGENTS.md` (integration table,
+crash triage sources, forbidden patterns, endpoint workflow), the release flow
+manifest list, the runtime-target and reconnect guides, and the Brain
+compatibility note. `docs/backlog.md` carries a historical-paths banner.
+
+Behaviours those removed suites described that are **not yet ported** (next
+slices; the generic proxy would otherwise forward them to the wrong Core paths):
+
+| Endpoint | Previous behaviour |
+|:--|:--|
+| `GET /tasks/events` | SSE relay with exact session identity and bounded Core call |
+| `POST /tasks/cancel/:action` | two-stage `prepare`/`confirm` operator cancellation, fixed path |
+| `POST /tasks/retry/:stage` | two-stage retry with a fresh instruction, fixed path |
+| `GET /parity/:action` | allow-listed read-only desktop actions (`tasks.snapshot`, `team.state`, …) |
+| `/browser/managed/*` | verified loopback fingerprint + fixed sub-path proxy |
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

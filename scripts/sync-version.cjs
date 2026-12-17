@@ -11,10 +11,8 @@
  *
  * Targets:
  *   - package.json                         (root)
- *   - backend/package.json
  *   - frontend/package.json
  *   - desktop-tauri/package.json           (source of truth when no arg given)
- *   - desktop-tauri/backend/package.json
  *   - desktop-tauri/src-tauri/Cargo.toml
  *   - desktop-tauri/src-tauri/tauri.conf.json
  *   - desktop-tauri/src-tauri/Cargo.lock   (the `app` package entry only)
@@ -31,10 +29,8 @@ const SOURCE_MANIFEST = path.join(REPO_ROOT, 'desktop-tauri', 'package.json');
 // All manifests that carry a version field
 const JSON_TARGETS = [
   path.join(REPO_ROOT, 'package.json'),
-  path.join(REPO_ROOT, 'backend', 'package.json'),
   path.join(REPO_ROOT, 'frontend', 'package.json'),
   path.join(REPO_ROOT, 'desktop-tauri', 'package.json'),
-  path.join(REPO_ROOT, 'desktop-tauri', 'backend', 'package.json'),
 ];
 
 const CARGO_TOML = path.join(REPO_ROOT, 'desktop-tauri', 'src-tauri', 'Cargo.toml');

@@ -1,6 +1,6 @@
 # R4 — T-Line external supervised Core owner verification
 
-Source: backend/src/superAgentCoreOwnership.ts and backend/src/superAgentPortProbe.ts.
+Source: `backend-rs/src/runtime.rs` (owner contract, listener PID, port probe).
 
 The default mode is unchanged: legacy 127.0.0.1:7888. No existing local service is stopped or adopted. Optional routing to a separately managed Core requires both environment values:
 
@@ -15,8 +15,7 @@ No automatic POST /api/chat replay is permitted across reconnect; the session re
 
 Test:
 
-    bun --bun x tsc --noEmit --project backend/tsconfig.json
-    bun --bun x vitest run backend/tests/superAgentCoreOwnershipR4.test.ts backend/tests/superAgentAuthenticatedOwnerR4.test.ts backend/tests/superAgentCorePort.test.ts backend/tests/coreReconnectSafety.test.ts backend/tests/superAgentAuthConfig.test.ts
+    cargo test --manifest-path backend-rs/Cargo.toml runtime
 
 ### External port unavailable (R4 follow-up)
 

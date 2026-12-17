@@ -1,5 +1,10 @@
 # Backlog — Dedupe Thinking SuperAgent
 
+> **Status 2026-12-17:** the backend is now the Rust gateway (`backend-rs/`); paths
+> below that mention `backend/src/*.ts` are historical records of the original fix
+> locations. The dedupe behaviour itself lives in `backend-rs/src/superagent_ws.rs`
+> (one SSE subscription per socket) and the frontend merge/dedupe layers.
+
 Status per **2026-11-30**. Cakupan: menghilangkan blok *Thought Process* dan balasan asisten yang tampil ganda di SuperAgent Console, serta perbaikan relay SSE yang menjadi akarnya.
 
 ## Konteks singkat
