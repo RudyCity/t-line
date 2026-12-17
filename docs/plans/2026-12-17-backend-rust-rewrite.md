@@ -877,6 +877,34 @@ RESULTS Model "gpt-3.5-turbo" does not support ima | Empty message. Please enter
 
 `cargo test`: 109 passing.
 
+## 38. Slice 29 — primary Core auto-start
+
+| Rule | Behaviour |
+|:--|:--|
+| Preconditions | primary target only, `autoStartCoreAllowed` (port 7888), authenticated probe says `free` |
+| Launch source | `TLINE_SUPERAGENT_SOURCE_DIR` must contain `package.json` (`name:"superagent"`, string version) and a built `dist/cli.js`; otherwise a clear error is returned and **no network install** is attempted |
+| Spawn | `bun <cli> --server --client-mode tline` in the checkout directory, stdout/stderr appended to `~/.tline-superagent.log`, `kill_on_drop` set |
+| Readiness | polls the authenticated `GET /api/ping` probe for up to 60 s; an early child exit fails immediately; `occupied` is reported, never adopted |
+| Idempotence | a live owned child or an already compatible Core is never started twice |
+| Shutdown | graceful shutdown kills the owned child; a force-killed backend can leave the Core running, which is documented rather than hidden |
+| `core_start` action | now actually starts Core through the same guarded path instead of printing a refusal |
+
+Live evidence with a fake SuperAgent checkout (contract-compatible CLI, not the real Core):
+
+```
+port 7888 before: False
+core/status before: PORT_FREE
+PASS chat.success=true
+core/status after:  CORE_READY
+[Core-AutoStart] starting Core: "...\\fake-superagent\\dist\\cli.js"
+[Core-AutoStart] Core spawned pid=9840
+fake-core-ready
+[Core-AutoStart] Core is ready.
+```
+
+The test also confirmed the documented limitation: a force-killed backend left the
+spawned Core listening; the leaked test process was killed explicitly afterwards.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

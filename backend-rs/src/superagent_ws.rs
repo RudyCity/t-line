@@ -225,6 +225,23 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
         let closed = closed.clone();
         tokio::spawn(async move {
             let mut attempt = 0u32;
+
+            // Primary only: start Core after the probe proved the port free.
+            if app.runtime.selected == "primary" && app.runtime.auto_start_core_allowed {
+                if crate::runtime::probe_core_port(app.runtime.core_port).await == "free" {
+                    let _ = sse_tx.send(
+                        json!({ "type": "status", "text": "Starting the SuperAgent Core..." })
+                            .to_string(),
+                    );
+                    if let Err(error) = crate::superagent_start::ensure_core(&app).await {
+                        let _ = sse_tx.send(
+                            json!({ "type": "status", "text": format!("Core auto-start failed: {error}") })
+                                .to_string(),
+                        );
+                    }
+                }
+            }
+
             loop {
                 if closed.load(Ordering::Relaxed) {
                     return;
@@ -659,14 +676,11 @@ async fn handle_action(
             }
         }
         "core_start" => {
-            send_text(
-                socket,
-                json!({
-                    "type": "status",
-                    "text": "Core lifecycle is supervised outside this gateway; start it with the SuperAgent CLI.",
-                }),
-            )
-            .await;
+            let text = match crate::superagent_start::ensure_core(app).await {
+                Ok(()) => "The SuperAgent Core is running.".to_string(),
+                Err(error) => format!("Core start refused: {error}"),
+            };
+            send_text(socket, json!({ "type": "status", "text": text })).await;
         }
         _ => {}
     }

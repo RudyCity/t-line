@@ -43,6 +43,7 @@ mod security_routes;
 mod shell_open;
 mod system;
 mod superagent_ws;
+mod superagent_start;
 mod terminal;
 mod terminal_ws;
 mod tunnel;
@@ -76,6 +77,7 @@ pub struct AppState {
     pub preview: Arc<preview_proxy::PreviewState>,
     pub runtime: runtime::RuntimeTarget,
     pub runtime_ownership_verified: bool,
+    pub core_child: tokio::sync::Mutex<Option<tokio::process::Child>>,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -448,6 +450,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         preview: Arc::new(preview_proxy::PreviewState::new()),
         runtime: runtime_target,
         runtime_ownership_verified,
+        core_child: tokio::sync::Mutex::new(None),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);
@@ -459,8 +462,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
+    .with_graceful_shutdown(async {
+        // T-Line shutdown (Ctrl+C / SIGTERM) must also stop an owned Core.
+        let _ = tokio::signal::ctrl_c().await;
+    })
     .await;
 
+    if let Some(mut child) = state.core_child.lock().await.take() {
+        let _ = child.kill().await;
+    }
     state.auth.cleanup_bypass_token();
     result?;
     Ok(())
