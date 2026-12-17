@@ -36,6 +36,7 @@ mod preview_proxy;
 mod proxy;
 mod query;
 mod routes;
+mod runtime;
 mod security;
 mod security_routes;
 mod shell_open;
@@ -72,6 +73,8 @@ pub struct AppState {
     pub brain_challenges: brain_challenge::Store,
     pub security: security::SecurityState,
     pub preview: Arc<preview_proxy::PreviewState>,
+    pub runtime: runtime::RuntimeTarget,
+    pub runtime_ownership_verified: bool,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -83,6 +86,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/superagent/{*rest}", axum::routing::any(proxy::superagent))
         .route("/api/superagent", axum::routing::any(superagent_ws::entry))
+        .route(
+            "/api/superagent/runtime-target",
+            get(runtime::runtime_target),
+        )
         .route(
             "/api/workspaces",
             get(workspaces::list_workspaces)
@@ -404,10 +411,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let policy = PolicyEngine::load(&policy_path)?;
     auth.publish_bypass_token()?;
 
+    // Selection is fixed for the lifetime of this backend process.
+    let runtime_target = runtime::resolve_runtime_target(
+        |key| std::env::var(key).ok(),
+        &runtime::staging_root(),
+    )
+    .map_err(|error| format!("Invalid SuperAgent runtime target: {error}"))?;
+
+    // A testing target must prove an authenticated external supervisor before any
+    // Core traffic is attempted. Primary keeps its legacy behaviour.
+    let runtime_ownership_verified = if runtime_target.selected == "testing" {
+        let verified = runtime::verify_authenticated_external_core_owner(runtime_target.core_port).await;
+        if !verified {
+            eprintln!(
+                "[tline] SuperAgent testing target ownership could not be verified on port {}; Core traffic will be refused.",
+                runtime_target.core_port
+            );
+        }
+        verified
+    } else {
+        true
+    };
+
     let state = Arc::new(AppState {
         auth,
         policy: Mutex::new(policy),
-        upstream: upstream::UpstreamClient::new(upstream::core_port()),
+        upstream: upstream::UpstreamClient::new(runtime_target.core_port),
         workspace_info_cache: Mutex::new(HashMap::new()),
         sync_store: system::SyncStore::new(auth::home_dir().join(".tline-sync.json")),
         terminals: Arc::new(terminal::TerminalManager::new()),
@@ -415,6 +444,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         brain_challenges: Mutex::new(HashMap::new()),
         security: security::SecurityState::load(&auth::home_dir()),
         preview: Arc::new(preview_proxy::PreviewState::new()),
+        runtime: runtime_target,
+        runtime_ownership_verified,
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);

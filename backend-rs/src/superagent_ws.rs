@@ -148,6 +148,21 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
     let closed = Arc::new(AtomicBool::new(false));
     let (sse_tx, mut sse_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
 
+    if app.runtime.selected == "testing" && !app.runtime_ownership_verified {
+        let _ = socket
+            .send(Message::Text(
+                json!({
+                    "type": "status",
+                    "text": "SuperAgent Core ownership could not be verified; refusing to connect this testing session.",
+                })
+                .to_string()
+                .into(),
+            ))
+            .await;
+        let _ = socket.send(Message::Close(None)).await;
+        return;
+    }
+
     // Initialize, then keep a single SSE subscription alive.
     {
         let app = app.clone();
@@ -169,6 +184,15 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                                 .to_string(),
                         );
                         if attempt >= 5 {
+                            if let Ok(notice) = crate::runtime::classify_reconnect(
+                                &session,
+                                None,
+                                Some(503),
+                                false,
+                                None,
+                            ) {
+                                let _ = sse_tx.send(notice.to_string());
+                            }
                             break;
                         }
                         tokio::time::sleep(Duration::from_secs(2)).await;
@@ -397,6 +421,11 @@ async fn handle_action(
                 }
                 Err(_) => {
                     // Unknown outcome: never retry the write automatically.
+                    if let Ok(notice) =
+                        crate::runtime::classify_reconnect(session, None, None, true, None)
+                    {
+                        send_text(socket, notice).await;
+                    }
                     send_text(
                         socket,
                         json!({
@@ -500,6 +529,11 @@ async fn handle_action(
             let approved = parsed.get("approved").and_then(|value| value.as_bool()) == Some(true);
             let requested = parsed.get("sessionId").and_then(|value| value.as_str());
             if !approved || requested != Some(session) {
+                if let Ok(notice) =
+                    crate::runtime::classify_reconnect(session, None, Some(409), false, None)
+                {
+                    send_text(socket, notice).await;
+                }
                 send_text(
                     socket,
                     json!({ "type": "status", "text": "Explicit resume approval is required." }),
@@ -521,18 +555,17 @@ async fn handle_action(
             }
         }
         "core_health_probe" => {
-            let probe = app
-                .upstream
-                .send_request("GET", "/api/ping", Some(workspace), Some(session), None, 3_000)
-                .await;
-            let text = match probe {
-                Ok(response) if response.status().is_success() => {
-                    "Core is reachable.".to_string()
-                }
-                Ok(response) => format!("Core is reachable but returned HTTP {}.", response.status().as_u16()),
-                Err(_) => "Core is unavailable.".to_string(),
+            let state = crate::runtime::probe_core_port(app.runtime.core_port).await;
+            let status_code = match state {
+                "compatible" => Some(200),
+                "free" => Some(503),
+                _ => Some(409),
             };
-            send_text(socket, json!({ "type": "status", "text": text })).await;
+            if let Ok(notice) =
+                crate::runtime::classify_reconnect(session, None, status_code, false, None)
+            {
+                send_text(socket, notice).await;
+            }
         }
         "core_start" => {
             send_text(

@@ -38,6 +38,17 @@ pub async fn superagent_forward(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if app.runtime.selected == "testing" && !app.runtime_ownership_verified {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "success": false,
+                "error": "SuperAgent Core ownership is unverified; refusing to proxy.",
+            })),
+        )
+            .into_response();
+    }
+
     let rest = uri.path().strip_prefix(PREFIX).unwrap_or("/");
     let upstream_path = format!("/api{}", if rest.is_empty() { "/" } else { rest });
 

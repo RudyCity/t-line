@@ -836,6 +836,29 @@ Still unported from this family: `superAgentRuntimeTarget` selection and
 (`ensureSuperAgentServer`), preset/multimodal prompt validation, reconnect
 classification frames (`classifyCoreReconnect` shape) and the ACP engine bridge.
 
+## 36. Slice 27 — runtime target, ownership and reconnect notices
+
+| Piece | Behaviour |
+|:--|:--|
+| Selection | `TLINE_SUPERAGENT_RUNTIME` must be `primary`/`testing`; primary refuses a staging `SUPERAGENT_CONFIG_DIR` and any non-legacy owner mode; testing requires `supervised-external`, a non-protected port and an existing non-linked staging profile |
+| Fixed at startup | resolved once in `main`, stored on `AppState`, and the Core client is built from that port |
+| Ownership | `netstat -ano` listener PID (only when exactly one match), supervisor metadata (`core-supervisor-<port>.json`), plus an authenticated control-plane `GET /status` whose contract must report `version 1`, `role core-supervisor`, `mcpLifecycle not-owned`, `replayPolicy explicit-resume-only` |
+| Fail closed | an invalid target aborts startup; a testing target with unverified ownership refuses both the HTTP proxy (503) and the WebSocket bridge |
+| Probe | `GET /api/ping` must return `status:"ok"` and a semver version; any doubt reports `occupied`, never `free` |
+| Route | `GET /api/superagent/runtime-target` returns the fixed target plus `ready` (no-store) |
+| Reconnect | `core_reconnect_state` notices with phases `offline`, `explicit_resume_required`, `workspace_conflict`, `review_required`, `connected`, and `automaticChatReplayAllowed:false`; the bridge now emits these for init failure, unconfirmed prompt writes, refused resume and health probes |
+
+Live evidence:
+
+```
+runtime-target (core down): {"selected":"primary","corePort":7888,"autoStartCoreAllowed":true,"ready":false,...}
+runtime-target (core up):   {"selected":"primary","corePort":7888,"ready":true,...}
+invalid target:             startup error "Unsupported SuperAgent runtime target" (fail closed)
+```
+
+Still unported: automatic Core process start, preset/multimodal prompt
+validation, `GET /api/superagent/core/status` and the ACP engine bridge.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
