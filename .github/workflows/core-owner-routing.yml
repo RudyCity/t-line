@@ -1,64 +1,29 @@
 name: T-Line Core Owner Contract
+
+# Guards the startup-only runtime selector and the authenticated Core owner
+# boundary. The Bun implementation these rules used to live in was replaced by
+# the Rust gateway, so the contract is enforced by the Rust unit tests in
+# runtime.rs, auth.rs, upstream.rs and superagent_start.rs.
+
 on:
   push:
     paths:
-      - "backend/src/superAgentCoreOwnership.ts"
-      - "backend/src/superAgentCorePort.ts"
-      - "backend/src/superAgentPortProbe.ts"
-      - "backend/src/superAgentAuth.ts"
-      - "backend/src/superAgentBridge.ts"
-      - "backend/src/superAgentSseRelay.ts"
-      - "backend/src/superAgentCoreEventFrame.ts"
-      - "backend/src/superAgentProcessLifecycle.ts"
-      - "backend/src/sseSubscriptionGate.ts"
-      - "backend/src/superAgentSseParser.ts"
-      - "backend/src/superAgentSessionLifecycle.ts"
-      - "backend/src/superAgentCoreHttp.ts"
-      - "backend/tests/superAgentRuntimeTarget.test.ts"
-      - "backend/src/superAgentRuntimeTarget.ts"
-      - "backend/src/superAgentRoutes.ts"
-      - "backend/tests/superAgentCoreOwnershipR4.test.ts"
-      - "backend/tests/superAgentAuthenticatedOwnerR4.test.ts"
-      - "backend/tests/superAgentExternalPortUnavailableR4.test.ts"
-      - "backend/tests/superAgentCorePort.test.ts"
-      - "backend/tests/coreReconnectSafety.test.ts"
-      - "backend/tests/superAgentAuthConfig.test.ts"
-      - "backend/tests/superAgentSseRelay.test.ts"
-      - "backend/tests/superAgentCoreEventFrame.test.ts"
-      - "backend/tests/sseSubscriptionGate.test.ts"
-      - "backend/tests/superAgentSessionLifecycle.test.ts"
-      - "backend/tests/superAgentSseParser.test.ts"
+      - "backend-rs/src/runtime.rs"
+      - "backend-rs/src/auth.rs"
+      - "backend-rs/src/upstream.rs"
+      - "backend-rs/src/superagent_start.rs"
+      - "backend-rs/src/superagent_ws.rs"
       - ".github/workflows/core-owner-routing.yml"
   pull_request:
     paths:
-      - "backend/src/superAgentCoreOwnership.ts"
-      - "backend/src/superAgentCorePort.ts"
-      - "backend/src/superAgentPortProbe.ts"
-      - "backend/src/superAgentAuth.ts"
-      - "backend/src/superAgentBridge.ts"
-      - "backend/src/superAgentSseRelay.ts"
-      - "backend/src/superAgentCoreEventFrame.ts"
-      - "backend/src/superAgentProcessLifecycle.ts"
-      - "backend/src/sseSubscriptionGate.ts"
-      - "backend/src/superAgentSseParser.ts"
-      - "backend/src/superAgentSessionLifecycle.ts"
-      - "backend/src/superAgentCoreHttp.ts"
-      - "backend/tests/superAgentRuntimeTarget.test.ts"
-      - "backend/src/superAgentRuntimeTarget.ts"
-      - "backend/src/superAgentRoutes.ts"
-      - "backend/tests/superAgentCoreOwnershipR4.test.ts"
-      - "backend/tests/superAgentAuthenticatedOwnerR4.test.ts"
-      - "backend/tests/superAgentExternalPortUnavailableR4.test.ts"
-      - "backend/tests/superAgentCorePort.test.ts"
-      - "backend/tests/coreReconnectSafety.test.ts"
-      - "backend/tests/superAgentAuthConfig.test.ts"
-      - "backend/tests/superAgentSseRelay.test.ts"
-      - "backend/tests/superAgentCoreEventFrame.test.ts"
-      - "backend/tests/sseSubscriptionGate.test.ts"
-      - "backend/tests/superAgentSessionLifecycle.test.ts"
-      - "backend/tests/superAgentSseParser.test.ts"
+      - "backend-rs/src/runtime.rs"
+      - "backend-rs/src/auth.rs"
+      - "backend-rs/src/upstream.rs"
+      - "backend-rs/src/superagent_start.rs"
+      - "backend-rs/src/superagent_ws.rs"
       - ".github/workflows/core-owner-routing.yml"
   workflow_dispatch:
+
 jobs:
   routing:
     runs-on: ${{ matrix.os }}
@@ -72,9 +37,11 @@ jobs:
         with:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
-      - name: Type-check local backend
-        run: bun --bun x tsc --noEmit --project backend/tsconfig.json
-      - name: Core routing, owner identity and no-replay tests
-        run: bun --bun x vitest run backend/tests/superAgentRuntimeTarget.test.ts backend/tests/superAgentCoreOwnershipR4.test.ts backend/tests/superAgentAuthenticatedOwnerR4.test.ts backend/tests/superAgentExternalPortUnavailableR4.test.ts backend/tests/superAgentCorePort.test.ts backend/tests/coreReconnectSafety.test.ts backend/tests/superAgentAuthConfig.test.ts
-      - name: SSE relay, single-subscription and parser tests
-        run: bun test backend/tests/superAgentSseRelay.test.ts backend/tests/superAgentCoreEventFrame.test.ts backend/tests/sseSubscriptionGate.test.ts backend/tests/superAgentSessionLifecycle.test.ts backend/tests/superAgentSseParser.test.ts
+      - name: Startup target, owner identity and reconnect policy
+        run: cargo test --manifest-path backend-rs/Cargo.toml runtime
+      - name: Loopback, tunnel and token gates
+        run: cargo test --manifest-path backend-rs/Cargo.toml auth
+      - name: Service token discovery and Core request building
+        run: cargo test --manifest-path backend-rs/Cargo.toml upstream
+      - name: Guarded Core startup refuses unverified checkouts
+        run: cargo test --manifest-path backend-rs/Cargo.toml superagent_start

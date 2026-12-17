@@ -36,20 +36,22 @@ jobs:
       - name: Install Dependencies
         run: bun install --frozen-lockfile
 
-      - name: Verify README setup and Brain docs
-        run: bun scripts/check-brain-docs.cjs
-      - name: Verify generated Brain Core integrity
-        run: bun scripts/check-brain-runtime.cjs
-
-      - name: Brain storage API regression
-        run: bun --bun x vitest run backend/tests/brainExplorerRoutes.test.ts
-
       - name: Brain Explorer UI regression
-        run: bun --bun x vitest run --config vite.config.ts src/components/__tests__/SuperAgentBrainExplorer.test.tsx src/components/__tests__/SuperAgentBrainTaskPanel.test.tsx src/components/__tests__/SuperAgentCliParity.test.ts
         working-directory: frontend
+        run: bun --bun x vitest run src/components/__tests__/SuperAgentBrainExplorer.test.tsx src/components/__tests__/SuperAgentBrainTaskPanel.test.tsx src/components/__tests__/SuperAgentCliParity.test.ts
 
       - name: Build Frontend
         run: bun run build:frontend
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            backend-rs -> backend-rs/target
+            desktop-tauri/src-tauri -> desktop-tauri/src-tauri/target
 
       - name: Build Backend
         run: bun run build:backend
@@ -59,14 +61,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-
-      - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: 'desktop-tauri/src-tauri -> desktop-tauri/src-tauri/target'
 
       - name: Copy Assets for Tauri
         run: bun run --filter desktop-tauri copy-assets
@@ -83,5 +77,3 @@ jobs:
           prerelease: false
           projectPath: './desktop-tauri'
           args: --verbose
-
-

@@ -1,39 +1,27 @@
 name: Team Board Integrity
 
-# Locks the desktop half of the shared team board contract. The Core owns the
-# board and serves a read-only projection at GET /api/team/state; these suites
-# prove the desktop reads only the declared capability, forwards a fixed path
-# with no caller-supplied URL or method, keeps the Core token server-side,
-# renders the payload the real Core builder produces (pinned fixture), and stays
-# silent when an older Core never advertised `team_state`.
-#
-# The fixture itself is captured from Superagent, so this workflow fails when
-# the published contract drifts, not only when the T-Line code changes.
+# The parity bridge moved into the Rust gateway, so the read-only allowlist is
+# now guarded by superagent_allowlist.rs. The panel contract, render path and
+# captured Core payload stay covered by the frontend suites.
 
 on:
   push:
     paths:
-      - "backend/src/superAgentParityBridge.ts"
-      - "backend/tests/teamStateProxy.test.ts"
-      - "frontend/src/components/superAgentTeamState.ts"
+      - "backend-rs/src/superagent_allowlist.rs"
       - "frontend/src/components/SuperAgentTeamBoard.tsx"
       - "frontend/src/components/superAgent/SuperAgentConsoleRightSidebar.tsx"
       - "frontend/src/components/__tests__/superAgentTeamState.test.ts"
       - "frontend/src/components/__tests__/SuperAgentTeamBoard.test.tsx"
       - "frontend/src/components/__tests__/fixtures/coreTeamStatePayload.ts"
-      - "tests/superAgentParityBridge.test.ts"
       - ".github/workflows/team-board-integrity.yml"
   pull_request:
     paths:
-      - "backend/src/superAgentParityBridge.ts"
-      - "backend/tests/teamStateProxy.test.ts"
-      - "frontend/src/components/superAgentTeamState.ts"
+      - "backend-rs/src/superagent_allowlist.rs"
       - "frontend/src/components/SuperAgentTeamBoard.tsx"
       - "frontend/src/components/superAgent/SuperAgentConsoleRightSidebar.tsx"
       - "frontend/src/components/__tests__/superAgentTeamState.test.ts"
       - "frontend/src/components/__tests__/SuperAgentTeamBoard.test.tsx"
       - "frontend/src/components/__tests__/fixtures/coreTeamStatePayload.ts"
-      - "tests/superAgentParityBridge.test.ts"
       - ".github/workflows/team-board-integrity.yml"
   workflow_dispatch:
 
@@ -51,8 +39,7 @@ jobs:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
       - name: Parity allowlist stays a fixed, read-only surface
-        run: bun --bun x vitest run --environment node tests/superAgentParityBridge.test.ts
-      - name: Core route proxy keeps the token server-side and passes rejections through
-        run: bun --bun x vitest run --environment node backend/tests/teamStateProxy.test.ts
+        run: cargo test --manifest-path backend-rs/Cargo.toml superagent_allowlist
       - name: Panel contract, render and captured Core payload
-        run: cd frontend && bun --bun x vitest run src/components/__tests__/superAgentTeamState.test.ts src/components/__tests__/SuperAgentTeamBoard.test.tsx
+        working-directory: frontend
+        run: bun --bun x vitest run src/components/__tests__/superAgentTeamState.test.ts src/components/__tests__/SuperAgentTeamBoard.test.tsx

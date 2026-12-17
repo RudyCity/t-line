@@ -432,7 +432,44 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
 
 #[cfg(test)]
 mod tests {
-    use super::studio_session;
+    use super::{find_frame_end, parse_sse_frame, studio_session};
+
+    #[test]
+    fn sse_frames_carry_the_authoritative_event_id() {
+        let frame = b"id: evt-7\ndata: {\"type\":\"text\",\"content\":\"hi\"}\n\n";
+        let (id, payload) = parse_sse_frame(frame).expect("frame");
+        assert_eq!(id.as_deref(), Some("evt-7"));
+        let value: serde_json::Value = serde_json::from_str(&payload).expect("json payload");
+        assert_eq!(value["coreEventId"], "evt-7");
+        assert_eq!(value["content"], "hi");
+    }
+
+    #[test]
+    fn non_json_payloads_keep_their_event_id() {
+        let (id, payload) = parse_sse_frame(b"id: 3\ndata: plain text\n\n").expect("frame");
+        assert_eq!(id.as_deref(), Some("3"));
+        assert_eq!(payload, "plain text");
+    }
+
+    #[test]
+    fn empty_or_done_frames_are_skipped() {
+        assert!(parse_sse_frame(b"id: 9\ndata: [DONE]\n\n").is_none());
+        assert!(parse_sse_frame(b"id: 9\ndata:\n\n").is_none());
+        assert!(parse_sse_frame(b"id: 4\n\n").is_none());
+    }
+
+    #[test]
+    fn ids_are_optional_but_payloads_are_not() {
+        let (id, payload) = parse_sse_frame(b"data: {\"type\":\"status\"}\n\n").expect("frame");
+        assert!(id.is_none());
+        assert!(payload.contains("\"status\""));
+    }
+
+    #[test]
+    fn find_frame_end_splits_at_the_blank_line() {
+        assert_eq!(find_frame_end(b"data: one\n\ndata: two\n\n"), Some(11));
+        assert_eq!(find_frame_end(b"data: incomplete"), None);
+    }
 
     #[test]
     fn studio_sessions_require_the_prefix_and_shape() {

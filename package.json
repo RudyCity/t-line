@@ -53,7 +53,6 @@
     "ink-text-input": "^6.0.0",
     "mammoth": "^1.12.0",
     "pdf-parse": "^2.4.5",
-    "r-memory": "git+https://github.com/RudyCity/r-memory.git",
     "react": "^18.3.1",
     "ssh2": "^1.17.0",
     "ssh2-sftp-client": "^12.1.1",
