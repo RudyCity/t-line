@@ -1,3 +1,13 @@
+## [1.3.870] - 2026-12-17
+
+### Rust Backend Gateway
+
+- **Backend rewritten in Rust.** The TypeScript Express backend is replaced by a Rust gateway (`backend-rs/`) that keeps the same wire contract: port 5779, loopback bind gate, JWT + bcrypt + bypass-token auth, tunnel rules, workspace/fs/git routes, terminal PTY over WebSocket, preview proxy, orchestration proxies, Brain routes and streamed artifact transfers. Route parity against the previous implementation is **206/206**.
+- **Rune policy layer.** Repeating gateway decisions live in `backend-rs/policies/gateway.rn` (upstream body classification, streaming paths, per-family fallbacks and timeouts). Scripts are hot-reloaded and every call runs under a 2,000,000-instruction budget, so policy changes no longer need a rebuild or restart.
+- **Desktop cutover.** The shell prefers `backend-rs/target/{debug,release}/tline-backend-rs` and only falls back to Bun when `TLINE_BACKEND_RUNTIME=bun` is set. Tauri bundles just the Rust binary plus its policy; `copy-assets.js`, the no-bundle stager and `check-tauri-bundle.cjs` now verify the Rust resources, extract the installed binary and prove `/api/health` plus remote-request rejection.
+- **Removed:** the `backend/` workspace (124 files, ~22k lines), its Bun runtime bundle, Bun-specific smoke scripts and the backend entries in the file-length ratchet. `npm`/`bun` workspaces now contain only `frontend` and `desktop-tauri`.
+- **Verification:** `cargo test` in `backend-rs` 98/98; script tests 21/21; NSIS bundle rebuilt from Rust-only resources and the extracted backend passed its loopback health and 401 authorization smoke.
+
 ## [1.3.869] - 2026-12-10
 
 ### Unified New Tab Menu, Studio Zoom, and Task Metadata
