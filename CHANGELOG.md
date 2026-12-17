@@ -1,3 +1,12 @@
+## [1.3.873] - 2026-12-18
+
+### CI Alignment with the Rust Gateway
+
+- **Frozen installs resolve without private credentials.** The root manifest still depended on an unused private git package, so `bun install --frozen-lockfile` returned 404 on every hosted runner before any test ran. The dependency and its lockfile subtree are gone; the frozen install now completes with no external account access.
+- **Workflow gates target the code that exists.** Brain, Core-owner, Team-board and Stream-integrity workflows referenced the removed `backend/` Bun modules, vitest suites and Brain docs scripts. They now run the Rust test families (`brain`, `runtime`, `auth`, `upstream`, `superagent_start`, `superagent_allowlist`, `superagent_ws`) and the surviving frontend suites.
+- **Relay contract test restored.** `superagent_ws` gained unit tests for SSE frame splitting, authoritative event ids and `coreEventId` injection, so the stream-integrity gate guards the Rust relay instead of a deleted TypeScript file.
+- **Release pipeline.** The tag release drops the retired Brain script and backend-test steps, initialises Rust before building the backend, and caches both Rust target trees.
+
 ## [1.3.872] - 2026-12-17
 
 ### Studio, Plugins, History and Diagnostics Parity
