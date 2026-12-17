@@ -351,24 +351,22 @@ fn rewrite_location(location: &str, tab_id: Option<&str>, target: &str) -> Strin
 
 /// Case-insensitive search for an opening tag, returning the byte just past it.
 fn after_tag(html: &str, needle: &str) -> Option<usize> {
-    let lower = html.to_lowercase();
-    let index = lower.find(needle)?;
-    let end = lower[index..].find('>')?;
+    let index = crate::text_util::find_ascii_ci(html, needle)?;
+    let end = html[index..].find('>')?;
     Some(index + end + 1)
 }
 
 fn inject_helper(html: &str, tab_id: Option<&str>, target: &str) -> String {
     // Drop meta CSP declarations; they would block the injected helper.
     let mut cleaned = String::with_capacity(html.len());
-    let lower = html.to_lowercase();
     let mut cursor = 0usize;
-    while let Some(index) = lower[cursor..].find("<meta") {
+    while let Some(index) = crate::text_util::find_ascii_ci(&html[cursor..], "<meta") {
         let start = cursor + index;
-        let Some(close) = lower[start..].find('>') else {
+        let Some(close) = html[start..].find('>') else {
             break;
         };
         let tag = &html[start..start + close + 1];
-        let tag_lower = &lower[start..start + close + 1];
+        let tag_lower = tag.to_ascii_lowercase();
         if tag_lower.contains("http-equiv") && tag_lower.contains("content-security-policy") {
             cleaned.push_str(&html[cursor..start]);
             cursor = start + close + 1;
@@ -723,5 +721,13 @@ mod tests {
         let html = "<html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\"></head></html>";
         let output = inject_helper(html, None, "http://localhost:3000");
         assert!(!output.to_lowercase().contains("content-security-policy"));
+    }
+
+    #[test]
+    fn injection_survives_non_ascii_before_head() {
+        let html = "İİİ<html><head></head><body>ok</body></html>";
+        let output = inject_helper(html, None, "http://localhost:3000");
+        assert!(output.contains("/api/preview-proxy/tline-helper.js"));
+        assert!(output.contains("İİİ"));
     }
 }

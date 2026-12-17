@@ -76,7 +76,7 @@ fn strip_xml_tags(text: &str) -> String {
 }
 
 fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
-    haystack.to_lowercase().find(&needle.to_lowercase())
+    crate::text_util::find_ascii_ci(haystack, needle)
 }
 
 fn strip_bracket_tags(text: &str) -> String {
@@ -292,14 +292,14 @@ fn truncate_result(result: &Value) -> Value {
         Value::Null => Value::Null,
         Value::String(text) if text.len() > 10_000 => Value::String(format!(
             "{}\n\n[... Truncated for performance ...]",
-            &text[..10_000]
+                &crate::text_util::truncate_chars(text, 10_000)
         )),
         other => {
             let rendered = other.to_string();
             if rendered.len() > 10_000 {
                 Value::String(format!(
                     "{}\n\n[... Truncated for performance ...]",
-                    &rendered[..10_000]
+                    &crate::text_util::truncate_chars(&rendered, 10_000)
                 ))
             } else {
                 other.clone()
@@ -837,5 +837,20 @@ mod tests {
         assert_eq!(messages[2]["role"], "assistant");
         assert_eq!(messages[3]["role"], "tool");
         assert_eq!(messages[3]["args"]["path"], "x");
+    }
+
+    #[test]
+    fn long_multibyte_results_truncate_without_panicking() {
+        let payload = json!({
+            "success": true,
+            "messages": [{
+                "role": "tool",
+                "name": "big",
+                "result": "ą".repeat(20_000)
+            }]
+        });
+        let messages = messages_from_payload(&payload).expect("messages");
+        let text = messages[0]["result"].as_str().expect("string result");
+        assert!(text.chars().count() <= 10_040);
     }
 }

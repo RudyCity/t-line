@@ -56,6 +56,7 @@ mod superagent_allowlist;
 mod studio_proxy;
 mod terminal;
 mod terminal_ws;
+mod text_util;
 mod tline_routes;
 mod tunnel;
 mod upstream;
