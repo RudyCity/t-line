@@ -7,6 +7,7 @@
 
 mod auth;
 mod assistant;
+mod checkpoints;
 mod config;
 mod fs;
 mod git;
@@ -88,6 +89,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/assistant/turns", get(assistant::assistant_turns))
         .route("/api/worktrees/add", post(worktrees::add_worktree))
         .route("/api/worktrees/remove", post(worktrees::remove_worktree))
+        .route(
+            "/api/workspaces/{id}/checkpoints",
+            get(checkpoints::list_checkpoints).post(checkpoints::create_checkpoint_route),
+        )
+        .route(
+            "/api/workspaces/{id}/checkpoints/{checkpoint_id}/restore",
+            post(checkpoints::restore_checkpoint_route),
+        )
+        .route(
+            "/api/workspaces/{id}/checkpoints/{checkpoint_id}",
+            axum::routing::delete(checkpoints::delete_checkpoint_route),
+        )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
         .route(

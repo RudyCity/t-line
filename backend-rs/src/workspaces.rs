@@ -193,7 +193,7 @@ fn load_registry(app: &AppState) -> Vec<WorkspaceConfig> {
     workspaces_from_config(&read_config_document(registry_path(app)))
 }
 
-fn error_response(status: StatusCode, message: &str) -> Response {
+pub(crate) fn error_response(status: StatusCode, message: &str) -> Response {
     (status, Json(json!({ "error": message }))).into_response()
 }
 
@@ -294,14 +294,14 @@ pub async fn update_workspace(State(app): State<Arc<AppState>>, Json(body): Json
     Json(json!({ "success": true, "workspaces": load_registry(&app) })).into_response()
 }
 
-fn resolve_workspace(app: &AppState, id: &str) -> Option<WorkspaceConfig> {
+pub(crate) fn resolve_workspace(app: &AppState, id: &str) -> Option<WorkspaceConfig> {
     load_registry(app)
         .into_iter()
         .find(|config| matches_id(config, id))
 }
 
 /// Target repository for a workspace request, honouring `worktreePath`.
-fn target_repo(app: &AppState, id: &str, worktree: Option<String>) -> Result<PathBuf, Response> {
+pub(crate) fn target_repo(app: &AppState, id: &str, worktree: Option<String>) -> Result<PathBuf, Response> {
     let Some(config) = resolve_workspace(app, id) else {
         return Err(error_response(StatusCode::NOT_FOUND, "Workspace not found."));
     };

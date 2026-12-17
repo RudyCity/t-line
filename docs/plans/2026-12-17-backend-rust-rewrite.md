@@ -193,7 +193,8 @@ the gate reads the socket, not the header.
 | 6 | `/api/assistant/approvals`, `/agent-timeline`, `/turns`, `/turns/recover` | done + live-tested against a stub Core |
 | 7 | `/api/worktrees/add\|remove`, `/api/system/stats`, `/api/system/version`, `/api/sync/state` (GET+POST), `/api/terminal/shells/availability` | done + live-tested |
 | 8 | PTY sessions + `/terminal` WebSocket multiplexer + `/api/terminals/active` | done + live-tested (create, echo, resize, close, re-attach replay) |
-| next | `brain` (38), tunnel, preview/studio proxies, ACP, checkpoints, agent-stream SSE, SSH remote fs | pending |
+| 9 | `/api/workspaces/:id/checkpoints` list/create/restore/delete | done + live-tested against a real repo |
+| next | `brain` (38), tunnel, preview/studio proxies, ACP, agent-stream SSE, SSH remote fs | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -323,3 +324,36 @@ waits for a marker in the output buffer.
 
 Not yet ported from this family: `getActiveProcessesForPid` / terminal polling
 (used for the "running process" badge) and the SSH terminal branch.
+
+## 18. Slice 9 — checkpoints (implemented)
+
+Snapshots are git stashes pinned by `refs/tline/checkpoints/<id>` and indexed in
+`<git-common-dir>/tline-checkpoints.json`, exactly like `checkpointManager.ts`:
+
+| Operation | Behaviour |
+|:--|:--|
+| create | HEAD/branch capture, dirty detection, >10 MB file warning unless forced, stash push + custom ref + `stash drop` + re-apply, metadata append |
+| list | drops entries whose commit vanished (`show-ref` / `cat-file`) and rewrites the file |
+| restore | autosaves the current dirty tree first, `reset --hard` + `clean -fd`, checkout branch (detached parent fallback), `stash apply --index` with plain fallback |
+| delete | removes the custom ref and the metadata entry |
+
+Two defects were found and fixed by testing, not by reading:
+
+1. `update-ref` failures were being swallowed; a failed pin silently lost the
+   stash on drop. It now fails the request with the git error.
+2. Restore reported success even when neither apply form worked. Both errors are
+   now surfaced.
+
+Live lifecycle on a real repository:
+
+```
+create: success=True isDirty=True commit=f11d2943...
+ref:    f11d2943... refs/tline/checkpoints/cp_1797485672318
+content after create: [two]      (working changes preserved)
+restore: success=True
+content after restore: [two]
+listed: 1 first=cp final
+delete: success=True   remaining after delete: 0
+```
+
+`cargo test`: 63 passing.
