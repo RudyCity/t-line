@@ -6,6 +6,7 @@
 //! route parity is reached; see docs/plans/2026-12-17-backend-rust-rewrite.md.
 
 mod auth;
+mod browser_handoff;
 mod assistant;
 mod acp_client;
 mod acp_registry;
@@ -48,6 +49,7 @@ mod superagent_ws;
 mod superagent_start;
 mod terminal;
 mod terminal_ws;
+mod tline_routes;
 mod tunnel;
 mod upstream;
 mod workspaces;
@@ -98,6 +100,25 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/superagent/core/status", get(runtime::core_status))
         .route("/api/superagent/acp/status", get(acp_registry::status))
         .route("/api/superagent/acp/engines", get(acp_registry::engines))
+        .route("/api/superagent/tasks/events", get(tline_routes::task_events))
+        .route(
+            "/api/superagent/tasks/cancel/{action}",
+            post(tline_routes::task_cancel),
+        )
+        .route(
+            "/api/superagent/tasks/retry/{stage}",
+            post(tline_routes::task_retry),
+        )
+        .route("/api/superagent/parity/{action}", get(tline_routes::parity))
+        .route("/api/superagent/log", post(tline_routes::log))
+        .route(
+            "/api/superagent/browser/managed/register",
+            post(browser_handoff::register),
+        )
+        .route(
+            "/api/superagent/browser/managed/control",
+            post(browser_handoff::control),
+        )
         .route(
             "/api/workspaces",
             get(workspaces::list_workspaces)

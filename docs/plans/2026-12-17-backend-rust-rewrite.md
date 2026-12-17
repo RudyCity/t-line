@@ -987,6 +987,40 @@ slices; the generic proxy would otherwise forward them to the wrong Core paths):
 | `GET /parity/:action` | allow-listed read-only desktop actions (`tasks.snapshot`, `team.state`, …) |
 | `/browser/managed/*` | verified loopback fingerprint + fixed sub-path proxy |
 
+## 42. Slice 33 — fixed-path task, parity and browser handoff bridges
+
+All five gaps from slice 32 are now ported with trusted-constant upstream paths:
+
+| Endpoint | Behaviour |
+|:--|:--|
+| `GET /api/superagent/tasks/events` | validates workspace, session and optional SSE event id (`^[0-9a-f]{16}\.\d{1,12}$`), forwards `Last-Event-ID`, relays `text/event-stream`, maps 403→403 and otherwise 502 |
+| `POST /tasks/cancel/:action` | `prepare`/`confirm` only; job id `clj_<8-17 digits>_<8 hex>`; confirm requires a 48-hex challenge; fixed Core path, 5 s, JSON object only |
+| `POST /tasks/retry/:stage` | prepare requires a 20–4000 char fresh prompt; confirm requires the challenge and no prompt; 8 s, fixed Core path |
+| `GET /parity/:action` | exact 10-entry allowlist, no caller-supplied URLs; `tasks.snapshot` cursor must be 64 hex, `team.state` session forwarded as `x-session-id`; capability responses validated for `server:"superagent"`, `schemaVersion:1`, array `commands` |
+| `/browser/managed/register` + `/control` | identity and mode validation, CDP fingerprint computed locally from `GET /json/version` (loopback only, `devtools/browser/<uuid>` path, SHA-256 of pathname), register-then-control flow, 200/409 semantics |
+| `POST /api/superagent/log` | acknowledged locally, never forwarded |
+
+Live evidence:
+
+```
+tasks/events: data: {"type":"task","id":"t1"}
+cancel prepare (valid):   {...path:/api/tline/tasks/cancel/prepare...} [200]
+cancel confirm (no chal): {"error":"Invalid task control request."} [400]
+retry prepare (short):    {"error":"Invalid retry request."} [400]
+retry prepare (valid):    {...path:/api/tline/tasks/retry/prepare...} [200]
+retry unknown stage:      {"error":"Unknown retry stage."} [404]
+parity unknown:           {"error":"Unknown desktop parity capability."} [404]
+parity bad cursor:        {"error":"Invalid task cursor."} [400]
+parity capabilities wrong shape: {"error":"Upstream is not a compatible SuperAgent capability server."} [502]
+register valid:   {"fingerprint":"0450...4b7f","success":true} [200]
+register bad id:  {"error":"Invalid browser handoff identity.","success":false} [400]
+register no CDP:  {"error":"The owned browser debugging endpoint is unavailable."} [409]
+control agent:    {"mode":"agent","success":true} [200]
+control bad mode: {"error":"Invalid browser control request.","success":false} [400]
+```
+
+`cargo test`: 120 passing, warning-free.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

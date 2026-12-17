@@ -135,6 +135,23 @@ impl UpstreamClient {
         body: Option<&Value>,
         timeout_ms: u64,
     ) -> Result<reqwest::Response, UpstreamError> {
+        self.send_custom(method, path, workspace, session_id, body, timeout_ms, &[])
+            .await
+    }
+
+    /// Same as `send_request` but with explicit extra headers (SSE ids, session
+    /// scoping) used by the fixed-path T-Line bridges.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_custom(
+        &self,
+        method: &str,
+        path: &str,
+        workspace: Option<&str>,
+        session_id: Option<&str>,
+        body: Option<&Value>,
+        timeout_ms: u64,
+        extra_headers: &[(&str, &str)],
+    ) -> Result<reqwest::Response, UpstreamError> {
         let token = self.service_token().ok_or(UpstreamError::NoToken)?;
         let url = build_url(self.port, path, workspace, session_id);
 
@@ -158,6 +175,9 @@ impl UpstreamClient {
         }
         if let Some(body) = body {
             request = request.json(body);
+        }
+        for (name, value) in extra_headers {
+            request = request.header(*name, *value);
         }
 
         request
