@@ -7,7 +7,7 @@
 //! of being faked.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,6 +18,13 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
 
 use crate::AppState;
+
+/// Lifecycle: WS connected, init in progress/acked, SSE connecting/subscribed, ready.
+const LIFECYCLE_CONNECTED: u8 = 1;
+const LIFECYCLE_INIT: u8 = 2;
+const LIFECYCLE_INIT_ACK: u8 = 3;
+const LIFECYCLE_SSE_CONNECTING: u8 = 4;
+const LIFECYCLE_READY: u8 = 6;
 
 pub async fn entry(State(app): State<Arc<AppState>>, req: Request) -> Response {
     let (mut parts, body) = req.into_parts();
@@ -239,6 +246,7 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
     let permissions: Arc<tokio::sync::Mutex<std::collections::HashMap<String, Value>>> =
         Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
     let mut acp: Option<Arc<crate::acp_client::AcpSession>> = None;
+    let lifecycle = Arc::new(AtomicU8::new(LIFECYCLE_CONNECTED));
 
     if app.runtime.selected == "testing" && !app.runtime_ownership_verified {
         let _ = socket
@@ -261,8 +269,10 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
         let workspace = workspace.clone();
         let session = session.clone();
         let closed = closed.clone();
+        let lifecycle = lifecycle.clone();
         tokio::spawn(async move {
             let mut attempt = 0u32;
+            lifecycle.store(LIFECYCLE_INIT, Ordering::Relaxed);
             // Last Core event id per connection: resume instead of replaying the
             // whole journal after an SSE reconnect.
             let last_event: Arc<std::sync::Mutex<Option<String>>> =
@@ -312,6 +322,7 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                     }
                 }
             }
+            lifecycle.store(LIFECYCLE_INIT_ACK, Ordering::Relaxed);
 
             let mut backoff = 1u32;
             loop {
@@ -334,6 +345,15 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                     .upstream
                     .send_request("GET", &path, Some(&workspace), Some(&session), None, 0)
                     .await;
+                let probe_status = response.as_ref().ok().map(|response| response.status().as_u16());
+                lifecycle.store(
+                    if probe_status == Some(200) {
+                        LIFECYCLE_READY
+                    } else {
+                        LIFECYCLE_SSE_CONNECTING
+                    },
+                    Ordering::Relaxed,
+                );
 
                 match response {
                     Ok(response) if response.status().as_u16() == 200 => {
@@ -343,6 +363,7 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                                 .to_string(),
                         );
                         stream_events(response, &sse_tx, &closed, &last_event).await;
+                        lifecycle.store(LIFECYCLE_SSE_CONNECTING, Ordering::Relaxed);
                         let _ = sse_tx.send(
                             json!({ "type": "status", "text": "SSE connection ended. Reconnecting..." })
                                 .to_string(),
@@ -398,6 +419,7 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                     &mut acp,
                     &frames,
                     &permissions,
+                    &lifecycle,
                 )
                 .await;
             }
@@ -506,6 +528,7 @@ async fn handle_action(
     acp: &mut Option<Arc<crate::acp_client::AcpSession>>,
     frames: &tokio::sync::mpsc::UnboundedSender<String>,
     permissions: &Arc<tokio::sync::Mutex<std::collections::HashMap<String, Value>>>,
+    lifecycle: &Arc<AtomicU8>,
 ) {
     let action = parsed.get("type").and_then(|value| value.as_str()).unwrap_or_default();
 
@@ -596,6 +619,21 @@ async fn handle_action(
                 return;
             }
 
+            // Active preset must exist before the prompt reaches Core, and the
+            // model it names decides whether image parts are acceptable.
+            if lifecycle.load(Ordering::Relaxed) != LIFECYCLE_READY {
+                send_text(
+                    socket,
+                    json!({
+                        "type": "chat_response",
+                        "sessionId": session,
+                        "success": false,
+                        "result": { "error": "Assistant session is not ready yet. Please wait for initialization and stream subscription." },
+                    }),
+                )
+                .await;
+                return;
+            }
             // Active preset must exist before the prompt reaches Core, and the
             // model it names decides whether image parts are acceptable.
             let model = match active_preset_model(app, workspace, session).await {

@@ -9,6 +9,7 @@ mod auth;
 mod browser_handoff;
 mod assistant;
 mod acp_client;
+mod acp_mcp_provisioner;
 mod acp_registry;
 mod brain;
 mod brain_challenge;

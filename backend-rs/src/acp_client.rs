@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::process::Stdio;
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex as StdMutex;
 use std::sync::Arc;
@@ -134,6 +135,9 @@ impl AcpSession {
         if let Some(id) = created.get("sessionId").and_then(|value| value.as_str()) {
             *session.session_id.lock().expect("acp session id") = id.to_string();
         }
+
+        // The engine may rely on MCP being registered before the first prompt.
+        let _ = crate::acp_mcp_provisioner::provision_all(Path::new(workspace));
 
         Ok(session)
     }

@@ -1200,6 +1200,24 @@ backend log: 2026-12-17T13:47:59.824801Z  INFO tline_backend_rs: tline-backend-r
 
 `cargo test`: 137 passing, warning-free.
 
+## 50. Slice 41 — lifecycle readiness gating and ACP MCP provisioning
+
+| Piece | Behaviour |
+|:--|:--|
+| Lifecycle states | `CONNECTED → INIT → INIT_ACK → SSE_CONNECTING → READY`; a stream end or refusal drops back to `SSE_CONNECTING`, so readiness requires both an init ack **and** a live subscription |
+| Prompt gate | before preset/multimodal checks, a prompt on a non-ready socket returns the exact "Assistant session is not ready yet. Please wait for initialization and stream subscription." error and never reaches Core |
+| ACP provisioning | `acp_mcp_provisioner.rs` ports `acpMcpProvisioner.ts`: `opencode.json` at the workspace root gets `mcp.superagent = {type:"local", command:[bun, cli, --mcp]}` and Cline's `cline_mcp_settings.json` gets the server with `autoApprove`; runs once per ACP session |
+
+Live evidence:
+
+```
+RESULT success=false error=Assistant session is not ready yet. Please wait for initialization and stream subscription.
+RESULT success=false error=... (stub closed SSE immediately: still not ready — correct)
+RESULT success=true  error=-          (stub keeps the stream open, prompt accepted)
+```
+
+`cargo test`: 138 passing.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
