@@ -12,7 +12,9 @@ mod config;
 mod fs;
 mod git;
 mod identity;
+mod orchestration;
 mod policy;
+mod policy_routes;
 mod proxy;
 mod query;
 mod routes;
@@ -86,9 +88,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/fs/create", post(fs::create))
         .route("/api/fs/rename", post(fs::rename))
         .route("/api/fs/open-explorer", post(fs::open_explorer))
-        .route("/api/assistant/approvals", get(assistant::approvals))
-        .route("/api/assistant/agent-timeline", get(assistant::agent_timeline))
-        .route("/api/assistant/turns", get(assistant::assistant_turns))
+        .route(
+            "/api/superagent/assistant/approvals",
+            get(assistant::approvals),
+        )
+        .route(
+            "/api/superagent/assistant/agent-timeline",
+            get(assistant::agent_timeline),
+        )
+        .route(
+            "/api/superagent/assistant/turns",
+            get(assistant::assistant_turns),
+        )
         .route("/api/worktrees/add", post(worktrees::add_worktree))
         .route("/api/worktrees/remove", post(worktrees::remove_worktree))
         .route(
@@ -106,6 +117,28 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/tunnel/status", get(tunnel::tunnel_status))
         .route("/api/tunnel/start", post(tunnel::tunnel_start))
         .route("/api/tunnel/stop", post(tunnel::tunnel_stop))
+        .route("/api/orchestration/status", get(orchestration::status))
+        .route("/api/orchestration/metrics", get(orchestration::metrics))
+        .route("/api/orchestration/dags", get(orchestration::dags))
+        .route("/api/orchestration/dag", post(orchestration::dag))
+        .route("/api/orchestration/dag/cancel", post(orchestration::dag_cancel))
+        .route("/api/superagent/orchestration/status", get(orchestration::status))
+        .route("/api/superagent/orchestration/metrics", get(orchestration::metrics))
+        .route("/api/superagent/orchestration/dags", get(orchestration::dags))
+        .route("/api/superagent/orchestration/dag", post(orchestration::dag))
+        .route(
+            "/api/superagent/orchestration/dag/cancel",
+            post(orchestration::dag_cancel),
+        )
+        .route(
+            "/api/superagent/desktop/yolo",
+            get(policy_routes::get_yolo).post(policy_routes::set_yolo),
+        )
+        .route("/api/superagent/context/compact", post(policy_routes::compact))
+        .route(
+            "/api/superagent/context/compaction",
+            get(policy_routes::compaction_status),
+        )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
         .route(
@@ -114,7 +147,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/terminals/active", get(terminals_active))
         .route(
-            "/api/assistant/turns/recover",
+            "/api/superagent/assistant/turns/recover",
             post(assistant::assistant_turns_recover),
         )
         .route_layer(middleware::from_fn_with_state(

@@ -114,6 +114,11 @@ impl UpstreamClient {
         self.port
     }
 
+    /// Whether a service token is currently resolvable.
+    pub fn has_service_token(&self) -> bool {
+        self.service_token().is_some()
+    }
+
     fn service_token(&self) -> Option<String> {
         self.token_override
             .clone()

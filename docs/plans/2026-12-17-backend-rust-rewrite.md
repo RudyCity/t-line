@@ -195,7 +195,8 @@ the gate reads the socket, not the header.
 | 8 | PTY sessions + `/terminal` WebSocket multiplexer + `/api/terminals/active` | done + live-tested (create, echo, resize, close, re-attach replay) |
 | 9 | `/api/workspaces/:id/checkpoints` list/create/restore/delete | done + live-tested against a real repo |
 | 10 | `/api/tunnel/status`, `/api/tunnel/start`, `/api/tunnel/stop` (t-line + per-port custom tunnels) | done + live-tested |
-| next | `brain` (38), preview/studio proxies, ACP, agent-stream SSE, SSH remote fs | pending |
+| 11 | `/api/orchestration/*` + `/api/superagent/orchestration/*` (5), `/api/superagent/desktop/yolo` (2), `/api/superagent/context/{compact,compaction}` (2), assistant route-path correction | done + live-tested against a stub Core |
+| next | `brain` (38), preview/studio proxies, ACP, agent-stream SSE, managed browser handoff, SSH remote fs | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -379,3 +380,30 @@ Two operational notes:
   (`cmd`/`sh`) printing a `trycloudflare.com` URL to stderr.
 
 `cargo test`: 65 passing.
+
+## 20. Slice 11 — orchestration, YOLO/compaction, assistant path fix
+
+| Surface | Notes |
+|:--|:--|
+| orchestration (5) | 10 s timeout, 512 KB cap, status pass-through, 503 with `Orchestration service unreachable: ...`; mounted at both `/api/orchestration` and `/api/superagent/orchestration` like the Express app |
+| YOLO (2) | reads fail closed to `mode:"off"`; invalid POST mode -> 400 `Invalid mode. Allowed: off, scoped, full`; a successful write is confirmed by re-reading Core |
+| compaction (2) | session id `^[A-Za-z0-9._:-]{1,128}$`, identifiers travel as query params, 30 s / 5 s timeouts |
+
+**Parity bug found by checking the renderer:** the assistant proxies were minted
+at `/api/assistant/*`, but the frontend calls
+`/api/superagent/assistant/*` (`AssistantTurnApi.ts`, `CoreApprovalStatusApi.ts`,
+`CoreAgentTimelineApi.ts`). The routes now match, verified live:
+`assistant new -> 200`, `assistant old -> 404`.
+
+Live evidence against a stub Core:
+
+```
+yolo get:       {"mode":"scoped","success":true}
+yolo set full:  {"mode":"full","success":true} [200]      (re-read confirmation)
+yolo set bogus: {"error":"Invalid mode. Allowed: off, scoped, full"} [400]
+orch status:    {"slots":4,"success":true,"workspace":"C:/dev/proj"}
+compact bad id: {"error":"Invalid sessionId."} [400]
+orch offline:   {"error":"Orchestration service unreachable: ..."} [503]
+```
+
+`cargo test`: 67 passing.
