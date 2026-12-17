@@ -19,6 +19,7 @@ mod routes;
 mod system;
 mod terminal;
 mod terminal_ws;
+mod tunnel;
 mod upstream;
 mod workspaces;
 mod worktrees;
@@ -43,6 +44,7 @@ pub struct AppState {
     pub workspace_info_cache: Mutex<HashMap<String, (Instant, git::WorkspaceInfo)>>,
     pub sync_store: system::SyncStore,
     pub terminals: Arc<terminal::TerminalManager>,
+    pub tunnels: tunnel::TunnelManager,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -101,6 +103,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/api/workspaces/{id}/checkpoints/{checkpoint_id}",
             axum::routing::delete(checkpoints::delete_checkpoint_route),
         )
+        .route("/api/tunnel/status", get(tunnel::tunnel_status))
+        .route("/api/tunnel/start", post(tunnel::tunnel_start))
+        .route("/api/tunnel/stop", post(tunnel::tunnel_stop))
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
         .route(
@@ -166,6 +171,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         workspace_info_cache: Mutex::new(HashMap::new()),
         sync_store: system::SyncStore::new(auth::home_dir().join(".tline-sync.json")),
         terminals: Arc::new(terminal::TerminalManager::new()),
+        tunnels: tunnel::TunnelManager::new(),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);

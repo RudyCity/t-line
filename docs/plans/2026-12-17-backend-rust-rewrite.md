@@ -194,7 +194,8 @@ the gate reads the socket, not the header.
 | 7 | `/api/worktrees/add\|remove`, `/api/system/stats`, `/api/system/version`, `/api/sync/state` (GET+POST), `/api/terminal/shells/availability` | done + live-tested |
 | 8 | PTY sessions + `/terminal` WebSocket multiplexer + `/api/terminals/active` | done + live-tested (create, echo, resize, close, re-attach replay) |
 | 9 | `/api/workspaces/:id/checkpoints` list/create/restore/delete | done + live-tested against a real repo |
-| next | `brain` (38), tunnel, preview/studio proxies, ACP, agent-stream SSE, SSH remote fs | pending |
+| 10 | `/api/tunnel/status`, `/api/tunnel/start`, `/api/tunnel/stop` (t-line + per-port custom tunnels) | done + live-tested |
+| next | `brain` (38), preview/studio proxies, ACP, agent-stream SSE, SSH remote fs | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -357,3 +358,24 @@ delete: success=True   remaining after delete: 0
 ```
 
 `cargo test`: 63 passing.
+
+## 19. Slice 10 — tunnels (implemented)
+
+`cloudflared` child lifecycle with the same status shape
+(`{tline:{...}, customs:[...]}`, item `{active,url,type,error,port}`), the same
+validation messages, and quick-tunnel URL extraction from stderr.
+
+Defect found by testing: `Child::kill()` left the `cloudflared` process running
+(verified by process count `start -> 1`, `stop -> 1`). Using `start_kill()`
+terminates deterministically (`stop -> 0`) and the shared stop path now uses it,
+logging any failure instead of ignoring it.
+
+Two operational notes:
+
+* The verification briefly started a real Cloudflare quick tunnel because
+  `cloudflared` is installed on this machine; it was stopped immediately and the
+  process count returned to 0. No tunnel was left running.
+* Spawn/parse behaviour is covered by a unit test that runs a real child process
+  (`cmd`/`sh`) printing a `trycloudflare.com` URL to stderr.
+
+`cargo test`: 65 passing.
