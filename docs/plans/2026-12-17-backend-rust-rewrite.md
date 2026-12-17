@@ -202,7 +202,8 @@ the gate reads the socket, not the header.
 | 15 | Brain scratch cleanup (2 routes) | done + live-tested (prepare/confirm, replay and fingerprint refusal) |
 | 16 | Brain index surface (5 routes): annotate, search, resume context, RMemory candidate, binary import | done + live-tested including tamper exclusion |
 | 17 | Brain publish (2), projects (1), persisted jobs (1) | done + live-tested |
-| next | brain launch-recovery (2), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
+| 18 | Brain launch recovery (2) | done + live-tested; **Brain family complete (38/38)** |
+| next | preview/studio proxies, ACP, agent-stream SSE, managed browser, terminal polling/SSH, sync WS, cutover | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -581,3 +582,34 @@ republish prepare: 409 | confirm after tamper: 409 | unauthorized project: 409
 ```
 
 `cargo test`: 90 passing.
+
+## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
+
+Evidence-bound reconciliation with the persisted CLI Bridge job:
+
+* A reservation is read only when it is a regular file ≤2 KiB with a valid agent
+  id, a 32-hex token and a positive `createdAt`.
+* The idempotency key must be exactly `brain:<taskId>:<token>`; legacy
+  reservations without a key are reported as `legacy-unknown` and never removed.
+* Bridge snapshots must carry the same key **and** a cwd that canonicalizes to
+  the task scratch directory, otherwise the request fails closed.
+* States: `clear`, `legacy-unknown`, `conflicting-jobs`, `missing-evidence`,
+  `already-recorded`, `verified-match`.
+* Recover requires `confirm: true`, a single matching job, unchanged ownership,
+  a recognized CLI; it records the delegation, removes the reservation, appends
+  one audit row (1 MiB cap) and reports `retryDispatched: false`.
+
+Live evidence:
+
+```
+inspect: {"state":"verified-match","reviewRequired":true,"matches":[{"jobId":"clj_7_deadbeef","cli":"codex","status":"succeeded","completionState":"artifacts_verified"}]}
+recover (no confirm): 409
+recover: {"recovered":true,"retryDispatched":false,"status":"succeeded"} [200]
+reservation gone: True | audit rows: 1
+inspect after: {"state":"clear","reviewRequired":false}
+delegation: {"jobId":"clj_7_deadbeef","agentId":"main","cli":"codex"}
+```
+
+A snapshot-name length bug (40 vs the correct 46 characters) was found by this
+e2e run: it made the gateway report `missing-evidence` for a valid job. Fixed and
+re-verified.

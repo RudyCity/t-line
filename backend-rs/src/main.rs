@@ -14,6 +14,7 @@ mod brain_credentials;
 mod brain_browse_routes;
 mod brain_index;
 mod brain_index_routes;
+mod brain_launch;
 mod brain_lock;
 mod brain_metrics;
 mod brain_publish;
@@ -281,6 +282,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/brain/sessions/{session_id}/publish/confirm",
             post(brain_publish::confirm),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/launch-recovery",
+            get(brain_launch::inspect_route).post(brain_launch::recover_route),
         )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))

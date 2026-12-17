@@ -557,6 +557,90 @@ pub fn resume(root: &Path, session: &str, task_id: &str) -> Result<Value, String
     }))
 }
 
+/// Record a delegated CLI Bridge job against a claimed task.
+pub fn record_delegation(
+    root: &Path,
+    session: &str,
+    task_id: &str,
+    agent_id: &str,
+    cli: &str,
+    job_id: &str,
+) -> Result<Value, String> {
+    let agent = checked_agent(Some(&json!(agent_id)))?;
+    if !["agy", "claude", "codex"].contains(&cli) || !is_job_shard_name(job_id) {
+        return Err("Invalid delegated job reference.".to_string());
+    }
+
+    let (dir, folder) = ctx(root, session)?;
+    let _lock = BrainSessionLock::acquire(&dir).map_err(|error| error.to_string())?;
+
+    let mut task = load(&dir, &folder, task_id)?;
+    ensure_member(&task, &agent)?;
+
+    if task.assigned_to.as_deref() != Some(agent.as_str()) || task.status != "running" {
+        return Err("Delegation requires a claimed task.".to_string());
+    }
+
+    let mut records = task.delegation_jobs.clone().unwrap_or_default();
+    if records.len() >= 50 {
+        return Err("Delegation history is full.".to_string());
+    }
+
+    let at = brain::now_iso();
+    if !records.iter().any(|entry| entry.job_id == job_id) {
+        records.push(DelegationJob {
+            job_id: job_id.to_string(),
+            agent_id: agent.clone(),
+            cli: cli.to_string(),
+            at: at.clone(),
+        });
+    }
+
+    task.delegation_jobs = Some(records);
+    task.updated_at = at;
+    save(&dir, &folder, &task, false)?;
+
+    Ok(json!({ "taskId": task_id, "jobId": job_id, "agentId": agent, "cli": cli }))
+}
+
+/// Finalize a launch reservation once its job is recorded.
+pub fn finish_launch(
+    root: &Path,
+    session: &str,
+    task_id: &str,
+    agent_id: &str,
+    token: &str,
+    job_id: &str,
+) -> Result<Value, String> {
+    let agent = checked_agent(Some(&json!(agent_id)))?;
+    let (dir, folder) = ctx(root, session)?;
+    let _lock = BrainSessionLock::acquire(&dir).map_err(|error| error.to_string())?;
+
+    let file = folder.join(format!("{task_id}.launch.json"));
+    brain::assert_safe(&dir, &file).map_err(|error| error.to_string())?;
+
+    let raw = fs::read_to_string(&file).map_err(|_| "Brain delegation launch cannot be finalized.".to_string())?;
+    let launch: Value = serde_json::from_str(&raw).map_err(|_| "Brain delegation launch cannot be finalized.".to_string())?;
+
+    let launch_token = launch.get("token").and_then(|value| value.as_str()).unwrap_or_default();
+    let launch_agent = launch.get("agentId").and_then(|value| value.as_str()).unwrap_or_default();
+    let task = load(&dir, &folder, task_id)?;
+
+    let recorded = task
+        .delegation_jobs
+        .clone()
+        .unwrap_or_default()
+        .iter()
+        .any(|entry| entry.job_id == job_id && entry.agent_id == agent);
+
+    if launch_token != token || launch_agent != agent || !recorded {
+        return Err("Brain delegation launch cannot be finalized.".to_string());
+    }
+
+    fs::remove_file(&file).map_err(|error| error.to_string())?;
+    Ok(json!({ "taskId": task_id, "jobId": job_id, "launchFinalized": true }))
+}
+
 fn random_suffix() -> String {
     use ring::rand::{SecureRandom, SystemRandom};
     let mut buffer = [0u8; 6];
