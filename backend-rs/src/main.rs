@@ -31,6 +31,7 @@ mod checkpoints;
 mod config;
 mod fs;
 mod git;
+mod history_routes;
 mod identity;
 mod multimodal;
 mod orchestration;
@@ -146,6 +147,27 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/plugins/{id}/action",
             post(plugin_routes::action),
+        )
+        .route("/api/superagent/sessions", get(history_routes::list_sessions).post(history_routes::create_session))
+        .route(
+            "/api/superagent/sessions/search",
+            get(history_routes::search_sessions),
+        )
+        .route(
+            "/api/superagent/sessions/import",
+            post(history_routes::import_sessions),
+        )
+        .route(
+            "/api/superagent/sessions/{id}/export",
+            get(history_routes::export_session),
+        )
+        .route(
+            "/api/superagent/sessions/{id}",
+            get(history_routes::session_messages).delete(history_routes::delete_session),
+        )
+        .route(
+            "/api/superagent/session/release",
+            post(history_routes::release_session),
         )
         .route(
             "/api/workspaces",

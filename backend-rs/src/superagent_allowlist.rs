@@ -8,14 +8,6 @@
 /// `(method, path)` pairs with `:name` matching exactly one path segment.
 pub const ALLOWED: &[(&str, &str)] = &[
     // Sessions and history
-    ("GET", "/sessions"),
-    ("POST", "/sessions"),
-    ("GET", "/sessions/:id"),
-    ("DELETE", "/sessions/:id"),
-    ("GET", "/sessions/:id/export"),
-    ("GET", "/sessions/search"),
-    ("POST", "/sessions/import"),
-    ("POST", "/session/release"),
     ("GET", "/history"),
     ("POST", "/history"),
     ("GET", "/input-history"),
@@ -120,8 +112,8 @@ mod tests {
     fn known_paths_are_forwarded() {
         assert!(is_allowed("GET", "/config"));
         assert!(is_allowed("POST", "/config/settings"));
-        assert!(is_allowed("GET", "/sessions/s-1"));
-        assert!(is_allowed("GET", "/sessions/s-1/export"));
+        assert!(!is_allowed("GET", "/sessions/s-1"));
+        assert!(!is_allowed("GET", "/sessions/s-1/export"));
         assert!(is_allowed("DELETE", "/config/preset/single/p1"));
         assert!(is_allowed("POST", "/workspace/chains/switch-node"));
     }
@@ -145,6 +137,8 @@ mod tests {
             "/acp/engines",
             "/tasks/events",
             "/parity/:action",
+            "/sessions",
+            "/sessions/:id",
         ] {
             assert!(!ALLOWED.iter().any(|(_, pattern)| *pattern == handled));
         }

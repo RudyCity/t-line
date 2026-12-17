@@ -1145,6 +1145,43 @@ and policy/yolo/compaction routes.
 
 `cargo test`: 127 passing.
 
+## 48. Slice 39 — session history bridge
+
+`history_routes.rs` replaces the incorrect generic mapping (`/sessions` →
+`/api/sessions`, which Core does not serve) with the real `/api/history*` calls
+and the console-facing transformations from `sessionManager.ts`:
+
+| Endpoint | Core path and behaviour |
+|:--|:--|
+| `GET /sessions` | `GET /api/history/sessions` + `limit`/`offset`; titles cleaned (XML tags, `[Last:`/`[First:]`, arrows, bracketed memory tags, CLI prompt headers, role prefixes, slash commands, path keys, duplicate fragments), noise/greeting-only sessions fall back to first/last substantive text, 45-char cap, sorted by timestamp with `totalCount`/`hasMore` |
+| `GET /sessions/:id` | `GET /api/history?sessionId=`; supports the `prefix::id` form, extracts reasoning into `thought`, maps tool calls/results/args, drops noise, truncates results over 10 000 chars, tail-paginates |
+| `POST /sessions` | `POST /api/history/session` |
+| `DELETE /sessions/:id` | `DELETE /api/history/session/:id` |
+| `GET /sessions/:id/export` | `/api/history/session/:id/export?format=` (5 s) |
+| `POST /sessions/import` | `POST /api/history/import` (5 s) |
+| `GET /sessions/search` | `/api/history/search?q=&limit=` |
+| `POST /session/release` | `POST /api/session/release` |
+
+The eight session entries were removed from the generic allowlist so the
+dedicated handlers are the only owners.
+
+Live evidence with a dirty stub journal:
+
+```
+count: 3 total: 3 hasMore: False
+  sess_300_c | Refactor storage layer | 1767398400000   (XML tags stripped)
+  sess_200_b | fix the parser bug now | 1767312000000
+  sess_100_a | hi | 1767225600000
+messages: 4
+  user: fix it
+  thought: thinking hard
+  assistant: done
+  tool: Tool 'read_file' completed. read_file x     (args parsed from JSON string)
+search/export/delete/release: correct /api/history* paths, release succeeds
+```
+
+`cargo test`: 132 passing.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
