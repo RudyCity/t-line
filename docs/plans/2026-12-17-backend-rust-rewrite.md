@@ -191,7 +191,8 @@ the gate reads the socket, not the header.
 | 4 | `/api/workspaces*` (4) + git routes (13): status, diff, history, stage, unstage, commit, checkout, branch create/delete, pull, push, fetch, branches | done + live-tested against a real repo |
 | 5 | `/api/fs/*` (9): list, explore, read (BOM/UTF-16 heuristics), raw (stream + MIME), write, delete, create, rename, open-explorer | done + live-tested; `ssh://` returns 501 explicitly |
 | 6 | `/api/assistant/approvals`, `/agent-timeline`, `/turns`, `/turns/recover` | done + live-tested against a stub Core |
-| next | `brain` (38), terminal + tunnel, preview/studio proxies, ACP, worktrees + checkpoints, agent-stream SSE, SSH remote fs | pending |
+| 7 | `/api/worktrees/add\|remove`, `/api/system/stats`, `/api/system/version`, `/api/sync/state` (GET+POST), `/api/terminal/shells/availability` | done + live-tested |
+| next | `brain` (38), terminal PTY + WS, tunnel, preview/studio proxies, ACP, checkpoints, agent-stream SSE, SSH remote fs | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -272,3 +273,26 @@ Also verified: `sessionId=s.1` -> 400 `Invalid approval scope`, `cursor=4x` -> 4
 `Exact workspace, session and cursor required`.
 
 `cargo test`: 53 passing.
+
+## 16. Slice 7 — worktrees + system/sync (implemented)
+
+| Route | Notes |
+|:--|:--|
+| `POST /api/worktrees/add` | `-b` / `-b <new> <existing>` forms; on `is already used by worktree` retries as detached HEAD with the TS note appended |
+| `POST /api/worktrees/remove` | `--force`, then the Windows fallback: clear read-only bits, delete the tree, `worktree prune`, TS success string |
+| `GET /api/system/stats` | RSS from `sysinfo`; no JS heap exists, so `heapUsed`/`heapTotal` mirror RSS so the meter keeps working (declared divergence) |
+| `GET /api/system/version` | public route, `TLINE_APP_VERSION` -> nearest `package.json` -> `1.3.632` |
+| `GET/POST /api/sync/state` | atomic temp+rename store, content de-duplication, `changed` flag, browser-tab URL migration `:3000 -> :4333` |
+| `GET /api/terminal/shells/availability` | powershell/cmd true, gitbash path probe, `wsl.exe --status` with 3 s timeout |
+
+Validation parity fix found by testing: axum's typed `Json<T>` returns 422 plain
+text on missing fields, while Express returns 400 + a JSON message. The worktree
+handlers now validate manually and reproduce
+`repoPath, worktreePath, and branchName are required.` / `repoPath and worktreePath are required.` exactly.
+
+Live evidence: `{"version":"1.3.869"}`, `{"cmd":true,"gitbash":true,"powershell":true,"wsl":true}`,
+`save1 changed=true`, `save2 changed=false`, read back with
+`http://localhost:4333/app`, worktree add/remove on a real repo
+(`add success=True exists=True`, `remove success=True gone=True`).
+
+`cargo test`: 58 passing.

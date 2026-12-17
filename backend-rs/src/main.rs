@@ -15,8 +15,10 @@ mod policy;
 mod proxy;
 mod query;
 mod routes;
+mod system;
 mod upstream;
 mod workspaces;
+mod worktrees;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -36,6 +38,7 @@ pub struct AppState {
     pub policy: Mutex<PolicyEngine>,
     pub upstream: upstream::UpstreamClient,
     pub workspace_info_cache: Mutex<HashMap<String, (Instant, git::WorkspaceInfo)>>,
+    pub sync_store: system::SyncStore,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -80,6 +83,14 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/assistant/approvals", get(assistant::approvals))
         .route("/api/assistant/agent-timeline", get(assistant::agent_timeline))
         .route("/api/assistant/turns", get(assistant::assistant_turns))
+        .route("/api/worktrees/add", post(worktrees::add_worktree))
+        .route("/api/worktrees/remove", post(worktrees::remove_worktree))
+        .route("/api/system/stats", get(system::stats))
+        .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
+        .route(
+            "/api/terminal/shells/availability",
+            get(system::shells_availability),
+        )
         .route(
             "/api/assistant/turns/recover",
             post(assistant::assistant_turns_recover),
@@ -91,6 +102,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
 
     let public = Router::new()
         .route("/api/health", get(routes::health))
+        .route("/api/system/version", get(system::version))
         .route("/api/auth/setup-status", get(routes::setup_status))
         .route("/api/desktop/identity", get(identity::desktop_identity))
         .route("/api/auth/login", post(routes::login));
@@ -127,6 +139,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         policy: Mutex::new(policy),
         upstream: upstream::UpstreamClient::new(upstream::core_port()),
         workspace_info_cache: Mutex::new(HashMap::new()),
+        sync_store: system::SyncStore::new(auth::home_dir().join(".tline-sync.json")),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);
