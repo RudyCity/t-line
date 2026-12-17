@@ -1,0 +1,27 @@
+[package]
+name = "tline-backend-rs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[[bin]]
+name = "tline-backend-rs"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+jsonwebtoken = "9"
+bcrypt = "0.17"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# The embedded policy engine. Deliberately no `cli`, `doc`, `emit` or
+# `languageserver` features: this binary hosts scripts, it does not ship a
+# developer toolchain (that would pull clap/syntect/LSP and inflate the app).
+rune = { version = "0.14", default-features = false, features = ["std"] }

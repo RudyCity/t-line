@@ -1,0 +1,88 @@
+//! Rust replacement for the T-Line desktop backend.
+//!
+//! This is slice 1 of a strangler migration: it owns the process contract
+//! (port, bind host, auth, health) and hosts the Rune policy layer that will
+//! absorb the repetitive proxy glue. The TypeScript backend keeps serving until
+//! route parity is reached; see docs/plans/2026-12-17-backend-rust-rewrite.md.
+
+mod auth;
+mod config;
+mod policy;
+mod routes;
+
+use std::sync::{Arc, Mutex};
+
+use axum::extract::DefaultBodyLimit;
+use axum::routing::{get, post};
+use axum::{middleware, Router};
+use tower_http::cors::CorsLayer;
+
+use crate::auth::AuthState;
+use crate::config::BackendConfig;
+use crate::policy::PolicyEngine;
+
+pub struct AppState {
+    pub auth: AuthState,
+    pub policy: Mutex<PolicyEngine>,
+}
+
+pub fn build_router(state: Arc<AppState>) -> Router {
+    let protected = Router::new()
+        .route("/api/policy/normalize", post(routes::normalize))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_admin,
+        ));
+
+    let public = Router::new()
+        .route("/api/health", get(routes::health))
+        .route("/api/auth/setup-status", get(routes::setup_status))
+        .route("/api/auth/login", post(routes::login));
+
+    public
+        .merge(protected)
+        .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
+        .layer(CorsLayer::permissive())
+        .with_state(state)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "tline_backend_rs=info,tower_http=warn".into()),
+        )
+        .init();
+
+    let config = BackendConfig::from_env(|key| std::env::var(key).ok())?;
+    let policy_path = std::env::var("TLINE_POLICY_DIR")
+        .map(|dir| std::path::PathBuf::from(dir).join("normalize.rn"))
+        .unwrap_or_else(|_| {
+            std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/policies/normalize.rn"))
+        });
+
+    let auth = AuthState::from_home();
+    let policy = PolicyEngine::load(&policy_path)?;
+    auth.publish_bypass_token()?;
+
+    let state = Arc::new(AppState {
+        auth,
+        policy: Mutex::new(policy),
+    });
+
+    let address = format!("{}:{}", config.bind_host, config.port);
+    let listener = tokio::net::TcpListener::bind(&address).await?;
+    tracing::info!(%address, "tline-backend-rs listening");
+
+    let app = build_router(state.clone());
+    let result = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await;
+
+    state.auth.cleanup_bypass_token();
+    result?;
+    Ok(())
+}

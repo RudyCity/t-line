@@ -1,0 +1,133 @@
+# Backend Rust + Rune Rewrite — Plan and Baseline
+
+Date: 2026-12-17
+Status: Slice 1 implemented (process contract, auth, Rune policy layer)
+Owner: lead agent
+
+## 1. Decision and authority
+
+The user explicitly directed a rewrite of `backend/` into Rust, leveraging Rune
+inside that Rust process. This is an **architecture-directed rewrite**, not a
+defect-driven one: the TypeScript backend is well tested (~120 test files, 85
+proxy call sites, 0 Bun-specific APIs). Under `r-rewrite` §2 the justification
+must therefore be stated as *platform* rather than *bug*: the gateway currently
+needs the Bun runtime, seven runtime npm dependencies and a full restart to
+change any proxy policy.
+
+**Gate verdict: YES for a bounded strangler**, dial 3 (system), because the user
+authorised the whole backend and the blast radius is the application's only
+control plane.
+
+## 2. Baseline captured before any edit
+
+| Metric | Value | How captured |
+|:--|:--|:--|
+| Backend files | 124 `.ts` | `Get-ChildItem backend -Recurse -Filter *.ts` |
+| Backend LOC | 22,436 | line count over `backend/` excluding `node_modules`/`dist` |
+| Modules | 80 | `backend/src/*.ts` |
+| Distinct route paths | **187** | `(app\|router).(get\|post\|put\|delete\|patch\|use)('...')` |
+| Proxy call sites | 85 | `proxyToSuperAgent\|proxyRequest\|http-proxy\|createProxy` |
+| `git` spawn sites | 60 (31 in `gitManager.ts`) | `execFile(\|spawn(\|runGit(` |
+| PTY references | 33 | `node-pty\|pty` |
+| SSE relay / WS server | yes | `superAgentSseRelay.ts`, `WebSocketServer` |
+| Bun-only APIs | **0** | `Bun.serve\|Bun.spawn\|Bun.file\|Bun.env\|bun:sqlite` |
+| Direct runtime deps | 7 | express, ws, cors, jsonwebtoken, bcryptjs, dotenv, http-proxy |
+| Frontend LOC (context) | 79,113 | for comparison only |
+
+The zero Bun-API result is the single most important finding: the backend is
+plain Node/Express running on Bun, so the contract is portable to any HTTP
+runtime. Nothing is locked to Bun.
+
+## 3. Why Rune, and where it may not be used
+
+`rune-modules` ships `base64, fs, http (client only), io, json, macros, process,
+rand, signal, test, time, toml`. There is **no TCP listener, no WebSocket
+server, no database driver**. Therefore:
+
+* Rune **cannot** host the backend, a route, or the agent runtime.
+* Rune **can** own the *policy* of the gateway: classification of upstream
+  bodies, streaming routes, retry/timeout classes, allowed path families.
+
+That split is the design: **Rust owns transport and process contract; Rune owns
+policy decisions**, with `budget::with(2_000_000, ...)` bounding every decision
+so a bad script cannot hang the gateway.
+
+## 4. Slice 1 (implemented)
+
+| Component | File | Parity source |
+|:--|:--|:--|
+| Process config (port 5779, loopback gate) | `backend-rs/src/config.rs` | `bindHost.ts`, `server.ts` |
+| Auth (JWT 7d, bcrypt, bypass token, tunnel rules) | `backend-rs/src/auth.rs` | `auth.ts`, `authRoutes.ts` |
+| Rune policy engine (hot reload + instruction budget) | `backend-rs/src/policy.rs` | new capability |
+| `GET /api/health` | `backend-rs/src/routes.rs` | new |
+| `GET /api/auth/setup-status` | idem | `authRoutes.ts:109` |
+| `POST /api/auth/login` | idem | `authRoutes.ts:142` |
+| `POST /api/policy/normalize` | idem | new |
+| Policy script | `backend-rs/policies/normalize.rn` | new |
+
+Endpoints in slice 1: **3 of 187**. This plan is not claiming parity.
+
+## 5. Kill List (dies at cutover, not before)
+
+```
+KILL: backend/src/server.ts              (962) -> axum routers
+KILL: backend/src/superAgentRoutes.ts    (955) -> superagent router + Rune policy
+KILL: backend/src/gitManager.ts          (838) -> git module (gix or spawn)
+KILL: backend/src/terminalManager.ts     (727) -> portable-pty session manager
+KILL: backend/src/acpEngineRegistry.ts   (770) -> acp registry
+KILL: backend/src/superAgentBridge.ts    (647) -> bridge module
+KILL: backend/src/previewProxy.ts              -> preview router
+KILL: express, http-proxy, cors, ws, jsonwebtoken, bcryptjs, dotenv (runtime deps)
+KILL: backend/package.json build scripts       -> cargo build
+```
+
+## 6. Keepers (contract that must survive verbatim)
+
+* Port `5779` (`PORT`), `TLINE_BIND_HOST`, `TLINE_ALLOW_REMOTE_BIND=1` gate.
+* `~/.tline-config.json` (`masterPasswordHash`, `jwtSecret`) and
+  `~/.tline-bypass-token` (mode 0600) semantics.
+* JWT `{ role: "admin" }`, 7-day expiry, HS256, secret used as raw bytes.
+* Tunnel rule: `cf-connecting-ip` / `x-forwarded-for` presence forces remote;
+  loopback bypass token is refused for remote; 3 failed remote attempts blocks.
+* `x-workspace-path` header **and** `?workspace=` on every SuperAgent call.
+* Exactly one SuperAgent runtime target; no fallback to primary from testing.
+* HTML upstream bodies must never reach the renderer as HTML.
+
+## 7. Quantified targets (Phase 5 pass/fail, set before build)
+
+| Target | Baseline | Goal | Status |
+|:--|:--|:--|:--|
+| Endpoint parity | 187 TS routes | 187 Rust routes | 3/187 |
+| Runtime dependencies | 7 direct npm (+transitive) | ≤ 12 direct crates, no runtime deps to install | implemented, not measured |
+| Cold start to `/api/health` 200 | to be measured in S2 harness | ≤ 50% of Bun baseline | not measured |
+| Idle RSS | to be measured in S2 harness | ≤ 50% of Bun baseline | not measured |
+| Policy change | restart process + rebuild TS | hot reload, 0 rebuilds | implemented |
+| Behaviour parity suite | existing vitest suites | same assertions ported per route | 0 ported |
+
+Unmeasured rows stay unmeasured until the S2 harness exists; no claim of
+improvement is made in this document.
+
+## 8. Migration strategy
+
+**Strangler**, route family by route family, with the Tauri shell choosing the
+binary behind one env flag. No permanent dual path: `backend/` is deleted in the
+cutover commit.
+
+| Slice | Surface | Risk |
+|:--|:--|:--|
+| S1 (done) | process contract, auth, Rune policy engine, health | low |
+| S2 | parity harness + SuperAgent REST proxy family under Rune policy | medium |
+| S3 | terminal PTY + WebSocket (33 pty references) | **highest** |
+| S4 | git and filesystem routes (60 spawn sites) | medium |
+| S5 | preview proxy + SSE relay | medium |
+| S6 | bridge lifecycle, ACP, orchestration | high |
+| S7 | cutover: delete `backend/`, drop Bun backend build | medium |
+
+Rollback: the desktop shell keeps spawning the Bun backend until S7; each slice
+is independently revertible by the env flag.
+
+## 9. Slice 1 verification
+
+See `backend-rs/README` section in the task report: `cargo test` (config, auth,
+policy incl. budget enforcement) plus a live `curl` against `/api/health`,
+`/api/auth/setup-status` and `/api/policy/normalize` on a non-conflicting port.
