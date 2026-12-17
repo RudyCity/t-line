@@ -26,6 +26,18 @@ pub async fn superagent(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    superagent_forward(app, method, uri, headers, body).await
+}
+
+/// Shared SuperAgent HTTP forwarding (also used by the WebSocket bridge entry
+/// point for non-upgrade requests on the same path).
+pub async fn superagent_forward(
+    app: Arc<AppState>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     let rest = uri.path().strip_prefix(PREFIX).unwrap_or("/");
     let upstream_path = format!("/api{}", if rest.is_empty() { "/" } else { rest });
 
@@ -61,7 +73,7 @@ pub async fn superagent(
 
     let result = app
         .upstream
-        .request_json(
+        .send_request(
             method.as_str(),
             &upstream_path,
             workspace.as_deref(),
@@ -72,7 +84,40 @@ pub async fn superagent(
         .await;
 
     match result {
-        Ok(payload) => Json(payload).into_response(),
+        Ok(response) => {
+            let is_stream = response
+                .headers()
+                .get(axum::http::header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .map(|value| value.to_lowercase().contains("text/event-stream"))
+                .unwrap_or(false);
+
+            if is_stream {
+                let status =
+                    StatusCode::from_u16(response.status().as_u16()).unwrap_or(StatusCode::OK);
+                let mut out = axum::body::Body::from_stream(response.bytes_stream()).into_response();
+                *out.status_mut() = status;
+                out.headers_mut().insert(
+                    axum::http::header::CONTENT_TYPE,
+                    axum::http::HeaderValue::from_static("text/event-stream; charset=utf-8"),
+                );
+                out.headers_mut().insert(
+                    axum::http::header::CACHE_CONTROL,
+                    axum::http::HeaderValue::from_static("no-store, no-transform"),
+                );
+                return out;
+            }
+
+            let text = match response.text().await {
+                Ok(text) => text,
+                Err(_) => return Json(fallback).into_response(),
+            };
+
+            match crate::upstream::parse_json_body(&text) {
+                Ok(payload) => Json(payload).into_response(),
+                Err(_) => Json(fallback).into_response(),
+            }
+        }
         Err(error) => {
             // Parity with `proxyToSuperAgent`: failures resolve to the fallback
             // payload with HTTP 200, never to a 5xx.

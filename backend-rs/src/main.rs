@@ -40,6 +40,7 @@ mod security;
 mod security_routes;
 mod shell_open;
 mod system;
+mod superagent_ws;
 mod terminal;
 mod terminal_ws;
 mod tunnel;
@@ -81,6 +82,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             post(routes::change_password),
         )
         .route("/api/superagent/{*rest}", axum::routing::any(proxy::superagent))
+        .route("/api/superagent", axum::routing::any(superagent_ws::entry))
         .route(
             "/api/workspaces",
             get(workspaces::list_workspaces)
@@ -132,6 +134,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/assistant/agent-timeline",
             get(assistant::agent_timeline),
+        )
+        .route(
+            "/api/superagent/assistant/agent-stream",
+            get(assistant::agent_stream),
         )
         .route(
             "/api/superagent/assistant/turns",

@@ -810,6 +810,32 @@ Status: the cutover commit and 1.3.870 release stand, but the objective is **not
 complete until these surfaces work; the next slices port the WebSocket bridge,
 SSE streaming and runtime-target/ownership behaviour before any claim of parity.
 
+## 35. Slice 26 — agent WebSocket bridge and SSE streaming
+
+| Piece | Behaviour |
+|:--|:--|
+| `GET /api/superagent` | upgrade accepted for loopback operators; non-upgrade requests still forward through the HTTP proxy |
+| Session rules | `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`; invalid sessions are told to open a session and closed |
+| Core init | `POST /api/init` with `{workspace, mode:"single", clientMode:"tline", sessionId}`, retried five times with a status frame each attempt |
+| SSE relay | single `GET /api/events?workspace&sessionId` subscription, frames split on blank lines, `id:` surfaced as `coreEventId`, exponential backoff to 30 s, connection status frames |
+| Actions | `prompt` (POST `/api/chat`, unknown write outcome never retried), `abort` (2 s), `approve_permission` (validation + `ACCEPTED|NOT_FOUND|ALREADY_DECIDED|CORE_REJECTED|OUTCOME_UNKNOWN`), `answer_question`, `approve_plan`, explicit `resume_session` (requires `approved:true` for the same session), `core_health_probe`, `core_start` reports that lifecycle is externally supervised |
+| ACP engines | explicitly rejected with a clear `chat_response` error instead of silently misrouting |
+| SSE HTTP paths | generic proxy now streams `text/event-stream` instead of buffering, and `/api/superagent/assistant/agent-stream` proxies the Core journal with the same scope validation |
+
+Live evidence with stub Core:
+
+```
+chat_response success=true session=s-1
+PASS status=true event=true chat=true            (init, SSE event with coreEventId, prompt, abort)
+generic SSE proxy: data: {"type":"stream","text":"frame-a"} / frame-b
+agent-stream: 200 text/event-stream + both frames
+```
+
+Still unported from this family: `superAgentRuntimeTarget` selection and
+`superAgentCoreOwnership` verification, automatic Core process start
+(`ensureSuperAgentServer`), preset/multimodal prompt validation, reconnect
+classification frames (`classifyCoreReconnect` shape) and the ACP engine bridge.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

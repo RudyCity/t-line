@@ -1,0 +1,549 @@
+//! Agent chat WebSocket bridge.
+//!
+//! Mirrors the SuperAgent path of `superAgentBridge.ts`: one session-bound socket
+//! per console, a single Core SSE subscription relayed to it, and typed client
+//! actions (prompt, abort, approvals, answers, explicit resume). Core lifecycle
+//! ownership and ACP engines are not implemented here and are reported instead
+//! of being faked.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{FromRequestParts, Request, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use serde_json::{json, Value};
+
+use crate::AppState;
+
+pub async fn entry(State(app): State<Arc<AppState>>, req: Request) -> Response {
+    let (mut parts, body) = req.into_parts();
+    let is_websocket = parts
+        .headers
+        .get(axum::http::header::UPGRADE)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.eq_ignore_ascii_case("websocket"))
+        .unwrap_or(false);
+
+    if !is_websocket {
+        let bytes = axum::body::to_bytes(body, 4 * 1024 * 1024)
+            .await
+            .unwrap_or_default();
+        return crate::proxy::superagent_forward(
+            app,
+            parts.method,
+            parts.uri,
+            parts.headers,
+            bytes,
+        )
+        .await;
+    }
+
+    drop(body);
+    let Ok(upgrade) = WebSocketUpgrade::from_request_parts(&mut parts, &()).await else {
+        return (StatusCode::BAD_REQUEST, "Invalid WebSocket upgrade").into_response();
+    };
+
+    let uri = parts.uri.clone();
+    let state = app.clone();
+    upgrade.on_upgrade(move |socket| drive(socket, state, uri))
+}
+
+fn query_map(uri: &axum::http::Uri) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    if let Some(query) = uri.query() {
+        for pair in query.split('&') {
+            let mut parts = pair.splitn(2, '=');
+            let key = parts.next().unwrap_or_default();
+            let value = parts.next().unwrap_or_default();
+            map.insert(key.to_string(), crate::query::decode(value));
+        }
+    }
+    map
+}
+
+fn valid_session(value: &str) -> bool {
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    first.is_ascii_alphanumeric()
+        && value.len() <= 128
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+}
+
+async fn post_core(
+    app: &Arc<AppState>,
+    path: &str,
+    workspace: &str,
+    session: &str,
+    body: &Value,
+    timeout_ms: u64,
+) -> Result<(u16, Value), String> {
+    let response = app
+        .upstream
+        .send_request("POST", path, Some(workspace), Some(session), Some(body), timeout_ms)
+        .await
+        .map_err(|error| error.to_string())?;
+
+    let status = response.status().as_u16();
+    let text = response.text().await.map_err(|error| error.to_string())?;
+    let payload = serde_json::from_str::<Value>(&text).unwrap_or(Value::Null);
+    Ok((status, payload))
+}
+
+async fn init_session(app: &Arc<AppState>, workspace: &str, session: &str, resume: bool) -> Result<(), String> {
+    let mut body = json!({
+        "workspace": workspace,
+        "mode": "single",
+        "clientMode": "tline",
+        "sessionId": session,
+    });
+    if resume {
+        if let Value::Object(map) = &mut body {
+            map.insert("resume".to_string(), json!(session));
+        }
+    }
+
+    let (status, payload) = post_core(app, "/api/init", workspace, session, &body, 30_000).await?;
+    if status < 300 && payload.get("success").and_then(|value| value.as_bool()) != Some(false) {
+        return Ok(());
+    }
+
+    Err(payload
+        .get("error")
+        .and_then(|value| value.as_str())
+        .unwrap_or("Core session initialization failed")
+        .to_string())
+}
+
+async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) {
+    let query = query_map(&uri);
+    let workspace = query
+        .get("workspace")
+        .cloned()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| {
+            std::env::current_dir()
+                .map(|dir| dir.to_string_lossy().to_string())
+                .unwrap_or_default()
+        });
+    let session = query.get("sessionId").cloned().unwrap_or_default();
+
+    if !valid_session(&session) {
+        let _ = socket
+            .send(Message::Text(
+                json!({ "type": "status", "text": "Open a valid assistant session before using this channel." })
+                    .to_string()
+                    .into(),
+            ))
+            .await;
+        let _ = socket.send(Message::Close(None)).await;
+        return;
+    }
+
+    let closed = Arc::new(AtomicBool::new(false));
+    let (sse_tx, mut sse_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+
+    // Initialize, then keep a single SSE subscription alive.
+    {
+        let app = app.clone();
+        let workspace = workspace.clone();
+        let session = session.clone();
+        let closed = closed.clone();
+        tokio::spawn(async move {
+            let mut attempt = 0u32;
+            loop {
+                if closed.load(Ordering::Relaxed) {
+                    return;
+                }
+                match init_session(&app, &workspace, &session, false).await {
+                    Ok(()) => break,
+                    Err(error) => {
+                        attempt += 1;
+                        let _ = sse_tx.send(
+                            json!({ "type": "status", "text": format!("Core session not ready: {error}") })
+                                .to_string(),
+                        );
+                        if attempt >= 5 {
+                            break;
+                        }
+                        tokio::time::sleep(Duration::from_secs(2)).await;
+                    }
+                }
+            }
+
+            let mut backoff = 1u32;
+            loop {
+                if closed.load(Ordering::Relaxed) {
+                    return;
+                }
+                let path = format!(
+                    "/api/events?workspace={}&sessionId={}",
+                    crate::upstream::encode_component(&workspace),
+                    crate::upstream::encode_component(&session)
+                );
+                let response = app
+                    .upstream
+                    .send_request("GET", &path, Some(&workspace), Some(&session), None, 0)
+                    .await;
+
+                match response {
+                    Ok(response) if response.status().as_u16() == 200 => {
+                        backoff = 1;
+                        let _ = sse_tx.send(
+                            json!({ "type": "status", "text": "Core event stream connected." })
+                                .to_string(),
+                        );
+                        stream_events(response, &sse_tx, &closed).await;
+                        let _ = sse_tx.send(
+                            json!({ "type": "status", "text": "SSE connection ended. Reconnecting..." })
+                                .to_string(),
+                        );
+                    }
+                    Ok(response) => {
+                        let _ = sse_tx.send(
+                            json!({
+                                "type": "status",
+                                "text": format!("Core event stream refused (HTTP {}).", response.status().as_u16()),
+                            })
+                            .to_string(),
+                        );
+                    }
+                    Err(error) => {
+                        let _ = sse_tx.send(
+                            json!({ "type": "status", "text": format!("Core event stream unavailable: {error}") })
+                                .to_string(),
+                        );
+                    }
+                }
+
+                if closed.load(Ordering::Relaxed) {
+                    return;
+                }
+                let delay = Duration::from_millis(u64::from(500 * 2u32.pow(backoff.min(6))));
+                tokio::time::sleep(delay.min(Duration::from_secs(30))).await;
+                backoff = (backoff + 1).min(6);
+            }
+        });
+    }
+
+    loop {
+        tokio::select! {
+            frame = sse_rx.recv() => {
+                let Some(frame) = frame else { break };
+                if socket.send(Message::Text(frame.into())).await.is_err() { break }
+            }
+            inbound = socket.recv() => {
+                let Some(Ok(message)) = inbound else { break };
+                let text = match message {
+                    Message::Text(text) => text.as_str().to_string(),
+                    Message::Close(_) => break,
+                    _ => continue,
+                };
+                let Ok(parsed) = serde_json::from_str::<Value>(&text) else { continue };
+                handle_action(&mut socket, &app, &workspace, &session, &parsed).await;
+            }
+        }
+    }
+
+    closed.store(true, Ordering::Relaxed);
+    let _ = socket.send(Message::Close(None)).await;
+}
+
+async fn stream_events(
+    response: reqwest::Response,
+    sink: &tokio::sync::mpsc::UnboundedSender<String>,
+    closed: &Arc<AtomicBool>,
+) {
+    use futures_util::StreamExt;
+
+    let mut stream = response.bytes_stream();
+    let mut buffer: Vec<u8> = Vec::new();
+
+    while let Some(chunk) = stream.next().await {
+        if closed.load(Ordering::Relaxed) {
+            return;
+        }
+        let Ok(chunk) = chunk else { return };
+        buffer.extend_from_slice(&chunk);
+
+        while let Some(end) = find_frame_end(&buffer) {
+            let frame: Vec<u8> = buffer.drain(..end).collect();
+            if let Some(payload) = parse_sse_frame(&frame) {
+                if sink.send(payload).is_err() {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+fn find_frame_end(buffer: &[u8]) -> Option<usize> {
+    buffer.windows(2).position(|pair| pair == b"\n\n").map(|index| index + 2)
+}
+
+fn parse_sse_frame(frame: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(frame);
+    let mut id: Option<String> = None;
+    let mut data: Option<String> = None;
+
+    for line in text.lines() {
+        if let Some(value) = line.strip_prefix("id:") {
+            id = Some(value.trim().to_string());
+        } else if let Some(value) = line.strip_prefix("data:") {
+            data = Some(value.trim().to_string());
+        }
+    }
+
+    let data = data?;
+    if data.is_empty() || data == "[DONE]" {
+        return None;
+    }
+
+    match id {
+        Some(id) if !id.is_empty() => match serde_json::from_str::<Value>(&data) {
+            Ok(mut value) => {
+                if let Value::Object(map) = &mut value {
+                    map.insert("coreEventId".to_string(), Value::String(id));
+                }
+                Some(value.to_string())
+            }
+            Err(_) => Some(data),
+        },
+        _ => Some(data),
+    }
+}
+
+async fn send_text(socket: &mut WebSocket, value: Value) {
+    let _ = socket.send(Message::Text(value.to_string().into())).await;
+}
+
+async fn handle_action(
+    socket: &mut WebSocket,
+    app: &Arc<AppState>,
+    workspace: &str,
+    session: &str,
+    parsed: &Value,
+) {
+    let action = parsed.get("type").and_then(|value| value.as_str()).unwrap_or_default();
+
+    match action {
+        "prompt" => {
+            let engine = parsed
+                .get("engine")
+                .and_then(|value| value.as_str())
+                .unwrap_or("superagent");
+            if engine != "superagent" {
+                send_text(
+                    socket,
+                    json!({
+                        "type": "chat_response",
+                        "sessionId": session,
+                        "success": false,
+                        "result": { "error": format!("ACP engine '{engine}' is not available in this gateway yet.") },
+                    }),
+                )
+                .await;
+                return;
+            }
+
+            let mut body = json!({
+                "message": parsed.get("text").cloned().unwrap_or_else(|| Value::String(String::new())),
+                "sessionId": session,
+            });
+            if let Value::Object(map) = &mut body {
+                for key in ["clientMessageId", "engine", "browserTimeZone"] {
+                    if let Some(value) = parsed.get(key) {
+                        if !value.is_null() {
+                            map.insert(key.to_string(), value.clone());
+                        }
+                    }
+                }
+                if let Some(parts) = parsed.get("parts") {
+                    map.insert("message".to_string(), parts.clone());
+                }
+            }
+
+            match post_core(app, "/api/chat", workspace, session, &body, 30_000).await {
+                Ok((status, payload)) => {
+                    let error = payload.get("error").and_then(|value| value.as_str());
+                    if status >= 300 || error.is_some() {
+                        send_text(
+                            socket,
+                            json!({
+                                "type": "chat_response",
+                                "sessionId": session,
+                                "success": false,
+                                "result": { "error": error.unwrap_or("Core rejected the prompt.") },
+                            }),
+                        )
+                        .await;
+                    } else {
+                        send_text(
+                            socket,
+                            json!({
+                                "type": "chat_response",
+                                "sessionId": session,
+                                "success": true,
+                                "result": payload,
+                            }),
+                        )
+                        .await;
+                    }
+                }
+                Err(_) => {
+                    // Unknown outcome: never retry the write automatically.
+                    send_text(
+                        socket,
+                        json!({
+                            "type": "chat_response",
+                            "sessionId": session,
+                            "success": false,
+                            "result": { "error": "Prompt write outcome is unknown; do not resend blindly." },
+                        }),
+                    )
+                    .await;
+                }
+            }
+        }
+        "abort" => {
+            let body = json!({ "sessionId": session });
+            let _ = post_core(app, "/api/abort", workspace, session, &body, 2_000).await;
+            send_text(socket, json!({ "type": "status", "text": "Agent execution aborted by user." })).await;
+        }
+        "approve_permission" => {
+            let permission_id = parsed
+                .get("permissionId")
+                .and_then(|value| value.as_str())
+                .unwrap_or_default();
+            let approval = parsed.get("approval").cloned().unwrap_or(Value::Bool(false));
+            let normalized = if approval.as_str() == Some("always") {
+                Value::Bool(true)
+            } else {
+                approval
+            };
+
+            let is_valid_id = !permission_id.is_empty()
+                && permission_id.len() <= 128
+                && permission_id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'));
+            let valid_decision = normalized.is_boolean() || normalized.as_str() == Some("session");
+
+            if !is_valid_id || !valid_decision {
+                send_text(
+                    socket,
+                    json!({
+                        "type": "permission_decision_ack",
+                        "sessionId": session,
+                        "permissionId": permission_id,
+                        "accepted": false,
+                        "code": "INVALID_DECISION",
+                    }),
+                )
+                .await;
+                return;
+            }
+
+            let body = json!({
+                "permissionId": permission_id,
+                "approval": normalized,
+                "sessionId": session,
+            });
+            let code = match post_core(app, "/api/approve", workspace, session, &body, 10_000).await {
+                Ok((200, payload)) if payload.get("success").and_then(|value| value.as_bool()) == Some(true) => "ACCEPTED",
+                Ok((404, _)) => "NOT_FOUND",
+                Ok((409, _)) => "ALREADY_DECIDED",
+                Ok(_) => "CORE_REJECTED",
+                Err(_) => "OUTCOME_UNKNOWN",
+            };
+
+            send_text(
+                socket,
+                json!({
+                    "type": "permission_decision_ack",
+                    "sessionId": session,
+                    "permissionId": permission_id,
+                    "accepted": code == "ACCEPTED",
+                    "code": code,
+                }),
+            )
+            .await;
+        }
+        "answer_question" => {
+            let body = json!({
+                "questionId": parsed.get("questionId").cloned().unwrap_or(Value::Null),
+                "answer": parsed.get("answer").cloned().unwrap_or(Value::Null),
+                "sessionId": session,
+            });
+            let _ = post_core(app, "/api/answer", workspace, session, &body, 30_000).await;
+        }
+        "approve_plan" => {
+            let decision = if parsed.get("action").and_then(|value| value.as_str()) == Some("approve") {
+                "approve"
+            } else {
+                "reject"
+            };
+            let body = json!({
+                "planId": parsed.get("planId").cloned().unwrap_or(Value::Null),
+                "decision": decision,
+                "feedback": parsed.get("feedback").cloned().unwrap_or(Value::Null),
+                "sessionId": session,
+            });
+            let _ = post_core(app, "/api/plan/respond", workspace, session, &body, 30_000).await;
+        }
+        "resume_session" => {
+            let approved = parsed.get("approved").and_then(|value| value.as_bool()) == Some(true);
+            let requested = parsed.get("sessionId").and_then(|value| value.as_str());
+            if !approved || requested != Some(session) {
+                send_text(
+                    socket,
+                    json!({ "type": "status", "text": "Explicit resume approval is required." }),
+                )
+                .await;
+                return;
+            }
+            match init_session(app, workspace, session, true).await {
+                Ok(()) => {
+                    send_text(socket, json!({ "type": "status", "text": "Session resumed." })).await;
+                }
+                Err(error) => {
+                    send_text(
+                        socket,
+                        json!({ "type": "status", "text": format!("Resume refused: {error}") }),
+                    )
+                    .await;
+                }
+            }
+        }
+        "core_health_probe" => {
+            let probe = app
+                .upstream
+                .send_request("GET", "/api/ping", Some(workspace), Some(session), None, 3_000)
+                .await;
+            let text = match probe {
+                Ok(response) if response.status().is_success() => {
+                    "Core is reachable.".to_string()
+                }
+                Ok(response) => format!("Core is reachable but returned HTTP {}.", response.status().as_u16()),
+                Err(_) => "Core is unavailable.".to_string(),
+            };
+            send_text(socket, json!({ "type": "status", "text": text })).await;
+        }
+        "core_start" => {
+            send_text(
+                socket,
+                json!({
+                    "type": "status",
+                    "text": "Core lifecycle is supervised outside this gateway; start it with the SuperAgent CLI.",
+                }),
+            )
+            .await;
+        }
+        _ => {}
+    }
+}

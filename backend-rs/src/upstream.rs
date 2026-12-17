@@ -125,6 +125,47 @@ impl UpstreamClient {
             .or_else(|| read_service_token(&info_file_path(self.port), self.port))
     }
 
+    /// Send a request and return the live response (used for SSE streaming).
+    pub async fn send_request(
+        &self,
+        method: &str,
+        path: &str,
+        workspace: Option<&str>,
+        session_id: Option<&str>,
+        body: Option<&Value>,
+        timeout_ms: u64,
+    ) -> Result<reqwest::Response, UpstreamError> {
+        let token = self.service_token().ok_or(UpstreamError::NoToken)?;
+        let url = build_url(self.port, path, workspace, session_id);
+
+        let mut request = self
+            .http
+            .request(
+                reqwest::Method::from_bytes(method.as_bytes())
+                    .map_err(|error| UpstreamError::Transport(error.to_string()))?,
+                &url,
+            )
+            .header("authorization", format!("Bearer {token}"))
+            .header("x-client-mode", "tline");
+
+        // A zero timeout means "no client-side timeout" (SSE streams).
+        if timeout_ms > 0 {
+            request = request.timeout(Duration::from_millis(timeout_ms));
+        }
+
+        if let Some(workspace) = workspace {
+            request = request.header("x-workspace-path", workspace);
+        }
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+
+        request
+            .send()
+            .await
+            .map_err(|error| UpstreamError::Transport(error.to_string()))
+    }
+
     /// Forward one request to the Core and parse the JSON body.
     pub async fn request_json(
         &self,

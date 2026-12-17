@@ -125,6 +125,75 @@ pub async fn agent_timeline(State(app): State<Arc<AppState>>, Query(query): Quer
     }
 }
 
+/// `GET /api/superagent/assistant/agent-stream` - SSE passthrough of the Core
+/// agent journal (mirrors `agentTimelineStreamProxy.ts`).
+pub async fn agent_stream(
+    State(app): State<Arc<AppState>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let workspace = query.get("workspace").cloned().unwrap_or_default();
+    let session = query.get("sessionId").cloned().unwrap_or_default();
+    let cursor = query.get("cursor").cloned().unwrap_or_else(|| "0".to_string());
+
+    if !workspace_is_valid(&workspace)
+        || !scope_session_is_valid(&session)
+        || !cursor_is_valid(&cursor)
+    {
+        return error(StatusCode::BAD_REQUEST, "Exact journal scope required");
+    }
+
+    let path = format!(
+        "/api/tline/agent-timeline/stream?workspace={}&sessionId={}&cursor={}",
+        encode_component(&workspace),
+        encode_component(&session),
+        cursor
+    );
+
+    let response = app
+        .upstream
+        .send_request("GET", &path, Some(&workspace), Some(&session), None, 45_000)
+        .await;
+
+    let response = match response {
+        Ok(response) => response,
+        Err(UpstreamError::NoToken) => {
+            return error(StatusCode::SERVICE_UNAVAILABLE, "Core authorization unavailable")
+        }
+        Err(_) => return error(StatusCode::SERVICE_UNAVAILABLE, "Core stream unavailable"),
+    };
+
+    let is_event_stream = response
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.contains("text/event-stream"))
+        .unwrap_or(false);
+
+    if response.status().as_u16() != 200 || !is_event_stream {
+        return error(
+            StatusCode::from_u16(response.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY),
+            "Core timeline stream refused",
+        );
+    }
+
+    let mut out = axum::body::Body::from_stream(response.bytes_stream()).into_response();
+    *out.status_mut() = StatusCode::OK;
+    let headers = out.headers_mut();
+    headers.insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("text/event-stream; charset=utf-8"),
+    );
+    headers.insert(
+        axum::http::header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-store, no-transform"),
+    );
+    headers.insert(
+        "x-accel-buffering",
+        axum::http::HeaderValue::from_static("no"),
+    );
+    out
+}
+
 pub async fn assistant_turns(State(app): State<Arc<AppState>>, Query(query): Query<HashMap<String, String>>) -> Response {
     forward_turns(app, query, false).await
 }
