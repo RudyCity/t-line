@@ -32,6 +32,7 @@ mod identity;
 mod orchestration;
 mod policy;
 mod policy_routes;
+mod preview_proxy;
 mod proxy;
 mod query;
 mod routes;
@@ -69,6 +70,7 @@ pub struct AppState {
     pub tunnels: tunnel::TunnelManager,
     pub brain_challenges: brain_challenge::Store,
     pub security: security::SecurityState,
+    pub preview: Arc<preview_proxy::PreviewState>,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -308,6 +310,27 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/security/connections", get(security_routes::connections))
         .route("/api/security/rules", post(security_routes::set_rule))
         .route("/api/security/rules/reset", post(security_routes::reset))
+        .route(
+            "/api/preview-proxy/tline-helper.js",
+            get(preview_proxy::helper),
+        )
+        .route("/api/preview-proxy/event", post(preview_proxy::event))
+        .route(
+            "/api/preview-proxy/purge-tab/{tab_id}",
+            axum::routing::delete(preview_proxy::purge),
+        )
+        .route(
+            "/api/preview-proxy",
+            axum::routing::any(preview_proxy::proxy),
+        )
+        .route(
+            "/api/preview-proxy/",
+            axum::routing::any(preview_proxy::proxy),
+        )
+        .route(
+            "/api/preview-proxy/{*rest}",
+            axum::routing::any(preview_proxy::proxy),
+        )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
         .route(
@@ -327,6 +350,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
     let public = Router::new()
         .route("/api/health", get(routes::health))
         .route("/api/browser/open", post(shell_open::open))
+        .route("/tline-helper.js", get(preview_proxy::helper))
         .route("/api/auth/setup", post(routes::setup))
         .route("/api/auth/verify", get(routes::verify))
         .route("/api/system/version", get(system::version))
@@ -384,6 +408,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tunnels: tunnel::TunnelManager::new(),
         brain_challenges: Mutex::new(HashMap::new()),
         security: security::SecurityState::load(&auth::home_dir()),
+        preview: Arc::new(preview_proxy::PreviewState::new()),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);

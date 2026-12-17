@@ -1,0 +1,4 @@
+# Debug builds of this crate pull in the Rune VM and hyper; incremental caches
+# reached 3.5 GB and filled the disk. Plain rebuilds are fast enough here.
+[build]
+incremental = false

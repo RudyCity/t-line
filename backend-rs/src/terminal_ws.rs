@@ -50,7 +50,8 @@ pub async fn upgrade(
     }
 
     let terminals = app.terminals.clone();
-    ws.on_upgrade(move |socket| drive_socket(socket, terminals))
+    let preview = app.preview.clone();
+    ws.on_upgrade(move |socket| drive_socket(socket, terminals, preview))
 }
 
 /// Accept the `tline-bearer, <token>` subprotocol the renderer sends.
@@ -65,12 +66,24 @@ fn subprotocol_token(headers: &axum::http::HeaderMap) -> Option<String> {
     }
 }
 
-async fn drive_socket(mut socket: WebSocket, terminals: Arc<TerminalManager>) {
+async fn drive_socket(
+    mut socket: WebSocket,
+    terminals: Arc<TerminalManager>,
+    preview: Arc<crate::preview_proxy::PreviewState>,
+) {
     let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
     let mut subscriptions: HashMap<String, UnboundedSender<String>> = HashMap::new();
+    let mut preview_events = preview.subscribe();
 
     loop {
         tokio::select! {
+            event = preview_events.recv() => {
+                if let Ok(payload) = event {
+                    if socket.send(Message::Text(payload.into())).await.is_err() {
+                        break;
+                    }
+                }
+            }
             outbound = out_rx.recv() => {
                 let Some(payload) = outbound else { break };
                 if socket.send(Message::Text(payload.into())).await.is_err() {

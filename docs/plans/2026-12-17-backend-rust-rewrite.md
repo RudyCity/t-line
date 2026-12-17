@@ -205,7 +205,7 @@ the gate reads the socket, not the header.
 | 18 | Brain launch recovery (2) | done + live-tested; **Brain family complete (38/38)** |
 | 19 | `brain_tasks.rs` split (997 → 799 + 213) and route delta audit; auth setup/change-password/verify (3); git discard/commit-details/commit-diff (3) | done + live-tested |
 | 20 | security connections/rules/reset (3), browser open, SPA catch-all | done + live-tested |
-| 21 | preview proxy (4 routes incl. helper aliases) | pending |
+| 21 | preview proxy (proxy + helper + alias + event + purge) | done + live-tested; **route delta = 0 of 206** |
 | next | cutover: Tauri spawn flag, delete `backend/`, release commit | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
@@ -616,6 +616,51 @@ The SPA fallback mirrors `app.get('*')`: non-API GETs serve the built
 with 404. Verified: `catch-all -> 200 text/html`, `api 404 -> 404 JSON`.
 
 `cargo test`: 93 passing.
+
+## 30. Slice 21 — preview proxy, route parity complete
+
+The last family, ported on `reqwest` with redirects disabled so `Location` can be
+rewritten before it reaches the browser:
+
+| Concern | Implementation |
+|:--|:--|
+| Target rules | absolute http(s) origin only, 8..2048 chars, no control/quotes, no credentials/path/query/fragment |
+| Tab resolution | `target`/`tabId` query, `tline_*` cookies, then referer parameters; documents update the per-tab map |
+| Forwarding | routing params stripped, `accept-encoding: identity`, non-HTTP `Origin` dropped, 30 s timeout |
+| HTML | CSP meta tags removed; `<base>`, target/tab globals and the helper script injected after `<head>`/`<html>`/doctype; 4 MB cap |
+| Headers | CSP/XFO/COOP/COEP/CORP stripped, `referrer-policy` normalised, `Location` re-pointed at the proxy, `Set-Cookie` rewritten plus `tline_*` cookies injected |
+| Helper | extracted to `assets/tline-helper.js` (733 lines) and served from both routes |
+| Events | `POST /event` broadcasts `tline-preview-event` to every connected WebSocket |
+| Purge | per-tab target forgotten, `purged` reported once |
+| Escapes | absolute asset requests from a proxied page are re-routed through the proxy by the fallback handler |
+
+Live evidence against a stub dev server:
+
+```
+has helper: <script src="/api/preview-proxy/tline-helper.js"></script>
+has target var: window.__TLINE_PROXY_TARGET__="http://127.0.0.1:4333"
+csp stripped: True
+set-cookie: sid=1; Path=/                       (Domain/Secure removed)
+set-cookie: tline_proxy_target=... ; tline_tab_id=tab-1
+redirect: 302 location: /api/preview-proxy/next?x=1&target=...&tabId=tab-1
+json passthrough: {"ok":true,"path":"/data"}
+helper bytes: 25239 (both routes)
+purge first: true | purge second: false
+escape fallback with preview cookies: 200 + injected HTML
+```
+
+**Route delta: 0 of 206.** The audit's single remaining entry is the Express
+`app.get('*')` catch-all, implemented as the router fallback.
+
+Not ported in this slice: the preview proxy's WebSocket upgrade (Vite HMR
+through the proxy). HTTP preview, events and helper injection are complete;
+HMR needs a tungstenite relay and is tracked for the cutover round.
+
+Operational note: linking failed once with `no space on device` because this
+crate's incremental cache reached 3.5 GB. `backend-rs/.cargo/config.toml` now
+disables incremental builds; 2.95 GB were reclaimed.
+
+`cargo test`: 98 passing.
 
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 

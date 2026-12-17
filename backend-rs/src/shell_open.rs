@@ -76,6 +76,20 @@ fn is_openable_url(url: &str) -> bool {
 pub async fn fallback(State(_app): State<Arc<AppState>>, req: axum::extract::Request) -> Response {
     let path = req.uri().path().to_string();
 
+    if crate::preview_proxy::is_preview_escape(&path, req.headers()) {
+        let method = req.method().clone();
+        let uri = req.uri().clone();
+        let headers = req.headers().clone();
+        return crate::preview_proxy::proxy_inner(
+            _app,
+            method,
+            uri,
+            headers,
+            axum::body::Bytes::new(),
+        )
+        .await;
+    }
+
     if path.starts_with("/api/") {
         return (
             StatusCode::NOT_FOUND,
