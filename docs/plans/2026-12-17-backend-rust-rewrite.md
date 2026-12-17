@@ -905,6 +905,35 @@ fake-core-ready
 The test also confirmed the documented limitation: a force-killed backend left the
 spawned Core listening; the leaked test process was killed explicitly afterwards.
 
+## 39. Slice 30 — ACP engine registry
+
+Engine profiles were extracted from the previous compiled registry into
+`backend-rs/assets/acp-engines.json` (17.9 KB, 13 engines: antigravity,
+superagent, opencode, cline, kilo, claude-code, cursor, windsurf, codex, zed,
+continue, goose, aider). Machine paths are stored as `%USERPROFILE%`,
+`%TLINE_ROOT%` and `%SUPERAGENT_SOURCE%` and expanded at read time, so the asset
+is portable and never leaks a home directory.
+
+| Piece | Behaviour |
+|:--|:--|
+| Installation status | recomputed on every read: path-like commands check the file plus `.exe/.cmd/.bat/.ps1`, bare names scan `PATH`/`PATHEXT` |
+| Custom servers | merged from `~/.superagent-r/acp-servers.json` |
+| Ordering | installed engines first, then by display name (matching the previous sort) |
+| `GET /acp/status` | protocol `acp`, version `1.0.0`, transports and supported methods/features |
+| `GET /acp/engines` | `{engines, defaultEngine:"superagent"}` with `no-store` |
+
+Live evidence:
+
+```
+engine count: 13 default: superagent
+ready engines: claude-code, cline, kilo, opencode, superagent
+first three: claude-code, cline, kilo
+placeholder leak: False
+```
+
+`cargo test`: 115 passing (registry load, placeholder leak, recomputed status and
+ordering are covered).
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

@@ -7,6 +7,7 @@
 
 mod auth;
 mod assistant;
+mod acp_registry;
 mod brain;
 mod brain_challenge;
 mod brain_cleanup;
@@ -94,6 +95,8 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             get(runtime::runtime_target),
         )
         .route("/api/superagent/core/status", get(runtime::core_status))
+        .route("/api/superagent/acp/status", get(acp_registry::status))
+        .route("/api/superagent/acp/engines", get(acp_registry::engines))
         .route(
             "/api/workspaces",
             get(workspaces::list_workspaces)
