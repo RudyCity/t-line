@@ -786,6 +786,30 @@ built with the frontend build step overridden and the already-built `frontend/di
 The file-length ratchet also reports stale `App.tsx`/`StudioTab.tsx` baselines
 from the same WIP; both are outside this rewrite.
 
+### Correction after cutover — non-HTTP surfaces were not audited
+
+The route audit compared Express HTTP handlers only. Two primary surfaces are not
+HTTP handlers and are still missing from the Rust gateway:
+
+1. **Agent chat WebSocket.** `SuperAgentConsole.tsx:446` and
+   `studioAgentSession.ts:54` open `ws://…/api/superagent?workspace=…`; the Rust
+   gateway registers that path as an HTTP proxy, so the upgrade fails. The bridge
+   also owns Core lifecycle (auto-start, ownership probe, SSE relay → socket
+   fan-out) from `superAgentBridge.ts`, none of which is ported.
+2. **SSE streaming.** The generic proxy buffers JSON with a timeout, so
+   `text/event-stream` responses break, and
+   `/api/superagent/assistant/agent-stream` (SSE, `agentTimelineStreamProxy.ts`)
+   is not implemented at all.
+
+Also unported from the same family: `superAgentRuntimeTarget` /
+`superAgentCoreOwnership` startup selection and fail-closed ownership checks
+(the Rust port only reads `TLINE_SUPERAGENT_CORE_PORT`), and the ACP engine
+registry/bridge.
+
+Status: the cutover commit and 1.3.870 release stand, but the objective is **not**
+complete until these surfaces work; the next slices port the WebSocket bridge,
+SSE streaming and runtime-target/ownership behaviour before any claim of parity.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

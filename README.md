@@ -75,12 +75,11 @@ bun scripts/sync-brain-runtime.ts --check
 bun scripts/verify-brain-release.ts --with-tline
 
 # In this t-line repository:
-bun scripts/check-brain-runtime.cjs
-bun --bun x vitest run backend/tests/brainExplorerRoutes.test.ts
+cargo test --manifest-path backend-rs/Cargo.toml brain
 cd frontend && bun --bun x vitest run --config vite.config.ts src/components/__tests__/SuperAgentCliParity.test.ts
 ```
 
-The integrity gate checks generated Brain backend files and the suggestions checksum pinned in `backend/src/brain-runtime-manifest.json`. Builds and loopback tests do **not** substitute for authenticated OAuth testing on the public tunnel or a packaged desktop acceptance test. Brain scratch isolation is not an OS-level sandbox.
+The integrity gate checks the Rust Brain routes and the Rune gateway policy (`backend-rs/policies/gateway.rn`). Builds and loopback tests do **not** substitute for authenticated OAuth testing on the public tunnel or a packaged desktop acceptance test. Brain scratch isolation is not an OS-level sandbox.
 
 See [Brain unification and UI endpoints](docs/2026-10-22-tline-brain-unification.md) for implementation details.
 
@@ -120,8 +119,8 @@ See [Brain unification and UI endpoints](docs/2026-10-22-tline-brain-unification
 ## 🚀 Quick Start
 
 ### Prerequisites
-* [Bun](https://bun.sh) `1.4.2+` (tested runtime for CLI, backend and frontend; optional third-party integrations can require other runtimes)
-* [Rust](https://www.rust-lang.org/) (required only for building Tauri v2 desktop binaries)
+* [Bun](https://bun.sh) `1.4.2+` (runtime for the CLI, tooling and frontend build; optional third-party integrations can require other runtimes)
+* [Rust](https://www.rust-lang.org/) `1.88+` (the backend gateway and the Tauri v2 desktop shell)
 * [Git](https://git-scm.com/)
 
 ### Installation & Development Run
@@ -139,11 +138,11 @@ See [Brain unification and UI endpoints](docs/2026-10-22-tline-brain-unification
 
 3. **Start Backend + Frontend Development Servers (separate terminals)**
    ```bash
-   bun run dev:backend
+   cargo run --manifest-path backend-rs/Cargo.toml
    # Open a second terminal:
    bun run dev:frontend
    ```
-   These run the Bun backend and Vite frontend. To start the bundled CLI instead, run `bun run dev`.
+   These run the Rust backend on port 5779 and the Vite frontend. To start the bundled CLI instead, run `bun run dev`.
 
 4. **Launch Desktop App (Optional)**
    ```bash
@@ -238,5 +237,4 @@ declarative rules panel, not the planned free-form graph/state-machine editor.
 **Code → MP4 (developer preview):** In Studio, the **Code → MP4** panel appears if the backend reports `studioCodeToVideo=offline-chromium-ffmpeg-preview-v1` and `localCodeToVideoReady=true`. It can render the current Studio scene (identical to its HTML/React wrapper) or a self-contained, explicitly trusted local `.html` or **Studio-exported** `.tsx`. External React/Next.js source must be compiled into a self-contained HTML build before rendering. Users can set width, height, FPS and duration, watch the MP4 preview and download it. Limits: 0.25–12s, max 300 frames, up to 1920×1080, H.264 MP4 without audio. Chrome/Edge/Chromium and FFmpeg must already be installed; no remote URLs or assets are loaded. This does not promise parity with arbitrary JS animation frameworks and is NOT a general hostile-HTML sandbox. The backend runs this preview synchronously, and installed-desktop click-through E2E remains unverified.
 
 **Code-to-Video durable job history:** Current Studio backends persist only allowlisted job status/MP4 metadata per authorized workspace. Use the **Recent renders** section in Code → MP4 to refresh status or reopen completed MP4 without re-rendering. In-progress jobs lost to a backend restart display **interrupted** and require manual retry; no automatic rerun, cross-process scheduler or exactly-once guarantee. Authenticated `GET /api/studio/code-to-video/jobs` lists up to 20 jobs. Chrome/Edge and FFmpeg still required locally; production release remains gated.
-
 
