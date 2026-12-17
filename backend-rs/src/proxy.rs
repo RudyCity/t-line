@@ -50,6 +50,14 @@ pub async fn superagent_forward(
     }
 
     let rest = uri.path().strip_prefix(PREFIX).unwrap_or("/");
+    if !crate::superagent_allowlist::is_allowed(method.as_str(), rest) {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Not found" })),
+        )
+            .into_response();
+    }
+
     let upstream_path = format!("/api{}", if rest.is_empty() { "/" } else { rest });
 
     let workspace = query::param(uri.query(), "workspace")

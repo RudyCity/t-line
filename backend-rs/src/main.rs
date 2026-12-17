@@ -47,6 +47,7 @@ mod shell_open;
 mod system;
 mod superagent_ws;
 mod superagent_start;
+mod superagent_allowlist;
 mod terminal;
 mod terminal_ws;
 mod tline_routes;

@@ -1021,6 +1021,31 @@ control bad mode: {"error":"Invalid browser control request.","success":false} [
 
 `cargo test`: 120 passing, warning-free.
 
+## 43. Slice 34 — explicit SuperAgent REST allowlist
+
+The wildcard bridge is no longer a generic Core proxy. `superagent_allowlist.rs`
+declares every forwarded `(method, path)` pair (74 entries) with `:name`
+segments matching exactly one non-empty segment; anything else returns
+`404 {"error":"Not found"}` before a request is built.
+
+Covered families: sessions/history, config/providers/presets, workspaces/files/
+chains, memory/documents/skills/tasks, background tasks, browser helpers/projects,
+advisor/instances/status/shutdown. Routes with dedicated handlers are deliberately
+absent from the list, and a test enforces that they are not duplicated.
+
+Live evidence (stub counts upstream hits):
+
+```
+allowed GET /config:                 path=/api/config [200]
+allowed GET /sessions/s-1/export:    path=/api/sessions/s-1/export [200]
+blocked GET /shell/exec:             {"error":"Not found"} [404]
+blocked POST /config:                {"error":"Not found"} [404]
+blocked GET /sessions/s-1/export/extra: {"error":"Not found"} [404]
+upstream hits: ["/api/config","/api/sessions/s-1/export","/api/config"]   (no blocked path)
+```
+
+`cargo test`: 123 passing, warning-free.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
