@@ -35,6 +35,9 @@ mod policy_routes;
 mod proxy;
 mod query;
 mod routes;
+mod security;
+mod security_routes;
+mod shell_open;
 mod system;
 mod terminal;
 mod terminal_ws;
@@ -65,6 +68,7 @@ pub struct AppState {
     pub terminals: Arc<terminal::TerminalManager>,
     pub tunnels: tunnel::TunnelManager,
     pub brain_challenges: brain_challenge::Store,
+    pub security: security::SecurityState,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -301,6 +305,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/api/superagent/brain/sessions/{session_id}/tasks/{task_id}/launch-recovery",
             get(brain_launch::inspect_route).post(brain_launch::recover_route),
         )
+        .route("/api/security/connections", get(security_routes::connections))
+        .route("/api/security/rules", post(security_routes::set_rule))
+        .route("/api/security/rules/reset", post(security_routes::reset))
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
         .route(
@@ -319,6 +326,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
 
     let public = Router::new()
         .route("/api/health", get(routes::health))
+        .route("/api/browser/open", post(shell_open::open))
         .route("/api/auth/setup", post(routes::setup))
         .route("/api/auth/verify", get(routes::verify))
         .route("/api/system/version", get(system::version))
@@ -329,8 +337,13 @@ pub fn build_router(state: Arc<AppState>) -> Router {
 
     public
         .merge(protected)
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            security::log_access,
+        ))
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .layer(CorsLayer::permissive())
+        .fallback(shell_open::fallback)
         .with_state(state)
 }
 
@@ -370,6 +383,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         terminals: Arc::new(terminal::TerminalManager::new()),
         tunnels: tunnel::TunnelManager::new(),
         brain_challenges: Mutex::new(HashMap::new()),
+        security: security::SecurityState::load(&auth::home_dir()),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);

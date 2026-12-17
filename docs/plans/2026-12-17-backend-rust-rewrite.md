@@ -204,7 +204,8 @@ the gate reads the socket, not the header.
 | 17 | Brain publish (2), projects (1), persisted jobs (1) | done + live-tested |
 | 18 | Brain launch recovery (2) | done + live-tested; **Brain family complete (38/38)** |
 | 19 | `brain_tasks.rs` split (997 → 799 + 213) and route delta audit; auth setup/change-password/verify (3); git discard/commit-details/commit-diff (3) | done + live-tested |
-| 20 | security rules (3), preview proxy (4 incl. helper aliases), browser open, catch-all route | pending |
+| 20 | security connections/rules/reset (3), browser open, SPA catch-all | done + live-tested |
+| 21 | preview proxy (4 routes incl. helper aliases) | pending |
 | next | cutover: Tauri spawn flag, delete `backend/`, release commit | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
@@ -584,6 +585,37 @@ republish prepare: 409 | confirm after tamper: 409 | unauthorized project: 409
 ```
 
 `cargo test`: 90 passing.
+
+## 29. Slice 20 — security state, browser open, SPA fallback
+
+Login blocking moved into a shared `SecurityState` so the security routes report
+real data instead of a parallel map:
+
+| Element | Behaviour |
+|:--|:--|
+| Rules | persisted to `~/.tline-ip-rules.json`, `block` refused for the caller's own IP |
+| Login blocks | persisted to `~/.tline-login-blocks.json`, 24 h TTL swept on read and write |
+| Access log | in-memory, keyed by IP, most recent first, 100 entries, device type parsed from UA |
+| Middleware | every `/api/*` request records its peer, matching the Express access middleware |
+
+`GET /connections`, `POST /rules`, `POST /rules/reset` verified live:
+
+```
+connections: {"accesses":[{"ip":"127.0.0.1","path":"/api/security/connections","deviceType":"Web Client",...}],"rules":{},"loginBlocks":{}}
+rule block: {"success":true} | rule self: {"error":"You cannot block your own current IP address."} [400]
+reset: {"success":true} | rules after reset: {}
+rules file exists: True
+```
+
+`POST /api/browser/open` validates http(s) URLs and passes them to the OS opener
+as a separate argument (no shell interpolation); invalid/missing URLs return 400.
+The verification deliberately did **not** launch a browser.
+
+The SPA fallback mirrors `app.get('*')`: non-API GETs serve the built
+`index.html` when present, unknown `/api/*` paths return `{"error":"Not found"}`
+with 404. Verified: `catch-all -> 200 text/html`, `api 404 -> 404 JSON`.
+
+`cargo test`: 93 passing.
 
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 

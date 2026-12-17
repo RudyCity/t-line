@@ -62,7 +62,7 @@ pub async fn login(
             .into_response();
     };
 
-    match app.auth.check_login(&password, !client.is_local, &client.ip) {
+    match app.auth.check_login(&app.security, &password, !client.is_local, &client.ip) {
         Ok(()) => match app.auth.generate_token("admin") {
             Ok(token) => Json(json!({ "success": true, "token": token })).into_response(),
             Err(error) => (

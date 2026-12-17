@@ -5,11 +5,10 @@
 //! * loopback (the desktop shell) - trusted, no password prompt;
 //! * tunnel/remote - bearer JWT only, and the local bypass token is refused.
 
-use std::collections::HashMap;
 use std::fs;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, RwLock};
+use std::sync::RwLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::{ConnectInfo, Request, FromRequestParts};
@@ -29,7 +28,7 @@ pub const CONFIG_FILE_NAME: &str = ".tline-config.json";
 pub const BYPASS_TOKEN_FILE_NAME: &str = ".tline-bypass-token";
 const TOKEN_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
 const MIN_SECRET_LEN: usize = 32;
-const MAX_TUNNEL_ATTEMPTS: u32 = 3;
+const MAX_TUNNEL_ATTEMPTS: u64 = 3;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AppConfig {
@@ -72,8 +71,6 @@ pub struct AuthState {
     /// Ephemeral per-process token: proof of possession for the local desktop.
     pub local_bypass_token: String,
     cached: RwLock<Option<AppConfig>>,
-    tunnel_attempts: Mutex<HashMap<String, u32>>,
-    blocked: Mutex<HashMap<String, u64>>,
 }
 
 impl AuthState {
@@ -83,8 +80,6 @@ impl AuthState {
             bypass_token_path,
             local_bypass_token: random_hex(32),
             cached: RwLock::new(None),
-            tunnel_attempts: Mutex::new(HashMap::new()),
-            blocked: Mutex::new(HashMap::new()),
         }
     }
 
@@ -204,31 +199,6 @@ impl AuthState {
         let _ = fs::remove_file(&self.bypass_token_path);
     }
 
-    fn register_failed_tunnel_attempt(&self, ip: &str) -> u32 {
-        let mut attempts = self.tunnel_attempts.lock().expect("attempts lock");
-        let count = attempts.entry(ip.to_string()).or_insert(0);
-        *count += 1;
-        *count
-    }
-
-    fn block(&self, ip: &str) {
-        let mut blocked = self.blocked.lock().expect("blocked lock");
-        blocked.insert(ip.to_string(), now_secs());
-    }
-
-    fn is_blocked(&self, ip: &str) -> bool {
-        self.blocked
-            .lock()
-            .expect("blocked lock")
-            .contains_key(ip)
-    }
-
-    fn clear_attempts(&self, ip: &str) {
-        self.tunnel_attempts
-            .lock()
-            .expect("attempts lock")
-            .remove(ip);
-    }
 }
 
 /// A request's trust class, resolved once and shared with handlers.
@@ -341,6 +311,7 @@ fn unauthorized(message: &str) -> Response {
 impl AuthState {
     pub fn check_login(
         &self,
+        security: &crate::security::SecurityState,
         password: &str,
         is_tunnel: bool,
         ip: &str,
@@ -352,7 +323,7 @@ impl AuthState {
             return Err((StatusCode::UNAUTHORIZED, "Invalid master password.".to_string()));
         }
 
-        if self.is_blocked(ip) {
+        if security.is_blocked(ip) {
             return Err((
                 StatusCode::FORBIDDEN,
                 "Your IP has been blocked due to too many failed login attempts.".to_string(),
@@ -360,16 +331,16 @@ impl AuthState {
         }
 
         if self.verify_master_password(password) {
-            self.clear_attempts(ip);
+            security.clear_attempts(ip);
             return Ok(());
         }
 
-        let attempts = self.register_failed_tunnel_attempt(ip);
+        let attempts = security.register_failure(ip);
         let remaining = MAX_TUNNEL_ATTEMPTS.saturating_sub(attempts);
 
         if attempts >= MAX_TUNNEL_ATTEMPTS {
-            self.block(ip);
-            self.clear_attempts(ip);
+            security.block(ip, attempts);
+            security.clear_attempts(ip);
             return Err((
                 StatusCode::FORBIDDEN,
                 "Too many failed login attempts. Your IP has been blocked.".to_string(),
