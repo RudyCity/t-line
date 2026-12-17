@@ -1,3 +1,10 @@
+## [1.3.874] - 2026-12-18
+
+### Portable Core Owner Gate
+
+- **Staging guard test runs on both runners.** `primary_refuses_staging_profile_and_bad_targets` used a literal `C:/stage` root, which is not absolute on Linux, so the primary runtime never hit the staging-profile refusal there and the newly wired Core-owner gate failed on ubuntu-24.04. The test now derives its profile from the platform temp directory.
+- **Verification**: `cargo test --manifest-path backend-rs/Cargo.toml runtime` → 5 passed, 0 failed; the Core Owner Contract workflow runs that same filter on ubuntu-24.04 and windows-2025.
+
 ## [1.3.873] - 2026-12-18
 
 ### CI Alignment with the Rust Gateway
