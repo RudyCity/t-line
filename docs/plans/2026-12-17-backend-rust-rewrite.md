@@ -934,6 +934,33 @@ placeholder leak: False
 `cargo test`: 115 passing (registry load, placeholder leak, recomputed status and
 ordering are covered).
 
+## 40. Slice 31 — universal ACP engine client
+
+`acp_client.rs` speaks newline-delimited JSON-RPC 2.0 over the engine's stdio,
+mirroring `superAgentAcpClient.ts` and the event mapping of
+`superAgentAcpBridgeAdapter.ts`:
+
+| Concern | Behaviour |
+|:--|:--|
+| Handshake | `initialize` with `protocolVersion:1`, client info/capabilities, then `session/new` with `cwd`, `workspacePath`, `clientMode:"tline"` and the engine's `systemPromptAppend` |
+| Prompt | `session/prompt` with a typed content array, 180 s acceptance timeout; real completion arrives via `session/update` |
+| Control | `session/cancel` (5 s), `session/set_model` (15 s) |
+| Reverse permissions | `session/request_permission` frames become `permission_required`; decisions are written back as a JSON-RPC result with the original id |
+| Streaming | `agent_message_chunk`/`text_chunk` → `agent_event:text`, thought chunks → `agent_event:thought`, `tool_call` → `tool_start`, `tool_result` → `tool_end`, `usage_update` → `token_usage`, `status_change` → `status`/`done` plus terminal `chat_response` |
+| Lifecycle | engine exit emits `done` + `chat_response`; `kill_on_drop` prevents orphans; ACP sessions are per WebSocket connection |
+
+Live evidence with a fake stdio engine registered through
+`~/.superagent-r/acp-servers.json`:
+
+```
+fake engine listed: True
+PASS events=["text:hello from acp","tool_start:read_file","tool_end","done"]
+```
+
+One earlier attempt failed with `The directory name is invalid (os error 267)`
+because the test passed a non-existent workspace path; the engine now reports that
+as a clear launch error instead of hanging.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

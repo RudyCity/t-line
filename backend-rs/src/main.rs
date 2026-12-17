@@ -7,6 +7,7 @@
 
 mod auth;
 mod assistant;
+mod acp_client;
 mod acp_registry;
 mod brain;
 mod brain_challenge;

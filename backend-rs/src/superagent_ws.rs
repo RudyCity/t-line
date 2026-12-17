@@ -201,6 +201,10 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
 
     let closed = Arc::new(AtomicBool::new(false));
     let (sse_tx, mut sse_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let frames = sse_tx.clone();
+    let permissions: Arc<tokio::sync::Mutex<std::collections::HashMap<String, Value>>> =
+        Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
+    let mut acp: Option<Arc<crate::acp_client::AcpSession>> = None;
 
     if app.runtime.selected == "testing" && !app.runtime_ownership_verified {
         let _ = socket
@@ -340,7 +344,17 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                     _ => continue,
                 };
                 let Ok(parsed) = serde_json::from_str::<Value>(&text) else { continue };
-                handle_action(&mut socket, &app, &workspace, &session, &parsed).await;
+                handle_action(
+                    &mut socket,
+                    &app,
+                    &workspace,
+                    &session,
+                    &parsed,
+                    &mut acp,
+                    &frames,
+                    &permissions,
+                )
+                .await;
             }
         }
     }
@@ -423,6 +437,9 @@ async fn handle_action(
     workspace: &str,
     session: &str,
     parsed: &Value,
+    acp: &mut Option<Arc<crate::acp_client::AcpSession>>,
+    frames: &tokio::sync::mpsc::UnboundedSender<String>,
+    permissions: &Arc<tokio::sync::Mutex<std::collections::HashMap<String, Value>>>,
 ) {
     let action = parsed.get("type").and_then(|value| value.as_str()).unwrap_or_default();
 
@@ -433,16 +450,83 @@ async fn handle_action(
                 .and_then(|value| value.as_str())
                 .unwrap_or("superagent");
             if engine != "superagent" {
-                send_text(
-                    socket,
-                    json!({
-                        "type": "chat_response",
-                        "sessionId": session,
-                        "success": false,
-                        "result": { "error": format!("ACP engine '{engine}' is not available in this gateway yet.") },
-                    }),
-                )
-                .await;
+                let text = parsed.get("text").and_then(|value| value.as_str()).unwrap_or_default();
+                if text.trim().is_empty() {
+                    send_text(
+                        socket,
+                        json!({
+                            "type": "chat_response",
+                            "sessionId": session,
+                            "success": false,
+                            "result": { "error": "Empty message. Please enter text or attach an image." },
+                        }),
+                    )
+                    .await;
+                    return;
+                }
+
+                let Some(profile) = crate::acp_registry::get_engine(Some(engine)) else {
+                    send_text(
+                        socket,
+                        json!({
+                            "type": "chat_response",
+                            "sessionId": session,
+                            "success": false,
+                            "result": { "error": format!("ACP engine '{engine}' is not registered.") },
+                        }),
+                    )
+                    .await;
+                    return;
+                };
+                if acp.is_none() {
+                    match crate::acp_client::AcpSession::connect(
+                        &profile,
+                        workspace,
+                        session,
+                        frames.clone(),
+                        permissions.clone(),
+                    )
+                    .await
+                    {
+                        Ok(connected) => *acp = Some(connected),
+                        Err(error) => {
+                            send_text(
+                                socket,
+                                json!({
+                                    "type": "chat_response",
+                                    "sessionId": session,
+                                    "success": false,
+                                    "result": { "error": format!("ACP engine '{engine}' error: {error}") },
+                                }),
+                            )
+                            .await;
+                            return;
+                        }
+                    }
+                }
+
+                let client = acp.as_ref().expect("acp session");
+                match client.prompt(text).await {
+                    Ok(()) => {
+                        send_text(
+                            socket,
+                            json!({ "type": "chat_response", "sessionId": session, "success": true }),
+                        )
+                        .await;
+                    }
+                    Err(error) => {
+                        send_text(
+                            socket,
+                            json!({
+                                "type": "chat_response",
+                                "sessionId": session,
+                                "success": false,
+                                "result": { "error": format!("ACP engine '{engine}' error: {error}") },
+                            }),
+                        )
+                        .await;
+                    }
+                }
                 return;
             }
 
@@ -548,6 +632,15 @@ async fn handle_action(
             }
         }
         "abort" => {
+            if let Some(client) = acp.as_ref() {
+                client.cancel().await;
+                send_text(
+                    socket,
+                    json!({ "type": "status", "text": "Agent execution aborted by user." }),
+                )
+                .await;
+                return;
+            }
             let body = json!({ "sessionId": session });
             let _ = post_core(app, "/api/abort", workspace, session, &body, 2_000).await;
             send_text(socket, json!({ "type": "status", "text": "Agent execution aborted by user." })).await;
@@ -591,6 +684,31 @@ async fn handle_action(
                 "approval": normalized,
                 "sessionId": session,
             });
+
+            // ACP reverse permission requests are answered on the engine's stdio
+            // channel before Core is involved.
+            if let Some(client) = acp.as_ref() {
+                let decision = match &normalized {
+                    Value::Bool(true) => "approved",
+                    Value::String(value) if value == "session" => "approved_session",
+                    _ => "denied",
+                };
+                if client.respond_permission(permission_id, decision).await {
+                    send_text(
+                        socket,
+                        json!({
+                            "type": "permission_decision_ack",
+                            "sessionId": session,
+                            "permissionId": permission_id,
+                            "accepted": true,
+                            "code": "ACCEPTED",
+                        }),
+                    )
+                    .await;
+                    return;
+                }
+            }
+
             let code = match post_core(app, "/api/approve", workspace, session, &body, 10_000).await {
                 Ok((200, payload)) if payload.get("success").and_then(|value| value.as_bool()) == Some(true) => "ACCEPTED",
                 Ok((404, _)) => "NOT_FOUND",
@@ -674,6 +792,21 @@ async fn handle_action(
             {
                 send_text(socket, notice).await;
             }
+        }
+        "acp_switch_model" => {
+            let model_id = parsed
+                .get("modelId")
+                .and_then(|value| value.as_str())
+                .unwrap_or_default();
+            let text = match acp.as_ref() {
+                Some(client) if !model_id.is_empty() => match client.set_model(model_id).await {
+                    Ok(()) => format!("Model switched to {model_id}."),
+                    Err(error) => format!("Model switch failed: {error}"),
+                },
+                Some(_) => "No model id was provided.".to_string(),
+                None => "No ACP engine session is open.".to_string(),
+            };
+            send_text(socket, json!({ "type": "status", "text": text })).await;
         }
         "core_start" => {
             let text = match crate::superagent_start::ensure_core(app).await {
