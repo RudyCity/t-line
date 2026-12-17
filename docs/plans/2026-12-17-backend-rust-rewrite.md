@@ -189,7 +189,8 @@ the gate reads the socket, not the header.
 | 2 | 85 `/api/superagent/*` proxy paths | generic proxy done + live-tested |
 | 3 | `/api/desktop/identity` | done + live-tested |
 | 4 | `/api/workspaces*` (4) + git routes (13): status, diff, history, stage, unstage, commit, checkout, branch create/delete, pull, push, fetch, branches | done + live-tested against a real repo |
-| next | `fs` (9 routes, incl. SSH remote ops), `brain` (38), terminal + tunnel, preview/studio proxies, ACP, worktrees + checkpoints | pending |
+| 5 | `/api/fs/*` (9): list, explore, read (BOM/UTF-16 heuristics), raw (stream + MIME), write, delete, create, rename, open-explorer | done + live-tested; `ssh://` returns 501 explicitly |
+| next | `brain` (38), terminal + tunnel, preview/studio proxies, ACP, worktrees + checkpoints, assistant/timeline proxies, SSH remote fs | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -217,3 +218,28 @@ then `branches: feat/e2e, master`, commit output
 diff with `+three`.
 
 `cargo test`: 46 passing.
+
+## 14. Slice 5 — filesystem routes (implemented)
+
+Ported with the same observable behaviour as `fsRoutes.ts`:
+
+| Route | Behaviour |
+|:--|:--|
+| `GET /api/fs/list` | no path -> logical drives on Windows; otherwise child directories, `.git` hidden, sorted |
+| `GET /api/fs/explore` | mixed entries with `isDirectory`, directories first |
+| `GET /api/fs/read` | 1 MiB cap, UTF-8 BOM strip, UTF-16LE BOM and null-ratio heuristic, `{content, truncated}` |
+| `GET /api/fs/raw` | streamed body, MIME by extension, `Content-Disposition: inline` |
+| `POST /api/fs/write` / `create` / `rename` | same validation messages (`Path already exists.`, `Parent directory does not exist.`) |
+| `DELETE /api/fs/delete` | query **or** JSON body path, recursive directory removal |
+| `POST /api/fs/open-explorer` | platform spawn (`explorer.exe`/`open`/`xdg-open`) using argument vectors, never a shell string |
+
+Live verification: `list root -> directories: 4`, `explore -> dirs first`,
+`write/read -> "written"`, raw headers
+`content-type: text/plain; charset=utf-8` + `content-disposition: inline; filename="note.txt"`,
+`create/rename/delete -> success=True`, and `ssh://` -> HTTP 501 with an
+explicit error.
+
+Security note: the TypeScript explorer handler built a shell command string;
+this port passes arguments directly, removing a quoting/injection surface.
+
+`cargo test`: 50 passing.

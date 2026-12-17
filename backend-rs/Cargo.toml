@@ -20,6 +20,7 @@ bcrypt = "0.17"
 base64 = "0.22"
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 ring = "0.17"
+tokio-util = { version = "0.7", features = ["io"] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

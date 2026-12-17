@@ -7,6 +7,7 @@
 
 mod auth;
 mod config;
+mod fs;
 mod git;
 mod identity;
 mod policy;
@@ -66,6 +67,15 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/workspaces/{id}/git/pull", post(workspaces::git_pull))
         .route("/api/workspaces/{id}/git/push", post(workspaces::git_push))
         .route("/api/workspaces/{id}/git/fetch", post(workspaces::git_fetch))
+        .route("/api/fs/list", get(fs::list))
+        .route("/api/fs/explore", get(fs::explore))
+        .route("/api/fs/read", get(fs::read))
+        .route("/api/fs/raw", get(fs::raw))
+        .route("/api/fs/write", post(fs::write))
+        .route("/api/fs/delete", axum::routing::delete(fs::delete))
+        .route("/api/fs/create", post(fs::create))
+        .route("/api/fs/rename", post(fs::rename))
+        .route("/api/fs/open-explorer", post(fs::open_explorer))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_admin,
