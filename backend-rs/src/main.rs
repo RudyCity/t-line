@@ -48,6 +48,7 @@ mod system;
 mod superagent_ws;
 mod superagent_start;
 mod superagent_allowlist;
+mod studio_proxy;
 mod terminal;
 mod terminal_ws;
 mod tline_routes;
@@ -120,6 +121,22 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/browser/managed/control",
             post(browser_handoff::control),
+        )
+        .route(
+            "/api/superagent/studio",
+            axum::routing::any(studio_proxy::proxy),
+        )
+        .route(
+            "/api/superagent/studio/{*rest}",
+            axum::routing::any(studio_proxy::proxy),
+        )
+        .route(
+            "/api/superagent/motion",
+            axum::routing::any(studio_proxy::proxy),
+        )
+        .route(
+            "/api/superagent/motion/{*rest}",
+            axum::routing::any(studio_proxy::proxy),
         )
         .route(
             "/api/workspaces",

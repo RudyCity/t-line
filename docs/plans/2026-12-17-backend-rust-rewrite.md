@@ -1083,6 +1083,37 @@ watchdog restarted: True
 
 `cargo test`: 124 passing, warning-free.
 
+## 46. Slice 37 — Studio / Motion proxy (audit-found gap)
+
+The frontend coverage audit found a missing subsystem rather than a false alarm:
+`/api/superagent/studio*` and `/api/superagent/motion*` had no Rust route, so
+every Studio editor call would have returned 404. `studio_proxy.rs` now ports
+`studioProxy.ts`:
+
+| Concern | Behaviour |
+|:--|:--|
+| Route allowlist | exact catalogue paths, `presets/<slug>`, `effects/<slug>`, `assets/asset-<64 hex>`, `audio/audio-<64 hex>[/waveform]`, storyboard actions, project-scoped suffixes (render, presets/effects previews, effect stack, resize, upscale, history, templates, variants, beat-sync, particles, typography, bundle, vectorize, mockup, chart, player, quality, vision review/repair, captions, frames/N.png, code assets), jobs and code-video artefacts |
+| Method rules | the previous GET/HEAD/POST exclusions (read-only vs. mutating) are enforced |
+| Workspace | requires `?workspace=` or `x-workspace-path`, refuses conflicts (400), requires a registered local workspace (403), then performs the Core trusted-directory handshake (503 on failure) cached per port+real path |
+| Uploads | JSON only, with the same 1/1.6/3 MB route-specific caps and 413 |
+| Query | only documented filters (`effects`: limit/offset/category/q/targetKind/tag ≤120 chars; project code `trigger` allowlist) |
+| Transport | Range forwarded for artefacts, HEAD without a body, `/events` unbounded, long renders 120 s, others 30 s, whitelisted response headers, streamed bodies |
+
+Live evidence:
+
+```
+studio projects: {"path":"/api/studio/projects",...,"trustHits":1} [200]
+motion projects: {"path":"/api/motion/projects",...,"trustHits":1} [200]
+studio unknown:  {"error":"Studio route not found"} [404]
+no workspace:    {"error":"Studio workspace is required"} [400]
+unregistered:    {"error":"Workspace is not registered as a local T-Line workspace"} [403]
+events SSE:      data: {"type":"studio"}
+generate POST:   {"path":"/api/studio/generate",...} [200]
+trust hits:      1   (cached across all requests)
+```
+
+`cargo test`: 126 passing.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
