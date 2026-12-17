@@ -1,3 +1,16 @@
+## [1.3.871] - 2026-12-17
+
+### Agent Bridge, ACP Engines and Hardened Routing
+
+- **Agent chat bridge in Rust.** `GET /api/superagent` now accepts the console WebSocket, initializes the Core session, relays one SSE subscription with `coreEventId` and `lastEventId` resume, and handles prompt, abort, approvals, answers, plan decisions, explicit resume and health probes. Unknown prompt writes are never replayed.
+- **SSE streaming.** The generic bridge streams `text/event-stream` instead of buffering, and `/api/superagent/assistant/agent-stream` proxies the Core journal with strict scope validation.
+- **Runtime target and ownership.** Selection is fixed at startup with staging-profile, protected-port and fail-closed rules; testing targets require the kernel listener PID plus an authenticated supervisor contract, and refuse HTTP and WebSocket traffic when unverified.
+- **Prompt validation.** Typed text/image parts enforce mime, size and count limits, data-URL prefixes are stripped, text-only presets refuse images, and an active Core preset is required before a prompt is written. `GET /api/superagent/core/status` reports explicit readiness phases.
+- **Guarded Core auto-start.** A primary target may start Core only on a verified free port from an explicit `TLINE_SUPERAGENT_SOURCE_DIR` checkout (no network install) and stops it on graceful shutdown.
+- **ACP engines.** The multi-engine registry (13 engines, custom servers, live installation status) plus a stdio JSON-RPC client that streams text, thoughts, tool events, usage, status and reverse permission requests through the existing console frames.
+- **Fixed-path bridges.** Task event stream, two-stage cancel/retry, allow-listed parity reads and managed-browser handoff with a locally computed CDP fingerprint are ported; the generic REST bridge is now an explicit 74-entry method/path allowlist, so unknown paths never reach Core.
+- **Repository hygiene.** Eight suites and one acceptance script that imported the deleted TypeScript backend were removed, and AGENTS plus the living guides now point at the Rust modules.
+
 ## [1.3.870] - 2026-12-17
 
 ### Rust Backend Gateway
