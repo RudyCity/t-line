@@ -7,6 +7,9 @@
 
 mod auth;
 mod assistant;
+mod brain;
+mod brain_metrics;
+mod brain_routes;
 mod checkpoints;
 mod config;
 mod fs;
@@ -138,6 +141,28 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/context/compaction",
             get(policy_routes::compaction_status),
+        )
+        .route("/api/superagent/brain/metrics", get(brain_routes::metrics))
+        .route("/api/superagent/brain/sessions", get(brain_routes::sessions))
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/files",
+            get(brain_routes::files),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/storage",
+            get(brain_routes::storage),
+        )
+        .route(
+            "/api/superagent/brain/retention/preview",
+            get(brain_routes::retention_preview),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/file",
+            get(brain_routes::file),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/download",
+            get(brain_routes::download),
         )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))

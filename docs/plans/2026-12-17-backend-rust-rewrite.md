@@ -196,7 +196,8 @@ the gate reads the socket, not the header.
 | 9 | `/api/workspaces/:id/checkpoints` list/create/restore/delete | done + live-tested against a real repo |
 | 10 | `/api/tunnel/status`, `/api/tunnel/start`, `/api/tunnel/stop` (t-line + per-port custom tunnels) | done + live-tested |
 | 11 | `/api/orchestration/*` + `/api/superagent/orchestration/*` (5), `/api/superagent/desktop/yolo` (2), `/api/superagent/context/{compact,compaction}` (2), assistant route-path correction | done + live-tested against a stub Core |
-| next | `brain` (38), preview/studio proxies, ACP, agent-stream SSE, managed browser handoff, SSH remote fs | pending |
+| 12 | `/api/superagent/brain/*` read-only: metrics, sessions, files, storage, retention preview, file preview, artifact download (7 of 38) | done + live-tested against a synthetic Brain tree |
+| next | brain tasks (12) + credentials (5) + launch recovery (2), transfers/cleanup/publish, preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -407,3 +408,35 @@ orch offline:   {"error":"Orchestration service unreachable: ..."} [503]
 ```
 
 `cargo test`: 67 passing.
+
+## 21. Slice 12 — Brain explorer, read-only layer (7 of 38 routes)
+
+Mount correction first: the Brain router lives under
+`/api/superagent/brain/*` (`superAgentRoutes.ts:38`), not `/api/brain`. The Rust
+routes use that exact prefix.
+
+Safety properties ported from `brainExplorerRoutes.ts` / `brainStorageManager.ts`:
+
+| Rule | Implementation |
+|:--|:--|
+| Owner scope | `sha256("local-cli")[0..24]` under `<config>/brain`, manifest must match schema 1 + owner + session |
+| Path safety | component-wise prefix check plus symlink refusal on every existing segment |
+| Destination rules | length, drive prefix, control chars, `.`/`..`, dot-edges, reserved device names (`CON`, `LPT1`, ...) |
+| Bounds | 200 sessions scanned, 100 listed, 250 files, 8 depth, 128 KiB preview, 20 MiB download, 2000 telemetry rows |
+| Telemetry | allowlisted event names only, 7-day window, bounded durations, no paths or contents |
+
+Live evidence against a synthetic tree:
+
+```
+metrics:  {"events":2,"failures":1,"types":[{"event":"artifact.read","count":2,...}]}
+sessions: {"sessions":[{"sessionId":"session-a",...}],"mode":"local-cli","readOnly":true}
+files:    3 entries (scratch/note.md, artifacts/out.txt, evidence/data.bin)
+storage:  {"totalBytes":29,...}
+file ok:  {"content":"hello brain",...}
+file bin: {"error":"Preview supports text files up to 128 KiB."} [415]
+traversal: 404
+download: content-type: application/octet-stream + attachment filename + nosniff
+retention bad: {"error":"Retention preview supports 7, 30 or 90 days."} [400]
+```
+
+`cargo test`: 73 passing.
