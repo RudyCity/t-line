@@ -859,6 +859,24 @@ invalid target:             startup error "Unsupported SuperAgent runtime target
 Still unported: automatic Core process start, preset/multimodal prompt
 validation, `GET /api/superagent/core/status` and the ACP engine bridge.
 
+## 37. Slice 28 — prompt validation and Core readiness
+
+| Piece | Behaviour |
+|:--|:--|
+| `multimodal.rs` | text/image parts validated like `superAgentMultimodal.ts`: 10 MiB per image, five images, PNG/JPEG/WEBP/GIF only, `data:` prefixes stripped, `jpg` normalised to `jpeg`, base64 size estimate with reject below 16 bytes, text-only model patterns refused, prompt history keeps `[image: …]` labels |
+| Active preset gate | `GET /api/config` (Core) must name an active `single` preset that exists by id or name; otherwise the chat response is the exact "No active model preset selected for single mode" error. Unreadable config only warns, matching the previous behaviour |
+| Model capability | the active preset's `model`/`modelName` is passed into validation, so a text-only preset refuses images |
+| Core status | `GET /api/superagent/core/status` returns `since`, `attempts`, `nextRetryInMs`, `ready`, `autoStartAllowed`, `targetSelected`, `corePort`, `phase` and `reasonCode` (`CORE_READY`, `PORT_FREE`, `PORT_REQUIRES_EXTERNAL_START`, `PORT_UNVERIFIED`) with no-store |
+
+Live evidence:
+
+```
+core/status: {"phase":"ready","reasonCode":"CORE_READY","ready":true,...}
+RESULTS Model "gpt-3.5-turbo" does not support ima | Empty message. Please enter text or attach | accepted
+```
+
+`cargo test`: 109 passing.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:

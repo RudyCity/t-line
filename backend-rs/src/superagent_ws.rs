@@ -95,6 +95,60 @@ async fn post_core(
     Ok((status, payload))
 }
 
+/// `Ok(Some(model))` when an active preset exists, `Ok(None)` when the mode has
+/// no configured active preset, `Err` when Core config cannot be read.
+async fn active_preset_model(
+    app: &Arc<AppState>,
+    workspace: &str,
+    session: &str,
+) -> Result<Option<String>, String> {
+    let response = app
+        .upstream
+        .send_request("GET", "/api/config", Some(workspace), Some(session), None, 3_000)
+        .await
+        .map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err("Core config unavailable".to_string());
+    }
+    let text = response.text().await.map_err(|error| error.to_string())?;
+    let value = serde_json::from_str::<Value>(&text)
+        .map_err(|_| "Core config is not JSON".to_string())?;
+
+    let active = value
+        .get("activePresetId")
+        .and_then(|ids| ids.get("single"))
+        .and_then(|id| id.as_str())
+        .unwrap_or_default();
+    if active.is_empty() {
+        return Ok(None);
+    }
+    let presets = value
+        .get("presets")
+        .and_then(|presets| presets.get("single"))
+        .and_then(|list| list.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    let matched = presets.iter().find(|preset| {
+        ["id", "name"].iter().any(|key| {
+            preset
+                .get(key)
+                .and_then(|value| value.as_str())
+                .map(|value| value.to_lowercase() == active.to_lowercase())
+                .unwrap_or(false)
+        })
+    });
+
+    Ok(matched.map(|preset| {
+        preset
+            .get("model")
+            .and_then(|value| value.as_str())
+            .or_else(|| preset.get("modelName").and_then(|value| value.as_str()))
+            .unwrap_or_default()
+            .to_string()
+    }))
+}
+
 async fn init_session(app: &Arc<AppState>, workspace: &str, session: &str, resume: bool) -> Result<(), String> {
     let mut body = json!({
         "workspace": workspace,
@@ -375,8 +429,48 @@ async fn handle_action(
                 return;
             }
 
+            // Active preset must exist before the prompt reaches Core, and the
+            // model it names decides whether image parts are acceptable.
+            let model = match active_preset_model(app, workspace, session).await {
+                Ok(Some(model)) => Some(model),
+                Ok(None) => {
+                    send_text(
+                        socket,
+                        json!({
+                            "type": "chat_response",
+                            "sessionId": session,
+                            "success": false,
+                            "result": { "error": "No active model preset selected for single mode. Please select an active preset." },
+                        }),
+                    )
+                    .await;
+                    return;
+                }
+                // Config unreachable: match the warning-only path instead of
+                // blocking chat on an auxiliary read.
+                Err(_) => None,
+            };
+
+            let text = parsed.get("text").and_then(|value| value.as_str()).unwrap_or_default();
+            let parts = parsed.get("parts").and_then(|value| value.as_array()).cloned();
+            let validation =
+                crate::multimodal::validate_input(text, parts.as_deref(), model.as_deref());
+            if !validation.valid {
+                send_text(
+                    socket,
+                    json!({
+                        "type": "chat_response",
+                        "sessionId": session,
+                        "success": false,
+                        "result": { "error": validation.error.unwrap_or_else(|| "Invalid prompt.".to_string()) },
+                    }),
+                )
+                .await;
+                return;
+            }
+
             let mut body = json!({
-                "message": parsed.get("text").cloned().unwrap_or_else(|| Value::String(String::new())),
+                "message": validation.message.unwrap_or_else(|| Value::String(String::new())),
                 "sessionId": session,
             });
             if let Value::Object(map) = &mut body {
@@ -386,9 +480,6 @@ async fn handle_action(
                             map.insert(key.to_string(), value.clone());
                         }
                     }
-                }
-                if let Some(parts) = parsed.get("parts") {
-                    map.insert("message".to_string(), parts.clone());
                 }
             }
 

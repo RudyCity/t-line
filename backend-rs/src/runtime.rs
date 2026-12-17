@@ -491,6 +491,77 @@ pub async fn runtime_target(State(app): State<Arc<AppState>>) -> Response {
     response
 }
 
+fn process_started_at_ms() -> u64 {
+    use std::sync::OnceLock;
+    static START: OnceLock<u64> = OnceLock::new();
+    *START.get_or_init(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as u64)
+            .unwrap_or(0)
+    })
+}
+
+/// `GET /api/superagent/core/status` - one read-only readiness answer that never
+/// starts, adopts or terminates a process.
+pub async fn core_status(State(app): State<Arc<AppState>>) -> Response {
+    let target = &app.runtime;
+    let state = probe_core_port(target.core_port).await;
+
+    let (phase, reason, message, ready) = match state {
+        "compatible" => (
+            "ready",
+            "CORE_READY",
+            "The Core and the session are ready.".to_string(),
+            true,
+        ),
+        "free" if target.auto_start_core_allowed => (
+            "absent",
+            "PORT_FREE",
+            "The SuperAgent Core is not running. Start it to use the assistant.".to_string(),
+            false,
+        ),
+        "free" => (
+            "absent",
+            "PORT_REQUIRES_EXTERNAL_START",
+            format!(
+                "The SuperAgent Core is not running on port {}. This profile expects an externally supervised Core; T-Line will not start one.",
+                target.core_port
+            ),
+            false,
+        ),
+        _ => (
+            "error",
+            "PORT_UNVERIFIED",
+            format!(
+                "Port {} is held by an unverified or unauthorised service. T-Line will not adopt or terminate it.",
+                target.core_port
+            ),
+            false,
+        ),
+    };
+
+    let payload = json!({
+        "since": process_started_at_ms(),
+        "attempts": 0,
+        "nextRetryInMs": null,
+        "ready": ready,
+        "autoStartAllowed": target.auto_start_core_allowed,
+        "targetSelected": target.selected,
+        "corePort": target.core_port,
+        "phase": phase,
+        "reasonCode": reason,
+        "message": message,
+    });
+
+    let mut response = Json(payload).into_response();
+    response.headers_mut().insert(
+        axum::http::header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-store"),
+    );
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

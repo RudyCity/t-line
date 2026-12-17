@@ -29,6 +29,7 @@ mod config;
 mod fs;
 mod git;
 mod identity;
+mod multimodal;
 mod orchestration;
 mod policy;
 mod policy_routes;
@@ -90,6 +91,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/api/superagent/runtime-target",
             get(runtime::runtime_target),
         )
+        .route("/api/superagent/core/status", get(runtime::core_status))
         .route(
             "/api/workspaces",
             get(workspaces::list_workspaces)
