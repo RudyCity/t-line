@@ -42,6 +42,7 @@ export interface SuperAgentConfig {
 }
 
 export function useSuperAgentConfig({
+  sessionId,
   agentMode,
   setMessages,
   ws,

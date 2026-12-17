@@ -17,17 +17,17 @@ describe('desktop agent mode isolation', () => {
   });
 
   it('does not terminate the shared runtime when a client switches mode', () => {
-    // The spawn/ensure block moved to the process lifecycle module; the
-    // invariant moved with it instead of being dropped.
+    // The spawn/ensure block lives in the Rust gateway; the invariant moved with
+    // it instead of being dropped: mode changes never kill a shared Core.
     const source = readFileSync(
-      path.resolve(process.cwd(), '../backend/src/superAgentProcessLifecycle.ts'), 'utf8');
-    const start = source.indexOf('export function ensureSuperAgentServer(');
-    const end = source.indexOf('export function startSuperAgentEager(', start);
+      path.resolve(process.cwd(), '../backend-rs/src/superagent_start.rs'), 'utf8');
+    const start = source.indexOf('pub async fn ensure_core');
+    const end = source.indexOf('async fn wait_ready', start);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const ensureFunction = source.slice(start, end);
-    expect(ensureFunction).not.toContain('taskkill /pid');
-    expect(ensureFunction).not.toContain('autoSuperAgentProcess.kill(');
-    expect(ensureFunction).toContain('Execution mode belongs to the /api/init session');
+    expect(ensureFunction).not.toContain('taskkill');
+    expect(ensureFunction).not.toContain('.kill(');
+    expect(ensureFunction).toContain('auto_start_core_allowed');
   });
 });

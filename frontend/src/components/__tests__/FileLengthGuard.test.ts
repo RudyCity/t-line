@@ -22,7 +22,7 @@ interface SourceTree {
 
 const SOURCE_TREES: readonly SourceTree[] = [
   { root: 'frontend/src', extensions: ['.ts', '.tsx'] },
-  { root: 'backend/src', extensions: ['.ts'] },
+  { root: 'backend-rs/src', extensions: ['.rs'] },
   { root: 'desktop-tauri/src-tauri/src', extensions: ['.rs'] },
 ];
 
