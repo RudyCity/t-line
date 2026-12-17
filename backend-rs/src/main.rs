@@ -83,6 +83,7 @@ pub struct AppState {
     pub runtime: runtime::RuntimeTarget,
     pub runtime_ownership_verified: bool,
     pub core_child: tokio::sync::Mutex<Option<tokio::process::Child>>,
+    pub core_watchdog: std::sync::atomic::AtomicBool,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -477,6 +478,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         runtime: runtime_target,
         runtime_ownership_verified,
         core_child: tokio::sync::Mutex::new(None),
+        core_watchdog: std::sync::atomic::AtomicBool::new(false),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);

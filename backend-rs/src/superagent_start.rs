@@ -10,12 +10,16 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use std::sync::atomic::Ordering;
 
 use serde_json::Value;
 
 use crate::AppState;
 
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
+const AUTO_RESTART_BASE_MS: u64 = 2_000;
+const AUTO_RESTART_MAX_MS: u64 = 60_000;
+const AUTO_RESTART_MAX_ATTEMPTS: u32 = 5;
 
 fn log_path() -> PathBuf {
     crate::auth::home_dir().join(".tline-superagent.log")
@@ -163,7 +167,9 @@ pub async fn ensure_core(app: &Arc<AppState>) -> Result<(), String> {
         *guard = Some(child);
     }
 
-    wait_ready(app).await
+    wait_ready(app).await?;
+    spawn_watchdog(app);
+    Ok(())
 }
 
 async fn wait_ready(app: &Arc<AppState>) -> Result<(), String> {
@@ -198,6 +204,91 @@ async fn wait_ready(app: &Arc<AppState>) -> Result<(), String> {
 
     append_log("[Core-AutoStart] Core did not become ready within 60s.");
     Err("The SuperAgent Core did not become ready within 60 seconds.".to_string())
+}
+
+fn watchdog_enabled() -> bool {
+    if std::env::var("TLINE_SKIP_SUPERAGENT_AUTOSTART").ok().as_deref() == Some("1") {
+        return false;
+    }
+    crate::runtime::resolve_runtime_target(
+        |key| std::env::var(key).ok(),
+        &crate::runtime::staging_root(),
+    )
+    .map(|target| target.auto_start_core_allowed)
+    .unwrap_or(false)
+}
+
+/// Restart an owned Core that exited unexpectedly. Bounded to five attempts with
+/// exponential backoff (2 s → 60 s); never touches a listener it does not own.
+pub fn spawn_watchdog(app: &Arc<AppState>) {
+    if !watchdog_enabled() {
+        return;
+    }
+    if app
+        .core_watchdog
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+
+    let app = app.clone();
+    tokio::spawn(async move {
+        let mut attempt = 0u32;
+        if let Some(id) = app.core_child.lock().await.as_ref().and_then(|child| child.id()) {
+            append_log(&format!("[Core-Watchdog] observing owned Core pid={id}"));
+        }
+
+        loop {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            let exited = {
+                let mut guard = app.core_child.lock().await;
+                match guard.as_mut() {
+                    Some(child) => match child.try_wait() {
+                        Ok(Some(status)) => {
+                            append_log(&format!("[Core-Watchdog] Core exited: {status}"));
+                            *guard = None;
+                            true
+                        }
+                        _ => false,
+                    },
+                    None => false,
+                }
+            };
+            if !exited {
+                if attempt > 0 {
+                    attempt = 0;
+                }
+                continue;
+            }
+
+            if attempt >= AUTO_RESTART_MAX_ATTEMPTS {
+                append_log("[Core-Watchdog] restart budget exhausted; leaving Core stopped.");
+                app.core_watchdog.store(false, Ordering::SeqCst);
+                return;
+            }
+            attempt += 1;
+            let delay = AUTO_RESTART_MAX_MS.min(
+                AUTO_RESTART_BASE_MS * 2u64.saturating_pow(attempt.saturating_sub(1)),
+            );
+            append_log(&format!(
+                "[Core-Watchdog] restart attempt {attempt} in {delay}ms"
+            ));
+            tokio::time::sleep(Duration::from_millis(delay)).await;
+
+            match ensure_core(&app).await {
+                Ok(()) => {
+                    append_log("[Core-Watchdog] Core restarted.");
+                    attempt = 0;
+                }
+                Err(error) => {
+                    append_log(&format!(
+                        "[Core-Watchdog] restart failed: {error}"
+                    ));
+                }
+            }
+        }
+    });
 }
 
 #[cfg(test)]

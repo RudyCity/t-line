@@ -75,6 +75,19 @@ fn valid_session(value: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
 }
 
+fn studio_session(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix("studio-") else {
+        return false;
+    };
+    let mut chars = rest.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (7..=121).contains(&rest.len())
+        && first.is_ascii_alphanumeric()
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+}
+
 async fn post_core(
     app: &Arc<AppState>,
     path: &str,
@@ -186,6 +199,27 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                 .unwrap_or_default()
         });
     let session = query.get("sessionId").cloned().unwrap_or_default();
+    let studio_profile = query
+        .get("agentProfile")
+        .map(|value| value.trim().to_lowercase())
+        .filter(|value| value == "studio")
+        .is_some();
+
+    // A Studio socket must never adopt or abort a normal chat session.
+    if studio_profile && !studio_session(&session) {
+        let _ = socket
+            .send(Message::Text(
+                json!({
+                    "type": "status",
+                    "text": "Studio agent connections require a sessionId starting with 'studio-'.",
+                })
+                .to_string()
+                .into(),
+            ))
+            .await;
+        let _ = socket.send(Message::Close(None)).await;
+        return;
+    }
 
     if !valid_session(&session) {
         let _ = socket
@@ -372,6 +406,22 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
 
     closed.store(true, Ordering::Relaxed);
     let _ = socket.send(Message::Close(None)).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::studio_session;
+
+    #[test]
+    fn studio_sessions_require_the_prefix_and_shape() {
+        assert!(studio_session("studio-abc1234"));
+        assert!(studio_session("studio-1abcdef"));
+        assert!(!studio_session("studio-"));
+        assert!(!studio_session("studio-abc"));
+        assert!(!studio_session("studio- abc1234"));
+        assert!(!studio_session("session-abc1234"));
+        assert!(!studio_session(&format!("studio-{}", "a".repeat(122))));
+    }
 }
 
 async fn stream_events(

@@ -1061,6 +1061,28 @@ PASS ids=["0011223344556601.1","0011223344556602.2","0011223344556603.3"]
 
 `cargo test`: 123 passing.
 
+## 45. Slice 36 — Studio session boundary and Core watchdog
+
+| Piece | Behaviour |
+|:--|:--|
+| Studio boundary | `agentProfile=studio` requires a `studio-<alnum>…` session id (7–121 chars after the prefix); otherwise the socket receives a status frame and closes before any Core call, so a Studio chat can never adopt a normal session |
+| Watchdog | primary-only, respects `TLINE_SKIP_SUPERAGENT_AUTOSTART=1`, watches the owned child every 10 s, restarts with exponential backoff 2 s→60 s and stops after five consecutive attempts; it never adopts a listener it does not own |
+| Budget reset | a successful restart resets the attempt counter; a healthy child clears it on the next tick |
+
+Live evidence:
+
+```
+STUDIO Studio agent connections require a sessionId starting with 'studio-'.
+status after spawn: CORE_READY
+killing core pid=17768
+new core pid=17780 status=CORE_READY
+watchdog restarted: True
+[Core-Watchdog] restart attempt 1 in 2000ms
+[Core-Watchdog] Core restarted.
+```
+
+`cargo test`: 124 passing, warning-free.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
