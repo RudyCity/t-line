@@ -199,7 +199,8 @@ the gate reads the socket, not the header.
 | 12 | `/api/superagent/brain/*` read-only: metrics, sessions, files, storage, retention preview, file preview, artifact download (7 of 38) | done + live-tested against a synthetic Brain tree |
 | 13 | Brain tasks (9 routes) + task agent credentials (4 routes) | done + live-tested through the full lifecycle |
 | 14 | Brain resumable transfers (5 routes) | done + live-tested (begin/chunk/inspect/finish/abort) |
-| next | brain cleanup (2), publish (2), launch-recovery (2), annotate/import/jobs/projects/search/resume/memory-candidate (7), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
+| 15 | Brain scratch cleanup (2 routes) | done + live-tested (prepare/confirm, replay and fingerprint refusal) |
+| next | brain publish (2), launch-recovery (2), annotate/import/jobs/projects/search/resume/memory-candidate (7), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -497,3 +498,27 @@ inspect after abort: 404
 ```
 
 `cargo test`: 84 passing.
+
+## 24. Slice 15 — Brain scratch cleanup (2 routes)
+
+Two-step challenge flow with a one-time 60 s token bound to the scratch
+fingerprint:
+
+* `prepare` refuses while a delegated CLI job is active, scans `scratch/` and
+  records `{owner, sessionId, fingerprint, expiresAt, bytes}` in the gateway's
+  challenge store (expired entries are dropped on every prepare).
+* `confirm` removes the challenge **before** validating it, so a replay can never
+  succeed; it then re-acquires the session lock, re-checks delegation, rescans,
+  and refuses when the fingerprint changed since the preview.
+* Only `scratch/` is removed and recreated; `artifacts/`, `evidence/` and
+  `manifest.json` are never touched.
+
+Live evidence:
+
+```
+prepare: files=1 bytes=12 challengeLen=48
+confirm: {"success":true,"reclaimedBytes":12,"retained":["artifacts/","evidence/","manifest.json"]} [200]
+scratch emptied: True | artifacts kept: True
+replay: {"error":"Cleanup rejected; request a new preview."} [409]
+fingerprint change: {"error":"Cleanup rejected; request a new preview."} [409]
+```

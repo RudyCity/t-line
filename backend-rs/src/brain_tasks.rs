@@ -640,7 +640,7 @@ fn is_snapshot_name(name: &str) -> bool {
         && bytes[25..41].iter().all(|b| b.is_ascii_hexdigit())
 }
 
-fn active_delegation(root: &Path, dir: &Path) -> Result<bool, String> {
+pub(crate) fn active_delegation(root: &Path, dir: &Path) -> Result<bool, String> {
     let jobs_root = root.join("cli-bridge").join("delegations").join("jobs.d");
     brain::assert_safe(root, &jobs_root).map_err(|error| error.to_string())?;
     if !jobs_root.exists() {

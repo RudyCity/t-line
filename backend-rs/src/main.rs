@@ -8,6 +8,7 @@
 mod auth;
 mod assistant;
 mod brain;
+mod brain_cleanup;
 mod brain_credentials;
 mod brain_lock;
 mod brain_metrics;
@@ -56,6 +57,7 @@ pub struct AppState {
     pub sync_store: system::SyncStore,
     pub terminals: Arc<terminal::TerminalManager>,
     pub tunnels: tunnel::TunnelManager,
+    pub brain_challenges: brain_cleanup::ChallengeStore,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -234,6 +236,14 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/api/superagent/brain/sessions/{session_id}/transfers/{transfer_id}/finish",
             post(brain_transfer_routes::finish),
         )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/cleanup/prepare",
+            post(brain_cleanup::prepare),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/cleanup/confirm",
+            post(brain_cleanup::confirm),
+        )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
         .route(
@@ -300,6 +310,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         sync_store: system::SyncStore::new(auth::home_dir().join(".tline-sync.json")),
         terminals: Arc::new(terminal::TerminalManager::new()),
         tunnels: tunnel::TunnelManager::new(),
+        brain_challenges: Mutex::new(HashMap::new()),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);

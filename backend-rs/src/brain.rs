@@ -62,6 +62,9 @@ pub struct AreaScan {
     pub files: usize,
     pub bytes: u64,
     pub last_modified_at: Option<String>,
+    /// Content fingerprint used by cleanup previews; never serialized.
+    #[serde(skip)]
+    pub fingerprint: String,
 }
 
 pub fn config_root() -> PathBuf {
@@ -423,6 +426,7 @@ pub fn scan_area(dir: &Path, area: &str) -> Result<AreaScan, BrainError> {
         files: count,
         bytes,
         last_modified_at: latest.map(system_time_iso),
+        fingerprint: hex(&hasher.finalize()),
     })
 }
 
@@ -466,8 +470,16 @@ fn walk_scan(
                 if latest.map(|current| modified > current).unwrap_or(true) {
                     *latest = Some(modified);
                 }
+                let stamp = modified
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|value| value.as_nanos())
+                    .unwrap_or(0);
+                hasher.update(
+                    format!("{}:{}:{stamp}\n", path.to_string_lossy(), metadata.len()).as_bytes(),
+                );
+            } else {
+                hasher.update(format!("{}:{}\n", path.to_string_lossy(), metadata.len()).as_bytes());
             }
-            hasher.update(format!("{}:{}\n", path.to_string_lossy(), metadata.len()).as_bytes());
         } else {
             return Err(BrainError::Unavailable);
         }
