@@ -201,7 +201,8 @@ the gate reads the socket, not the header.
 | 14 | Brain resumable transfers (5 routes) | done + live-tested (begin/chunk/inspect/finish/abort) |
 | 15 | Brain scratch cleanup (2 routes) | done + live-tested (prepare/confirm, replay and fingerprint refusal) |
 | 16 | Brain index surface (5 routes): annotate, search, resume context, RMemory candidate, binary import | done + live-tested including tamper exclusion |
-| next | brain publish (2), launch-recovery (2), jobs (1), projects (1), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
+| 17 | Brain publish (2), projects (1), persisted jobs (1) | done + live-tested |
+| next | brain launch-recovery (2), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -555,3 +556,28 @@ A route-level bug was caught here: `search` was declared with an unused
 `Wrong number of path arguments for Path`. Fixed and re-verified.
 
 `cargo test`: 88 passing.
+
+## 26. Slice 17 — Brain publish, projects and jobs (4 routes)
+
+| Route | Behaviour |
+|:--|:--|
+| `POST .../publish/prepare` | destination must sit under a project that is enabled (`type: local`) in SuperAgent's registry **and** registered as a T-Line workspace; artifact must be a regular `artifacts/` file; existing destination refused; hash and size pinned in a one-time challenge |
+| `POST .../publish/confirm` | challenge consumed before validation, project re-authorized, root and artifact re-checked byte-for-byte, `create_new` write with fsync |
+| `GET /projects` | registry schema 1, enabled local projects authorized against the T-Line workspace registry, `{id,name}`, max 100 |
+| `GET .../jobs` | scans `cli-bridge/delegations/jobs.d`, latest committed snapshot per shard whose cwd is inside this session's scratch, max 50 |
+
+Shared challenge store extracted to `brain_challenge.rs` so cleanup and publish
+use the same one-time, expiring entry type.
+
+Live evidence:
+
+```
+projects: {"projects":[{"id":"proj-1","name":"Demo"}]}
+jobs:     {"jobs":[{"jobId":"clj_1_abcdef12","cli":"codex","status":"running",...}],...}
+prepare:  dest=docs/report.txt bytes=10 sha=56b2edde
+confirm:  {"success":true,"destinationPath":"docs/report.txt","bytes":10,"sha256":"56b2edde..."} [200]
+published: True
+republish prepare: 409 | confirm after tamper: 409 | unauthorized project: 409
+```
+
+`cargo test`: 90 passing.

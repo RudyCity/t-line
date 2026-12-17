@@ -4,8 +4,7 @@
 //! challenge pinned to the scratch fingerprint, refused while a delegated job is
 //! active, and never touching `artifacts/`, `evidence/` or the manifest.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
@@ -14,6 +13,7 @@ use axum::Json;
 use serde_json::{json, Value};
 
 use crate::brain;
+use crate::brain_challenge::{self, Challenge, ChallengeAction, Store};
 use crate::brain_lock::BrainSessionLock;
 use crate::brain_tasks;
 use crate::AppState;
@@ -21,25 +21,8 @@ use crate::AppState;
 pub const CHALLENGE_TTL_MS: u64 = 60_000;
 const OWNER: &str = "local-cli";
 
-pub struct CleanupChallenge {
-    pub owner: String,
-    pub session_id: String,
-    pub fingerprint: String,
-    pub expires_at: u64,
-    pub bytes: u64,
-}
-
-pub type ChallengeStore = Mutex<HashMap<String, CleanupChallenge>>;
-
 fn error(status: StatusCode, message: &str) -> Response {
     (status, Json(json!({ "error": message }))).into_response()
-}
-
-fn random_challenge() -> String {
-    use ring::rand::{SecureRandom, SystemRandom};
-    let mut buffer = [0u8; 24];
-    let _ = SystemRandom::new().fill(&mut buffer);
-    buffer.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 pub async fn prepare(
@@ -66,21 +49,19 @@ pub async fn prepare(
         return error(StatusCode::CONFLICT, "Unable to prepare Brain cleanup.");
     };
 
-    let challenge = random_challenge();
     let expires_at = brain::now_millis() + CHALLENGE_TTL_MS;
-
-    let mut store = app.brain_challenges.lock().expect("challenge store");
-    // Drop expired entries while we hold the store.
-    let now = brain::now_millis();
-    store.retain(|_, entry| entry.expires_at > now);
-    store.insert(
-        challenge.clone(),
-        CleanupChallenge {
+    let challenge = brain_challenge::issue(
+        &app.brain_challenges,
+        Challenge {
+            action: ChallengeAction::CleanScratch,
             owner: OWNER.to_string(),
             session_id: session_id.clone(),
             fingerprint: scratch.fingerprint.clone(),
             expires_at,
             bytes: scratch.bytes,
+            file_path: None,
+            destination_path: None,
+            project_root: None,
         },
     );
 
@@ -108,7 +89,7 @@ pub async fn confirm(
         .unwrap_or_default()
         .to_string();
 
-    if challenge.len() != 48 || !challenge.chars().all(|c| c.is_ascii_hexdigit()) {
+    if !brain_challenge::is_challenge_id(&challenge) {
         return error(
             StatusCode::CONFLICT,
             "Cleanup rejected; request a new preview.",
@@ -116,11 +97,7 @@ pub async fn confirm(
     }
 
     // One-time: remove regardless of validation outcome.
-    let entry = app
-        .brain_challenges
-        .lock()
-        .expect("challenge store")
-        .remove(&challenge);
+    let entry = brain_challenge::take(&app.brain_challenges, &challenge);
 
     let Some(entry) = entry else {
         return error(
@@ -129,7 +106,8 @@ pub async fn confirm(
         );
     };
 
-    if entry.owner != OWNER
+    if entry.action != ChallengeAction::CleanScratch
+        || entry.owner != OWNER
         || entry.session_id != session_id
         || brain::now_millis() >= entry.expires_at
     {

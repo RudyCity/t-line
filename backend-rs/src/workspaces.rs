@@ -189,8 +189,35 @@ fn registry_path(app: &AppState) -> &Path {
     &app.auth.config_path
 }
 
-fn load_registry(app: &AppState) -> Vec<WorkspaceConfig> {
+pub(crate) fn load_registry(app: &AppState) -> Vec<WorkspaceConfig> {
     workspaces_from_config(&read_config_document(registry_path(app)))
+}
+
+/// Canonical local directory identity used for workspace authorization.
+fn canonical_local(path: &Path) -> Option<String> {
+    let real = fs::canonicalize(path).ok()?;
+    if !real.is_dir() {
+        return None;
+    }
+    let value = real.to_string_lossy().to_string();
+    Some(if cfg!(windows) {
+        value.to_ascii_lowercase()
+    } else {
+        value
+    })
+}
+
+/// `isRegisteredStudioWorkspace`: a path is trusted only when it is a directory
+/// and it matches a registered T-Line workspace after canonicalization.
+pub(crate) fn is_registered_workspace(app: &AppState, requested: &Path) -> bool {
+    let Some(wanted) = canonical_local(requested) else {
+        return false;
+    };
+
+    load_registry(app)
+        .iter()
+        .filter_map(|entry| canonical_local(Path::new(&entry.path)))
+        .any(|registered| registered == wanted)
 }
 
 pub(crate) fn error_response(status: StatusCode, message: &str) -> Response {

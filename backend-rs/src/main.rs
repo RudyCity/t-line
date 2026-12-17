@@ -8,12 +8,15 @@
 mod auth;
 mod assistant;
 mod brain;
+mod brain_challenge;
 mod brain_cleanup;
 mod brain_credentials;
+mod brain_browse_routes;
 mod brain_index;
 mod brain_index_routes;
 mod brain_lock;
 mod brain_metrics;
+mod brain_publish;
 mod brain_routes;
 mod brain_task_routes;
 mod brain_tasks;
@@ -59,7 +62,7 @@ pub struct AppState {
     pub sync_store: system::SyncStore,
     pub terminals: Arc<terminal::TerminalManager>,
     pub tunnels: tunnel::TunnelManager,
-    pub brain_challenges: brain_cleanup::ChallengeStore,
+    pub brain_challenges: brain_challenge::Store,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -265,6 +268,19 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/brain/sessions/{session_id}/artifacts/import",
             post(brain_index_routes::import),
+        )
+        .route("/api/superagent/brain/projects", get(brain_browse_routes::projects))
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/jobs",
+            get(brain_browse_routes::jobs),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/publish/prepare",
+            post(brain_publish::prepare),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/publish/confirm",
+            post(brain_publish::confirm),
         )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))
