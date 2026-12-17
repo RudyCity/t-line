@@ -192,7 +192,8 @@ the gate reads the socket, not the header.
 | 5 | `/api/fs/*` (9): list, explore, read (BOM/UTF-16 heuristics), raw (stream + MIME), write, delete, create, rename, open-explorer | done + live-tested; `ssh://` returns 501 explicitly |
 | 6 | `/api/assistant/approvals`, `/agent-timeline`, `/turns`, `/turns/recover` | done + live-tested against a stub Core |
 | 7 | `/api/worktrees/add\|remove`, `/api/system/stats`, `/api/system/version`, `/api/sync/state` (GET+POST), `/api/terminal/shells/availability` | done + live-tested |
-| next | `brain` (38), terminal PTY + WS, tunnel, preview/studio proxies, ACP, checkpoints, agent-stream SSE, SSH remote fs | pending |
+| 8 | PTY sessions + `/terminal` WebSocket multiplexer + `/api/terminals/active` | done + live-tested (create, echo, resize, close, re-attach replay) |
+| next | `brain` (38), tunnel, preview/studio proxies, ACP, checkpoints, agent-stream SSE, SSH remote fs | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -296,3 +297,29 @@ Live evidence: `{"version":"1.3.869"}`, `{"cmd":true,"gitbash":true,"powershell"
 (`add success=True exists=True`, `remove success=True gone=True`).
 
 `cargo test`: 58 passing.
+
+## 17. Slice 8 — terminal PTY + WebSocket (implemented)
+
+The riskiest surface, ported on `portable-pty` (ConPTY on Windows):
+
+| Piece | Behaviour |
+|:--|:--|
+| Shell selection | `custom:<path>`, `gitbash`/`bash`, `cmd`, `wsl`, default PowerShell - same alias table as `createTerminal` |
+| Session | pty master, writer, child, rolling 200 KB replay buffer trimmed at a newline boundary |
+| Output | reader thread coalesces chunks on an 8 ms window, then fans out `{type:"data"}` to subscribers |
+| Protocol | `init` (create or re-attach + resize), `data`, `resize` (`resize_broadcast`), `close`, `suspend`, `prewarm`; emits `pid`, `data`, `exit`, `replay` (`isViewport`/`isScrollback`), `re-attached` |
+| Auth | loopback socket allowed (matching `verifySocketToken`), remote requires a bearer token from query or the `tline-bearer` subprotocol; the local bypass token is refused remotely |
+
+Live evidence over a real socket:
+
+```
+PASS pty pid=8260 echoed WS_MARKER_OK        (init -> pid -> data -> resize -> close)
+[]                                            (/api/terminals/active after close)
+PASS reattach replay=true reAttached=true     (socket dropped, session kept, buffer replayed)
+```
+
+`cargo test`: 60 passing, including a PTY test that spawns a real shell and
+waits for a marker in the output buffer.
+
+Not yet ported from this family: `getActiveProcessesForPid` / terminal polling
+(used for the "running process" badge) and the SSH terminal branch.

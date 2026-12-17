@@ -10,7 +10,7 @@ name = "tline-backend-rs"
 path = "src/main.rs"
 
 [dependencies]
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.6", features = ["cors", "trace"] }
 serde = { version = "1", features = ["derive"] }
@@ -20,6 +20,7 @@ bcrypt = "0.17"
 base64 = "0.22"
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 ring = "0.17"
+portable-pty = "0.8"
 tokio-util = { version = "0.7", features = ["io"] }
 sysinfo = "0.30"
 thiserror = "2"

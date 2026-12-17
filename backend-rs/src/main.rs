@@ -16,6 +16,8 @@ mod proxy;
 mod query;
 mod routes;
 mod system;
+mod terminal;
+mod terminal_ws;
 mod upstream;
 mod workspaces;
 mod worktrees;
@@ -39,6 +41,7 @@ pub struct AppState {
     pub upstream: upstream::UpstreamClient,
     pub workspace_info_cache: Mutex<HashMap<String, (Instant, git::WorkspaceInfo)>>,
     pub sync_store: system::SyncStore,
+    pub terminals: Arc<terminal::TerminalManager>,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
@@ -91,6 +94,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/api/terminal/shells/availability",
             get(system::shells_availability),
         )
+        .route("/api/terminals/active", get(terminals_active))
         .route(
             "/api/assistant/turns/recover",
             post(assistant::assistant_turns_recover),
@@ -103,6 +107,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
     let public = Router::new()
         .route("/api/health", get(routes::health))
         .route("/api/system/version", get(system::version))
+        .route("/terminal", get(terminal_ws::upgrade))
         .route("/api/auth/setup-status", get(routes::setup_status))
         .route("/api/desktop/identity", get(identity::desktop_identity))
         .route("/api/auth/login", post(routes::login));
@@ -112,6 +117,13 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .layer(CorsLayer::permissive())
         .with_state(state)
+}
+
+/// `GET /api/terminals/active` - session summaries for the desktop UI.
+async fn terminals_active(
+    axum::extract::State(state): axum::extract::State<Arc<AppState>>,
+) -> axum::Json<serde_json::Value> {
+    axum::Json(serde_json::json!(state.terminals.list()))
 }
 
 #[tokio::main]
@@ -140,6 +152,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         upstream: upstream::UpstreamClient::new(upstream::core_port()),
         workspace_info_cache: Mutex::new(HashMap::new()),
         sync_store: system::SyncStore::new(auth::home_dir().join(".tline-sync.json")),
+        terminals: Arc::new(terminal::TerminalManager::new()),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);
