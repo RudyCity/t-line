@@ -588,12 +588,23 @@ mod tests {
 
     #[test]
     fn primary_refuses_staging_profile_and_bad_targets() {
+        // Build the profile from the real temp root: a literal "C:/..." path is
+        // only absolute on Windows, so the staging guard would not see it on
+        // Linux and the assertion would silently fail there.
+        let stage_root = std::env::temp_dir().join("tline-primary-stage");
+        let staging_profile = stage_root.join("profile");
+        let profile = staging_profile.to_str().expect("utf-8 staging profile");
+
         assert!(resolve_runtime_target(
-            env(&[("SUPERAGENT_CONFIG_DIR", "C:/stage/profile")]),
-            Path::new("C:/stage")
+            env(&[("SUPERAGENT_CONFIG_DIR", profile)]),
+            &stage_root
         )
         .is_err());
-        assert!(resolve_runtime_target(env(&[("TLINE_SUPERAGENT_RUNTIME", "bogus")]), Path::new("C:/stage")).is_err());
+        assert!(resolve_runtime_target(
+            env(&[("TLINE_SUPERAGENT_RUNTIME", "bogus")]),
+            &stage_root
+        )
+        .is_err());
     }
 
     #[test]
