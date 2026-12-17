@@ -45,9 +45,8 @@ export function useSuperAgentConfig({
   agentMode,
   setMessages,
   ws,
-  sessionId,
 }: SuperAgentConfigDeps): SuperAgentConfig {
-  const withSession = (path: string) => sessionId ? path + (path.includes('?') ? '&' : '?') + 'sessionId=' + encodeURIComponent(sessionId) : path;
+  const withSession = (path: string) => sessionId ? `${path}${path.includes('?') ? '&' : '?'}sessionId=${encodeURIComponent(sessionId)}` : path;
   // ACP Execution Core Engine state (preserves unified single-thread chat session)
   const [acpEngine, setAcpEngine] = useState<string>(() => {
     return localStorage.getItem('tline_acp_engine') || 'superagent';

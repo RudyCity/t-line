@@ -93,7 +93,7 @@ Identify the exact file, line range, or async timing window where the invariant 
 Validate with empirical evidence (exact error line, type violation, or execution trace).
 
 ### Pass 5: Minimalist Fix & Invariant Guarding
-Apply the fix following `pragmatic-minimalism`:
+Apply the fix following the minimalist principle:
 1. Fix the root cause at the collision node.
 2. Add a defensive guard or fallback mechanism to prevent regression.
 3. Validate by compiling, building, or testing.

@@ -296,7 +296,7 @@ export function getCleanUserText(rawText: string): string {
   text = text.replace(/^PS\s+[a-zA-Z]:\\[^\s]+\s*(➔|->)?\s*/gi, '').trim();
   text = text.replace(/^\[First:.*?\]\s*(→|➔)\s*\[Last:\s*/gi, '').trim();
 
-  // Strip slash commands at the start of prompt (e.g. /non-linear-debugging /pragmatic-minimalism)
+  // Strip slash commands at the start of prompt (e.g. /non-linear-debugging)
   text = text.replace(/^(\/[a-zA-Z0-9_-]+\s*)+/g, '').trim();
 
   return text;

@@ -7,7 +7,6 @@ import { SuperAgentTeamBoard } from '../SuperAgentTeamBoard';
 import { getAuthHeader } from '../SuperAgentConsoleUtils';
 import type { PendingPermission } from '../SuperAgentInteractiveCards';
 import type { SubAgentItem } from '../SubAgentTerminalModal';
-import type { AssistantTaskHandoff } from '../AssistantTaskDraftPanel';
 import type { SuperAgentMessage } from '../useSuperAgentSessions';
 
 export interface SuperAgentConsoleRightSidebarProps {
@@ -27,8 +26,6 @@ export interface SuperAgentConsoleRightSidebarProps {
   approvalFeedback: string;
   ws: WebSocket | null;
   approvalJump: number;
-  delegateHandoff: AssistantTaskHandoff | null;
-  setInput: React.Dispatch<React.SetStateAction<string>>;
   setSelectedSubagent: React.Dispatch<React.SetStateAction<SubAgentItem | null>>;
   handleSelectProc: (proc: any) => void;
   recentChangeList: RecentChangeItem[];
@@ -57,8 +54,6 @@ export function SuperAgentConsoleRightSidebar({
   approvalFeedback,
   ws,
   approvalJump,
-  delegateHandoff,
-  setInput,
   setSelectedSubagent,
   handleSelectProc,
   recentChangeList,
@@ -132,10 +127,6 @@ export function SuperAgentConsoleRightSidebar({
                         pendingPermission={pendingPermission} onPermissionDecision={handlePermissionDecision}
                         approvalSubmitting={approvalDispatch !== 'idle'} approvalFeedback={approvalFeedback}
                         connected={Boolean(ws && ws.readyState === WebSocket.OPEN)} approvalJump={approvalJump}
-                        handoff={delegateHandoff?.workspace === workspace && delegateHandoff?.sessionId === activeSessionId
-                          ? delegateHandoff : null}
-                        onDraftCreated={submitted => setInput(previous =>
-                          previous.trim() === submitted ? '' : previous)}
                         defaultOpen={true}
                         sidebarMode={true}
                       />

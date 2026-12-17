@@ -30,7 +30,7 @@ The 100 virtual minds are structured into 6 distinct functional committees:
 | **Team 3** | **Red Team & Adversarial Skeptics** | 20 Experts | Devil's advocates, security auditors, edge-case hunters, unhandled exception stress-testers, and assumption busters. |
 | **Team 4** | **Empirical & Runtime Data Validators** | 15 Experts | Reality grounders, log analysis, type checks, runtime benchmarking, and empirical evidence verifiers. |
 | **Team 5** | **Synthesis & Consensus Council** | 10 Experts | Master integrators, trade-off negotiators, conflict resolution, and final consensus builders. |
-| **Team 6** | **Lean Execution & Pragmatism Ops** | 10 Experts | Complexity reduction, `pragmatic-minimalism` guardians, and actionable execution planning. |
+| **Team 6** | **Lean Execution & Pragmatism Ops** | 10 Experts | Complexity reduction and actionable execution planning. |
 
 ---
 
@@ -65,7 +65,7 @@ The agent executes 5 dense, sequential cognitive phases within a single reasonin
 ### Phase 3: Adversarial Red Teaming & Stress Testing
 - Team 3 (Red Team) attacks Phase 2 proposals with critical scrutiny and worst-case scenarios:
   - *"How does this perform under high concurrency or race conditions?"*
-  - *"Does this approach introduce unnecessary complexity violating `pragmatic-minimalism`?"*
+  - *"Does this approach introduce unnecessary complexity?"*
   - *"What edge cases were missed by Teams 1 & 2?"*
 - Team 4 (Empirical Validators) verifies facts against codebase logs, types, and runtime constraints to ensure critiques are grounded in empirical evidence.
 

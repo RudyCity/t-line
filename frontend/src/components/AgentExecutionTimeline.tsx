@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bot, ChevronDown, ChevronRight, Clock, Copy,
-  ShieldAlert, Layers3 } from 'lucide-react';
+  ShieldAlert } from 'lucide-react';
 import { PermissionCard, type PendingPermission } from './SuperAgentInteractiveCards';
 import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
 import { useContextMenu, openContextMenuFromKeyboard } from './ui/useContextMenu';
 import { announceCopied, copyTextToClipboard } from '../utils/clipboard';
 import type { SubAgentItem } from './SubAgentTerminalModal';
 import type { ConsoleMessage } from './SuperAgentMessageItem';
-import type { AssistantDraftTask, AssistantTaskTransitionEvent } from './AssistantTaskDraftApi';
 import type { CoreAgentTimelineEvent } from './CoreAgentTimelineApi';
 
 type AgentEntry = { id: string; title: string; subtitle: string; state: string;
-  events: TimelineStep[]; kind: 'main' | 'subagent' | 'task'; parent?: string };
+  events: TimelineStep[]; kind: 'main' | 'subagent'; parent?: string };
 export type TimelineStep = { id: string; label: string; detail?: string; timestamp?: number;
   callId?: string; durationMs?: number;
   state: 'waiting' | 'running' | 'completed' | 'failed' | 'review' | 'info' };
@@ -42,9 +41,7 @@ function statusState(raw: string): TimelineStep['state'] {
 }
 export function buildAgentTimeline(
   messages: readonly ConsoleMessage[], subagents: readonly SubAgentItem[],
-  drafts: readonly AssistantDraftTask[], pendingPermission: PendingPermission | null,
-  unverifiedTaskIds: readonly string[] = [],
-  taskEvents: readonly AssistantTaskTransitionEvent[] = [],
+  pendingPermission: PendingPermission | null,
   coreEvents: readonly CoreAgentTimelineEvent[] = [],
 ): AgentEntry[] {
   const tools = messages.filter(m => m.role === 'tool');
@@ -146,54 +143,27 @@ export function buildAgentTimeline(
       })),
     });
   }
-  const unverified = new Set(unverifiedTaskIds);
-  for (const task of drafts.slice(0, 60)) {
-    const status = unverified.has(task.taskId) ? 'reconcile_required' : task.status;
-    const created = validTime(task.createdAt);
-    const updated = validTime(task.updatedAt);
-    const journal = taskEvents.filter(ev => ev.taskId === task.taskId).sort((a, b) => a.seq - b.seq);
-    const events: TimelineStep[] = journal.length ? journal.map(ev => ({
-      id: 'journal-' + ev.seq,
-      label: ev.status === 'queued' ? 'Task queued' : 'Transition: ' + (stateLabel[ev.status] || ev.status),
-      detail: 'Recorded by Core · revision ' + ev.revision,
-      timestamp: validTime(ev.at), state: statusState(ev.status),
-    })) : [{ id: 'draft', label: 'Task created', timestamp: created, state: 'completed' }];
-    if (unverified.has(task.taskId)) {
-      events.push({ id: 'unverified', label: 'Running worker not verified',
-        detail: 'Review before reconciliation; no tool calls will be replayed', state: 'review' });
-    } else if (journal.length === 0 && (status !== 'queued' || (created && updated && updated !== created))) {
-      events.push({ id: 'status', label: 'Latest observed status: ' + (stateLabel[status] || status),
-        detail: 'Snapshot state, not a reconstructed execution history',
-        timestamp: updated, state: statusState(status) });
-    }
-    agents.push({ id: 'task:' + task.taskId, kind: 'task', title: task.title,
-      subtitle: (task.domain || 'analysis') + ' · ' + task.taskId.slice(0, 8),
-      state: status, events });
-  }
   return agents;
 }
 
-export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPermission,
-  unverifiedTaskIds, taskEvents, coreEvents, onPermissionDecision, connected = true,
-  approvalSubmitting = false, approvalFeedback = '', onTaskControl, onOpenTaskPanel, taskControlBusy = false }: {
+export function AgentExecutionTimeline({ messages, subagents, pendingPermission,
+  coreEvents, onPermissionDecision, connected = true,
+  approvalSubmitting = false, approvalFeedback = '' }: {
   messages: readonly ConsoleMessage[]; subagents: readonly SubAgentItem[];
-  drafts: readonly AssistantDraftTask[]; pendingPermission?: PendingPermission | null;
-  unverifiedTaskIds?: readonly string[]; taskEvents?: readonly AssistantTaskTransitionEvent[];
+  pendingPermission?: PendingPermission | null;
   coreEvents?: readonly CoreAgentTimelineEvent[];
   onPermissionDecision?: (decision: boolean | 'session' | 'always') => void;
   connected?: boolean; approvalSubmitting?: boolean; approvalFeedback?: string;
-  onTaskControl?: (task: AssistantDraftTask, action: 'cancel' | 'reconcile') => void;
-  onOpenTaskPanel?: () => void; taskControlBusy?: boolean;
 }) {
   const [selected, setSelected] = useState('main');
   const [showAll, setShowAll] = useState(false);
   const stepMenu = useContextMenu<TimelineStep>();
   const [search, setSearch] = useState('');
-  const [kindFilter, setKindFilter] = useState<'all'|'main'|'subagent'|'task'>('all');
+  const [kindFilter, setKindFilter] = useState<'all'|'main'|'subagent'>('all');
   const [statusFilter, setStatusFilter] = useState<'all'|'active'|'review'|'completed'|'failed'>('all');
-  const agents = useMemo(() => buildAgentTimeline(messages, subagents, drafts,
-    pendingPermission || null, unverifiedTaskIds || [], taskEvents || [], coreEvents || []),
-  [messages, subagents, drafts, pendingPermission, unverifiedTaskIds, taskEvents, coreEvents]);
+  const agents = useMemo(() => buildAgentTimeline(messages, subagents,
+    pendingPermission || null, coreEvents || []),
+  [messages, subagents, pendingPermission, coreEvents]);
   useEffect(() => { if (!agents.some(a => a.id === selected)) setSelected('main'); },
     [agents, selected]);
   useEffect(() => { if (pendingPermission) setSelected('main'); },
@@ -212,7 +182,6 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
     return searchable && accepted && (kindFilter === 'all' || a.kind === kindFilter);
   });
   const displayed = showAll ? focus.events : focus.events.slice(-30);
-  const selectedTask = drafts.find(task => focus.id === 'task:' + task.taskId);
 
   const formatStepTimestamp = (step: TimelineStep) =>
     step.timestamp ? new Date(step.timestamp).toISOString() : '';
@@ -256,9 +225,6 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
       },
     },
   ];
-  const canCancel = selectedTask && ['queued','running','planning'].includes(selectedTask.status);
-  const canReconcile = selectedTask && (selectedTask.status === 'interrupted' ||
-    (unverifiedTaskIds || []).includes(selectedTask.taskId));
   const recordedTools = (coreEvents || []).filter(event => event.kind === 'tool_end').length;
   const starts = new Map((coreEvents || []).filter(e => e.kind === 'tool_start' && e.callId)
     .map(e => [e.actor + ':' + e.callId, e.at]));
@@ -303,7 +269,7 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
             onChange={e => setKindFilter(e.target.value as typeof kindFilter)}
             className="rounded-md border border-[var(--r-ui-color-border-subtle)] bg-[var(--r-ui-color-canvas)] px-2 py-1 text-xs text-[var(--r-ui-color-text-secondary)] focus:outline-none focus:border-sky-500/50">
             <option value="all">All sources</option><option value="main">Main</option>
-            <option value="subagent">Subagents</option><option value="task">Tasks</option>
+            <option value="subagent">Subagents</option>
           </select>
           <select aria-label="Agent status filter" value={statusFilter}
             onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}
@@ -333,7 +299,7 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
                     : 'border-[var(--r-ui-color-border-subtle)] bg-[var(--r-ui-color-surface)] text-[var(--r-ui-color-text-secondary)] hover:bg-[var(--r-ui-color-surface-elevated)] hover:text-[var(--r-ui-color-text-primary)]')}>
                 <div className={'flex items-center gap-1.5 ' + (agent.parent ? 'pl-3' : '')}>
                   {agent.parent && <span aria-hidden="true" className="text-[var(--r-ui-color-text-tertiary)]">↳</span>}
-                  {agent.kind === 'task' ? <Layers3 size={13} className="shrink-0 text-amber-400"/> : <Bot size={13} className="shrink-0 text-sky-400"/>}
+                  <Bot size={13} className="shrink-0 text-sky-400"/>
                   <span className="min-w-0 flex-1 truncate text-[11px] font-medium" title={agent.title}>{agent.title}</span>
                 </div>
                 <div className="mt-0.5 text-[10px] text-[var(--r-ui-color-text-tertiary)] capitalize truncate">
@@ -391,28 +357,6 @@ export function AgentExecutionTimeline({ messages, subagents, drafts, pendingPer
               {showAll ? <ChevronDown size={12}/> : <ChevronRight size={12}/>}
               {showAll ? 'Show recent steps' : 'Show all recorded steps'}
             </button>}
-            {selectedTask && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--r-ui-color-border-subtle)] pt-2">
-                {canCancel && <button type="button" disabled={taskControlBusy || !onTaskControl}
-                  onClick={() => onTaskControl?.(selectedTask, 'cancel')}
-                  className="rounded border border-amber-500/40 px-2 py-1 text-xs text-amber-400 hover:bg-amber-500/10 disabled:opacity-40 transition cursor-pointer">
-                  Request cancel
-                </button>}
-                {canReconcile && <button type="button" disabled={taskControlBusy || !onTaskControl}
-                  onClick={() => onTaskControl?.(selectedTask, 'reconcile')}
-                  className="rounded border border-[var(--r-ui-color-border-standard)] px-2 py-1 text-xs text-[var(--r-ui-color-text-secondary)] hover:text-[var(--r-ui-color-text-primary)] disabled:opacity-40 transition cursor-pointer">
-                  Reconcile orphan
-                </button>}
-                <button type="button" onClick={onOpenTaskPanel}
-                  disabled={!onOpenTaskPanel}
-                  className="rounded border border-[var(--r-ui-color-border-standard)] px-2 py-1 text-xs text-[var(--r-ui-color-text-secondary)] hover:text-[var(--r-ui-color-text-primary)] disabled:opacity-40 transition cursor-pointer">
-                  Review task actions
-                </button>
-                <p className="w-full text-[9px] text-[var(--r-ui-color-text-tertiary)] mt-1 leading-normal">
-                  Running workers cannot be paused or resumed without a verified execution checkpoint.
-                </p>
-              </div>
-            )}
             {focus.id === 'main' && pendingPermission && (
               <div className="mt-2.5 border-t border-[var(--r-ui-color-border-subtle)] pt-2">
                 {connected && onPermissionDecision ? (

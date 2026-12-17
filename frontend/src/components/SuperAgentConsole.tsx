@@ -14,10 +14,8 @@ import { useSuperAgentSessions } from './useSuperAgentSessions';
 import { useSidebarResize } from './useSidebarResize';
 import { getAuthHeader, handleAgentEventPayload, fetchCliPromptHistory } from './SuperAgentConsoleUtils';
 import { CoreEventIdDedupe, readCoreEventId } from './coreEventIdDedupe';
-import { type AssistantTaskHandoff } from './AssistantTaskDraftPanel';
 import { type SubAgentItem } from './SubAgentTerminalModal';
 import { ActiveTasksBar, ChecklistTaskItem } from './ActiveTasksBar';
-import { getAssistantDrafts, getAssistantTaskStats, type AssistantDraftTask, type AssistantTaskStats } from './AssistantTaskDraftApi';
 import { type ProcessItem, type RecentChangeItem } from './SuperAgentSidebar';
 import { type SlashCommand } from './superAgent/SuperAgentCommands';
 import { canPollChecklist, reconcileSubagentSnapshot, selectSessionScopedAgents } from './superAgentMonitorState';
@@ -85,7 +83,6 @@ export function SuperAgentConsole({
   } = useSuperAgentSessions(workspace, isTurnActiveRef);
 
   const [input, setInput] = useSessionComposerDraft(workspace, activeSessionId);
-  const [delegateHandoff, setDelegateHandoff] = useState<AssistantTaskHandoff | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     isTurnActiveRef.current = loading;
@@ -161,8 +158,6 @@ export function SuperAgentConsole({
   const [procList, setProcList] = useState<ProcessItem[]>([]);
   const [recentChangeList, setRecentChangeList] = useState<RecentChangeItem[]>([]);
   const [bgTaskList, setBgTaskList] = useState<any[]>([]);
-  const [backgroundTasks, setBackgroundTasks] = useState<AssistantDraftTask[]>([]);
-  const [backgroundTaskStats, setBackgroundTaskStats] = useState<AssistantTaskStats | null>(null);
   const [browserInstanceList, setBrowserInstanceList] = useState<any[]>([]);
   const [checklistTasks, setChecklistTasks] = useState<ChecklistTaskItem[]>([]);
   // Session-scoped monitor state: never carry a previous chat's agents,
@@ -173,38 +168,8 @@ export function SuperAgentConsole({
     setProcList([]);
     setBgTaskList([]);
     setChecklistTasks([]);
-    setBackgroundTasks([]);
-    setBackgroundTaskStats(null);
   }, [workspace, activeSessionId]);
 
-  // Core background tasks pinned above the input; poll like the Activity tab,
-  // but never let a stale response repopulate a different session.
-  useEffect(() => {
-    if (!workspace || !activeSessionId) return;
-    const controller = new AbortController();
-    const refreshBackgroundTasks = async () => {
-      try {
-        const [drafts, stats] = await Promise.all([
-          getAssistantDrafts(workspace, activeSessionId, getAuthHeader, controller.signal, { limit: 20 }),
-          getAssistantTaskStats(workspace, activeSessionId, getAuthHeader, controller.signal),
-        ]);
-        if (controller.signal.aborted) return;
-        setBackgroundTasks(drafts.tasks ?? []);
-        setBackgroundTaskStats(stats.stats ?? null);
-      } catch {
-        // Keep the last known tasks; the Activity tab surfaces journal errors.
-      }
-    };
-    void refreshBackgroundTasks();
-    const timer = window.setInterval(() => { if (!document.hidden) void refreshBackgroundTasks(); }, 5000);
-    const onVisible = () => { if (!document.hidden) void refreshBackgroundTasks(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [workspace, activeSessionId]);
   const [selectedSubagent, setSelectedSubagent] = useState<SubAgentItem | null>(null);
   const [showSidebar, setShowSidebar] = useState<boolean>(() =>
     !(localStorage.getItem('tline-theme') || 'default').startsWith('calm-')
@@ -451,12 +416,6 @@ export function SuperAgentConsole({
     }
   }, [pendingPermission?.permissionId, approvalJump]);
 
-  useEffect(() => {
-    if (delegateHandoff && delegateHandoff.workspace === workspace && delegateHandoff.sessionId === activeSessionId) {
-      setShowSidebar(true);
-      handleSelectRightSidebarTab('activity');
-    }
-  }, [delegateHandoff, workspace, activeSessionId]);
   const bindingConflictHandledRef = useRef<Set<string>>(new Set());
   // Core rejected this chat because another workspace owns the ID. Retrying the
   // same pair cannot succeed, so recover once by opening a workspace-local chat.
@@ -895,9 +854,6 @@ export function SuperAgentConsole({
             subagents={timelineSubagents}
             procs={procList}
             checklistTasks={checklistTasks}
-            backgroundTasks={backgroundTasks}
-            backgroundStats={backgroundTaskStats}
-            onSelectBackgroundTask={() => { handleSelectRightSidebarTab('activity'); setShowSidebar(true); }}
             onSelectSubAgent={(sa) => setSelectedSubagent(sa)}
             onSelectProc={handleSelectProc}
           />
@@ -910,18 +866,6 @@ export function SuperAgentConsole({
               handleAbort={handleAbort}
               onCompactContext={handleCompactContext}
               compacting={compacting}
-              canDelegateAsTask={Boolean(workspace && activeSessionId &&
-                sessions.some(session => session.id === activeSessionId))}
-              onDelegateAsTask={() => {
-                if (!input.trim() || attachments.length || !workspace || !activeSessionId ||
-                    !sessions.some(session => session.id === activeSessionId)) return;
-                setDelegateHandoff(previous => ({
-                  id: (previous?.id ?? 0) + 1,
-                  text: input, workspace, sessionId: activeSessionId,
-                }));
-                setShowSidebar(true);
-                handleSelectRightSidebarTab('activity');
-              }}
               loading={loading}
               ws={ws}
               attachments={attachments}
@@ -971,8 +915,6 @@ export function SuperAgentConsole({
               approvalFeedback={approvalFeedback}
               ws={ws}
               approvalJump={approvalJump}
-              delegateHandoff={delegateHandoff}
-              setInput={setInput}
               setSelectedSubagent={setSelectedSubagent}
               handleSelectProc={handleSelectProc}
               recentChangeList={recentChangeList}
