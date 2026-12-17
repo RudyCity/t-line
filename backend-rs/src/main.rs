@@ -36,6 +36,7 @@ mod multimodal;
 mod orchestration;
 mod policy;
 mod policy_routes;
+mod plugin_routes;
 mod preview_proxy;
 mod proxy;
 mod query;
@@ -137,6 +138,14 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/motion/{*rest}",
             axum::routing::any(studio_proxy::proxy),
+        )
+        .route("/api/superagent/plugins", get(plugin_routes::list))
+        .route("/api/superagent/plugins/{id}", get(plugin_routes::detail))
+        .route("/api/superagent/plugins/{id}/logs", get(plugin_routes::logs))
+        .route("/api/superagent/plugins/{id}/ui", get(plugin_routes::ui))
+        .route(
+            "/api/superagent/plugins/{id}/action",
+            post(plugin_routes::action),
         )
         .route(
             "/api/workspaces",

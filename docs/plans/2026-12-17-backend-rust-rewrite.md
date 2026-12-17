@@ -1114,6 +1114,37 @@ trust hits:      1   (cached across all requests)
 
 `cargo test`: 126 passing.
 
+## 47. Slice 38 — plugin API bridge and module-level audit
+
+**Plugin gap.** `superAgentPluginRoutes.ts` was mounted at the router root and is
+not an Express path the route audit could see. `plugin_routes.rs` now ports all
+five routes on fixed Core paths:
+
+| Route | Behaviour |
+|:--|:--|
+| `GET /plugins` | Core `/api/plugins` (3 s); a failure or missing array returns `{success:false, plugins:[], staged:[], diagnostics:[]}` with HTTP 200 |
+| `GET /plugins/:id` | Core detail, 4 s, upstream status preserved |
+| `GET /plugins/:id/logs?lines=` | line count clamped to 1–400 (default 80) |
+| `GET /plugins/:id/ui` | blank id → 400, else Core UI metadata |
+| `POST /plugins/:id/action` | management action with the caller body, 6 s |
+
+**Module audit (80 archived modules).** Remaining known gaps after this slice:
+
+| Module | Gap |
+|:--|:--|
+| `sessionManager.ts` | `/sessions*` history is served from Core `/api/history*` with title/message transformation; the generic allowlist currently maps those paths to `/api/sessions`, which does not exist on Core |
+| `crashDiagnostics.ts` | no crash JSONL writer yet in the Rust backend |
+| `acpMcpProvisioner.ts` | no MCP provisioning for ACP engines |
+| `superAgentSessionLifecycle.ts` | init-ack readiness gating is simpler than the previous lifecycle manager |
+| `logRotation.ts` | backend log rotation not implemented |
+
+Covered by existing modules: preview transport (`securePreviewProxy` is a
+http-proxy wrapper whose behaviour lives in `preview_proxy.rs`), JSON limits
+(per-route caps), unified logger (tracing), SSH helpers (workspace fs handling),
+and policy/yolo/compaction routes.
+
+`cargo test`: 127 passing.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
