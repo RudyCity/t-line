@@ -207,7 +207,8 @@ the gate reads the socket, not the header.
 | 20 | security connections/rules/reset (3), browser open, SPA catch-all | done + live-tested |
 | 21 | preview proxy (proxy + helper + alias + event + purge) | done + live-tested; **route delta = 0 of 206** |
 | 22 | Tauri cutover wiring: runtime selection, binary/policy resolution, bundle resources, asset staging | done + spawn proven on 5779 |
-| next | packaged build verification (blocked on disk), delete `backend/`, release commit | pending |
+| 23 | Disk recovery + packaged build verification: release compile and NSIS installer built with the Rust backend bundled | done |
+| next | delete `backend/` (blocked by another agent's uncommitted backend changes), preview WS relay, release commit | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -691,6 +692,32 @@ dependency. The disk has ~1.6 GB free while the existing Tauri `target/` cache
 occupies 25.4 GB, so the bundle cannot be built or verified in this session
 without clearing that cache. Deleting `backend/` and the release commit are
 therefore deferred until the packaged app is verified.
+
+## 32. Slice 23 — packaged build verification
+
+Disk recovery: `desktop-tauri/src-tauri/target/debug/incremental` was 15.76 GB
+of pure cache and was deleted (dependency artifacts untouched), taking free space
+from 1.66 GB to 13.89 GB and later 24.38 GB.
+
+Release verification, in order:
+
+1. `cargo build --release` for the Tauri crate: `Finished release ... in 7m 36s`,
+   `app.exe` 6 MB.
+2. Full bundling `tauri build --bundles nsis` with the frontend `beforeBuildCommand`
+   overridden (the frontend `tsc` currently fails on another agent's uncommitted
+   `useSuperAgentConfig.ts` work): `Finished 1 bundle at
+   target/release/bundle/nsis/t-line_1.3.869_x64-setup.exe`, 38.9 MB.
+3. Resource proof: `app.exe` contains the ASCII strings `tline-backend-rs` and
+   `gateway.rn`, i.e. the Rust backend binary and Rune policy are part of the
+   bundle.
+
+Remaining cutover work is now blocked on repository state, not on code:
+
+* `backend/src/superAgentRoutes.ts` is modified and `backend/src/assistantTaskProxy.ts`
+  is deleted by another agent and uncommitted. Deleting `backend/` now would
+  destroy that work, so the cutover deletion must wait for it to land.
+* `CHANGELOG.md` carries the same uncommitted changes, so the release entry and
+  version bump cannot be staged without dragging unrelated edits along.
 
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
