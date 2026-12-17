@@ -31,41 +31,39 @@ function assertSame(source, target, label) {
   return a;
 }
 
+/**
+ * Mirror the packaged resource layout for `--no-bundle` release builds so a raw
+ * `app.exe` can resolve its Rust backend the same way an installed app does.
+ */
 function stageNoBundleResources(root, releaseDir = path.join(root, "desktop-tauri", "src-tauri", "target", "release")) {
   const desktop = path.join(root, "desktop-tauri");
-  const stagedBackend = path.join(desktop, "backend");
-  const stagedBun = path.join(desktop, "bun-runtime");
-  const destinationBackend = path.join(releaseDir, "_up_", "backend");
-  const destinationBun = path.join(releaseDir, "bun-runtime");
+  const stagedRust = path.join(desktop, "backend-rs");
+  const destinationRust = path.join(releaseDir, "_up_", "backend-rs");
+  const binaryName = process.platform === "win32" ? "tline-backend-rs.exe" : "tline-backend-rs";
 
-  requireFile(path.join(stagedBackend, "dist", "server.js"), "staged backend server");
-  requireFile(path.join(stagedBackend, "dist", "backendIdentity.js"), "staged backend identity");
-  requireFile(path.join(stagedBun, process.platform === "win32" ? "bun.exe" : "bun"), "staged Bun runtime");
+  requireFile(path.join(stagedRust, binaryName), "staged Rust backend binary");
+  requireFile(path.join(stagedRust, "policies", "gateway.rn"), "staged Rust gateway policy");
 
-  replaceTree(stagedBackend, destinationBackend);
-  replaceTree(stagedBun, destinationBun);
+  replaceTree(stagedRust, destinationRust);
 
   const evidence = {
-    serverSha256: assertSame(
-      path.join(stagedBackend, "dist", "server.js"),
-      path.join(destinationBackend, "dist", "server.js"),
-      "backend server"
+    binarySha256: assertSame(
+      path.join(stagedRust, binaryName),
+      path.join(destinationRust, binaryName),
+      "Rust backend binary"
     ),
-    identitySha256: assertSame(
-      path.join(stagedBackend, "dist", "backendIdentity.js"),
-      path.join(destinationBackend, "dist", "backendIdentity.js"),
-      "backend identity"
-    ),
-    bunSha256: assertSame(
-      path.join(stagedBun, process.platform === "win32" ? "bun.exe" : "bun"),
-      path.join(destinationBun, process.platform === "win32" ? "bun.exe" : "bun"),
-      "Bun runtime"
+    policySha256: assertSame(
+      path.join(stagedRust, "policies", "gateway.rn"),
+      path.join(destinationRust, "policies", "gateway.rn"),
+      "Rust gateway policy"
     ),
   };
-  const identityText = fs.readFileSync(path.join(destinationBackend, "dist", "backendIdentity.js"), "utf8");
+
+  const identityText = fs.readFileSync(path.join(destinationRust, binaryName)).toString("latin1");
   if (!identityText.includes("/desktop/identity") || !identityText.includes("tline-backend-v1")) {
     throw new Error("No-bundle backend identity endpoint missing after staging");
   }
+
   return evidence;
 }
 

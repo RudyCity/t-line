@@ -209,7 +209,8 @@ the gate reads the socket, not the header.
 | 22 | Tauri cutover wiring: runtime selection, binary/policy resolution, bundle resources, asset staging | done + spawn proven on 5779 |
 | 23 | Disk recovery + packaged build verification: release compile and NSIS installer built with the Rust backend bundled | done |
 | 24 | Preview proxy WebSocket relay (Vite HMR) + warning cleanup | done + live-tested |
-| next | delete `backend/` (blocked by another agent's uncommitted backend changes) and release commit | pending |
+| 25 | **Cutover**: `backend/` removed, Rust-only build pipeline, bundle re-verified, scripts updated | done |
+| next | release commit (version bump + CHANGELOG) | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -741,6 +742,49 @@ verified with a Bun WebSocket echo server on 4333 and a client connecting throug
 `ws://127.0.0.1:5780/api/preview-proxy/ws?target=...&tabId=...`.
 
 All compiler warnings in the crate are now cleared (98 tests, no warnings).
+
+## 34. Slice 25 — cutover
+
+Authorized by the operator after the blocking edits were preserved as
+`docs/audits/2026-12-17-pre-rust-cutover-wip.patch`.
+
+* `backend/` moved out of the repository (559 files archived under the user's
+  temp directory as well as in the patch) and its 124 tracked files deleted.
+* Build pipeline is Rust-only: root `workspaces` drops `backend`,
+  `build:backend` runs `cargo build --release`, `build:tauri` builds the Rust
+  backend before the frontend, and `test:backend` runs the crate tests.
+* `tauri.conf.json` keeps only the Rust resources; `copy-assets.js` now stages
+  just the frontend, the release binary and `policies/`, failing closed when the
+  binary is missing.
+* `stage-tauri-no-bundle-resources.cjs` mirrors the Rust layout into
+  `_up_/backend-rs/`, verifies hashes and checks the staged binary still contains
+  the `/desktop/identity` + `tline-backend-v1` contract.
+* `check-tauri-bundle.cjs` now inspects the NSIS archive for
+  `backend-rs/tline-backend-rs.exe` + `backend-rs/policies/gateway.rn`, compares
+  extracted bytes and starts the extracted backend on a loopback port with a
+  disposable home, requiring `/api/health` and a 401 for a remote-classified
+  request.
+* Obsolete Bun-specific scripts removed: `bun-backend-smoke.cjs`,
+  `bun-terminal-smoke.cjs`, `check-brain-runtime.cjs`, `check-brain-docs.cjs`.
+  File-length ratchet now covers `backend-rs/src/*.rs`.
+
+Verification after the cutover:
+
+```
+bun copy-assets.js            -> Rust binary + policy staged with SHA-256 evidence
+tauri build --bundles nsis    -> t-line_1.3.869_x64-setup.exe rebuilt (Rust-only resources)
+bun scripts/check-tauri-bundle.cjs
+  {"status":"pass","description":"NSIS extracted Rust backend started on loopback,
+   served /api/health and rejected a remote-classified request with 401"}
+cargo test (backend-rs)       -> 98 passed
+bun test scripts              -> 21 pass, 0 fail
+```
+
+Known external issue: `frontend/src/components/superAgent/useSuperAgentConfig.ts`
+still fails `tsc` because of the preserved, six-day-old WIP; the bundle above was
+built with the frontend build step overridden and the already-built `frontend/dist`.
+The file-length ratchet also reports stale `App.tsx`/`StudioTab.tsx` baselines
+from the same WIP; both are outside this rewrite.
 
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 

@@ -58,20 +58,14 @@ test("Tauri CLI wrapper normalizes CI to true on Windows without building", () =
   assert.equal(info.command.length, 3);
 });
 
-test("requires backend and native runtime in real NSIS archive listing", () => {
+test("requires the rust backend and rune policy in the real NSIS archive listing", () => {
   const valid = [
-    '2026-10-21 ....A _up_/backend/dist/server.js',
-    '2026-10-21 ....A _up_/backend/node_modules/http-proxy/package.json',
-    '2026-10-21 ....A _up_/backend/package.json',
-    '2026-10-21 ....A bun-runtime/bun.exe',
-    '2026-10-21 ....A bun-runtime/LICENSE.md',
+    '2026-10-21 ....A backend-rs/tline-backend-rs.exe',
+    '2026-10-21 ....A backend-rs/policies/gateway.rn',
   ].join(String.fromCharCode(10));
-  assert.deepEqual(inspectListing(valid), {
-    server: true, dependencies: true, manifest: true, bunRuntime: true, bunLicense: true,
-  });
-  assert.equal(inspectListing("2026-10-21 ....A app.exe").server, false);
-  assert.equal(inspectListing("2026-10-21 ....A app.exe").bunRuntime, false);
-  assert.equal(inspectListing("2026-10-21 ....A app.exe").bunLicense, false);
+  assert.deepEqual(inspectListing(valid), { binary: true, policy: true });
+  assert.equal(inspectListing("2026-10-21 ....A app.exe").binary, false);
+  assert.equal(inspectListing("2026-10-21 ....A app.exe").policy, false);
 });
 
 test("installer freshness gate detects rebuilt UI or modified frontend source", () => {

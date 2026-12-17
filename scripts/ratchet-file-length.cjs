@@ -6,7 +6,7 @@ const baselinesPath = path.join(root, 'frontend', 'src', 'components', '__tests_
 const HARD_LIMIT = 1000;
 const SOURCE_TREES = [
   { root: 'frontend/src', extensions: ['.ts', '.tsx'] },
-  { root: 'backend/src', extensions: ['.ts'] },
+  { root: 'backend-rs/src', extensions: ['.rs'] },
   { root: 'desktop-tauri/src-tauri/src', extensions: ['.rs'] },
 ];
 const checkOnly = process.argv.includes('--check');

@@ -7,7 +7,7 @@
     "frontendDist": "../../frontend/dist",
     "devUrl": "http://localhost:5773",
     "beforeDevCommand": "cargo build --manifest-path ../backend-rs/Cargo.toml && bun ../scripts/free-dev-ports.cjs && bun run copy-assets && bun --cwd ../frontend dev",
-    "beforeBuildCommand": "cargo build --release --manifest-path ../backend-rs/Cargo.toml && bun --cwd ../backend build && bun --cwd ../frontend build && bun run copy-assets"
+    "beforeBuildCommand": "cargo build --release --manifest-path ../backend-rs/Cargo.toml && bun --cwd ../frontend build && bun run copy-assets"
   },
   "app": {
     "withGlobalTauri": true,
@@ -45,12 +45,8 @@
     "shortDescription": "T-Line Workspace Manager",
     "longDescription": "T-Line is the desktop version of SuperAgent, an interactive AI coding assistant.",
     "resources": {
-      "../backend/dist/": "backend/dist/",
-      "../backend/node_modules/": "backend/node_modules/",
-      "../backend/package.json": "backend/package.json",
       "../backend-rs/tline-backend-rs.exe": "backend-rs/tline-backend-rs.exe",
-      "../backend-rs/policies/": "backend-rs/policies/",
-      "../bun-runtime/": "bun-runtime/"
+      "../backend-rs/policies/": "backend-rs/policies/"
     }
   },
   "plugins": {

@@ -6,39 +6,34 @@ const path = require("node:path");
 const { test } = require("node:test");
 const { stageNoBundleResources, sha256 } = require("./stage-tauri-no-bundle-resources.cjs");
 
-test("stages fresh no-bundle backend and runtime with exact hashes", () => {
+test("stages the fresh no-bundle rust backend and policy with exact hashes", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "tline-no-bundle-stage-"));
   try {
-    const backend = path.join(root, "desktop-tauri", "backend", "dist");
-    const bunRuntime = path.join(root, "desktop-tauri", "bun-runtime");
-    fs.mkdirSync(backend, { recursive: true });
-    fs.mkdirSync(bunRuntime, { recursive: true });
-    fs.writeFileSync(path.join(backend, "server.js"), "server-v2");
-    fs.writeFileSync(path.join(backend, "backendIdentity.js"), "router.get('/desktop/identity'); const p='tline-backend-v1';");
-    fs.writeFileSync(path.join(root, "desktop-tauri", "backend", "package.json"), "{}");
-    const bunName = process.platform === "win32" ? "bun.exe" : "bun";
-    fs.writeFileSync(path.join(bunRuntime, bunName), "bun-runtime");
+    const binaryName = process.platform === "win32" ? "tline-backend-rs.exe" : "tline-backend-rs";
+    const staged = path.join(root, "desktop-tauri", "backend-rs");
+    fs.mkdirSync(path.join(staged, "policies"), { recursive: true });
+    // The verifier checks the staged binary still contains the identity contract.
+    fs.writeFileSync(
+      path.join(staged, binaryName),
+      "binary-v2 router.get('/desktop/identity'); const p='tline-backend-v1';"
+    );
+    fs.writeFileSync(path.join(staged, "policies", "gateway.rn"), "pub fn classify_body(body) { \"json\" }");
+
     const release = path.join(root, "release");
-    fs.mkdirSync(path.join(release, "_up_", "backend", "dist"), { recursive: true });
-    fs.writeFileSync(path.join(release, "_up_", "backend", "dist", "server.js"), "stale-server");
+    fs.mkdirSync(path.join(release, "_up_", "backend-rs"), { recursive: true });
+    fs.writeFileSync(path.join(release, "_up_", "backend-rs", binaryName), "stale-binary");
 
     const result = stageNoBundleResources(root, release);
+    assert.equal(result.binarySha256, sha256(path.join(staged, binaryName)));
     assert.equal(
-      result.serverSha256,
-      sha256(path.join(root, "desktop-tauri", "backend", "dist", "server.js"))
-    );
-    assert.equal(
-      fs.readFileSync(path.join(release, "_up_", "backend", "dist", "server.js"), "utf8"),
-      "server-v2"
+      fs.readFileSync(path.join(release, "_up_", "backend-rs", binaryName), "utf8"),
+      fs.readFileSync(path.join(staged, binaryName), "utf8")
     );
     assert.match(
-      fs.readFileSync(path.join(release, "_up_", "backend", "dist", "backendIdentity.js"), "utf8"),
-      /desktop\/identity/
+      fs.readFileSync(path.join(release, "_up_", "backend-rs", "policies", "gateway.rn"), "utf8"),
+      /classify_body/
     );
-    assert.equal(
-      fs.readFileSync(path.join(release, "bun-runtime", bunName), "utf8"),
-      "bun-runtime"
-    );
+    assert.equal(result.policySha256, sha256(path.join(staged, "policies", "gateway.rn")));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
