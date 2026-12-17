@@ -229,6 +229,10 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
         let closed = closed.clone();
         tokio::spawn(async move {
             let mut attempt = 0u32;
+            // Last Core event id per connection: resume instead of replaying the
+            // whole journal after an SSE reconnect.
+            let last_event: Arc<std::sync::Mutex<Option<String>>> =
+                Arc::new(std::sync::Mutex::new(None));
 
             // Primary only: start Core after the probe proved the port free.
             if app.runtime.selected == "primary" && app.runtime.auto_start_core_allowed {
@@ -285,6 +289,13 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                     crate::upstream::encode_component(&workspace),
                     crate::upstream::encode_component(&session)
                 );
+                let path = match last_event.lock().expect("last event id").clone() {
+                    Some(id) => format!(
+                        "{path}&lastEventId={}",
+                        crate::upstream::encode_component(&id)
+                    ),
+                    None => path,
+                };
                 let response = app
                     .upstream
                     .send_request("GET", &path, Some(&workspace), Some(&session), None, 0)
@@ -297,7 +308,7 @@ async fn drive(mut socket: WebSocket, app: Arc<AppState>, uri: axum::http::Uri) 
                             json!({ "type": "status", "text": "Core event stream connected." })
                                 .to_string(),
                         );
-                        stream_events(response, &sse_tx, &closed).await;
+                        stream_events(response, &sse_tx, &closed, &last_event).await;
                         let _ = sse_tx.send(
                             json!({ "type": "status", "text": "SSE connection ended. Reconnecting..." })
                                 .to_string(),
@@ -367,6 +378,7 @@ async fn stream_events(
     response: reqwest::Response,
     sink: &tokio::sync::mpsc::UnboundedSender<String>,
     closed: &Arc<AtomicBool>,
+    last_event: &Arc<std::sync::Mutex<Option<String>>>,
 ) {
     use futures_util::StreamExt;
 
@@ -382,7 +394,10 @@ async fn stream_events(
 
         while let Some(end) = find_frame_end(&buffer) {
             let frame: Vec<u8> = buffer.drain(..end).collect();
-            if let Some(payload) = parse_sse_frame(&frame) {
+            if let Some((id, payload)) = parse_sse_frame(&frame) {
+                if let Some(id) = id {
+                    *last_event.lock().expect("last event id") = Some(id);
+                }
                 if sink.send(payload).is_err() {
                     return;
                 }
@@ -395,7 +410,7 @@ fn find_frame_end(buffer: &[u8]) -> Option<usize> {
     buffer.windows(2).position(|pair| pair == b"\n\n").map(|index| index + 2)
 }
 
-fn parse_sse_frame(frame: &[u8]) -> Option<String> {
+fn parse_sse_frame(frame: &[u8]) -> Option<(Option<String>, String)> {
     let text = String::from_utf8_lossy(frame);
     let mut id: Option<String> = None;
     let mut data: Option<String> = None;
@@ -413,17 +428,18 @@ fn parse_sse_frame(frame: &[u8]) -> Option<String> {
         return None;
     }
 
-    match id {
-        Some(id) if !id.is_empty() => match serde_json::from_str::<Value>(&data) {
+    let id = id.filter(|value| !value.is_empty());
+    match id.clone() {
+        Some(id) => match serde_json::from_str::<Value>(&data) {
             Ok(mut value) => {
                 if let Value::Object(map) = &mut value {
-                    map.insert("coreEventId".to_string(), Value::String(id));
+                    map.insert("coreEventId".to_string(), Value::String(id.clone()));
                 }
-                Some(value.to_string())
+                Some((Some(id), value.to_string()))
             }
-            Err(_) => Some(data),
+            Err(_) => Some((Some(id), data)),
         },
-        _ => Some(data),
+        None => Some((None, data)),
     }
 }
 

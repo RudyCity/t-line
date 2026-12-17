@@ -1046,6 +1046,21 @@ upstream hits: ["/api/config","/api/sessions/s-1/export","/api/config"]   (no bl
 
 `cargo test`: 123 passing, warning-free.
 
+## 44. Slice 35 — SSE resume by last event id
+
+The bridge now remembers the newest `coreEventId` per WebSocket and appends it as
+`lastEventId` when it reconnects the Core subscription, so a dropped stream resumes
+instead of replaying the journal.
+
+Live evidence (stub Core records the query per connection):
+
+```
+PASS ids=["0011223344556601.1","0011223344556602.2","0011223344556603.3"]
+     lastEventId-per-connection=[null,"0011223344556601.1","0011223344556602.2"]
+```
+
+`cargo test`: 123 passing.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
