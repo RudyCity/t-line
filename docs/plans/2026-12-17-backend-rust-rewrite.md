@@ -208,7 +208,8 @@ the gate reads the socket, not the header.
 | 21 | preview proxy (proxy + helper + alias + event + purge) | done + live-tested; **route delta = 0 of 206** |
 | 22 | Tauri cutover wiring: runtime selection, binary/policy resolution, bundle resources, asset staging | done + spawn proven on 5779 |
 | 23 | Disk recovery + packaged build verification: release compile and NSIS installer built with the Rust backend bundled | done |
-| next | delete `backend/` (blocked by another agent's uncommitted backend changes), preview WS relay, release commit | pending |
+| 24 | Preview proxy WebSocket relay (Vite HMR) + warning cleanup | done + live-tested |
+| next | delete `backend/` (blocked by another agent's uncommitted backend changes) and release commit | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -718,6 +719,23 @@ Remaining cutover work is now blocked on repository state, not on code:
   destroy that work, so the cutover deletion must wait for it to land.
 * `CHANGELOG.md` carries the same uncommitted changes, so the release entry and
   version bump cannot be staged without dragging unrelated edits along.
+
+## 33. Slice 24 — preview WebSocket relay
+
+The proxy entry point now splits on the `Upgrade: websocket` header: HTTP requests
+keep the previous rewriting path, while upgrades are relayed to the target with
+`ws://`/`wss://` derived from the resolved origin, routing parameters stripped.
+Text, binary, ping and pong frames are forwarded both ways and a close on either
+side ends the relay.
+
+```
+PASS received echo:hello-hmr
+```
+
+verified with a Bun WebSocket echo server on 4333 and a client connecting through
+`ws://127.0.0.1:5780/api/preview-proxy/ws?target=...&tabId=...`.
+
+All compiler warnings in the crate are now cleared (98 tests, no warnings).
 
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 

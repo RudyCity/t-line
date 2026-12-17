@@ -10,10 +10,13 @@ use std::sync::{Arc, Mutex};
 use axum::body::Body;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::FromRequestParts;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::{json, Value};
 use tokio::sync::broadcast;
+use futures_util::SinkExt;
 
 use crate::AppState;
 
@@ -397,14 +400,107 @@ fn inject_helper(html: &str, tab_id: Option<&str>, target: &str) -> String {
     format!("{injection}{cleaned}")
 }
 
-pub async fn proxy(
-    State(app): State<Arc<AppState>>,
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
-    body: axum::body::Bytes,
-) -> Response {
-    proxy_inner(app, method, uri, headers, body).await
+/// Entry point for `/api/preview-proxy*`: relays WebSocket upgrades (Vite HMR)
+/// and forwards ordinary HTTP requests.
+pub async fn proxy(State(app): State<Arc<AppState>>, req: axum::extract::Request) -> Response {
+    let (mut parts, body) = req.into_parts();
+    let is_websocket = parts
+        .headers
+        .get(header::UPGRADE)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.eq_ignore_ascii_case("websocket"))
+        .unwrap_or(false);
+
+    if is_websocket {
+        let Ok(upgrade) = WebSocketUpgrade::from_request_parts(&mut parts, &()).await else {
+            return (StatusCode::BAD_REQUEST, "Invalid WebSocket upgrade").into_response();
+        };
+        let uri = parts.uri.clone();
+        let headers = parts.headers.clone();
+        let state = app.clone();
+        return upgrade.on_upgrade(move |socket| relay_websocket(socket, state, uri, headers));
+    }
+
+    let bytes = match axum::body::to_bytes(body, 64 * 1024 * 1024).await {
+        Ok(bytes) => bytes,
+        Err(_) => return (StatusCode::BAD_REQUEST, "Preview request body too large").into_response(),
+    };
+
+    let method = parts.method.clone();
+    let uri = parts.uri.clone();
+    let headers = parts.headers.clone();
+    proxy_inner(app, method, uri, headers, bytes).await
+}
+
+async fn relay_websocket(socket: WebSocket, app: Arc<AppState>, uri: Uri, headers: HeaderMap) {
+    let resolution = resolve(&app.preview, &uri, &headers);
+    let suffix = uri
+        .path()
+        .strip_prefix("/api/preview-proxy")
+        .unwrap_or("/");
+    let suffix = if suffix.is_empty() { "/" } else { suffix };
+    let query = strip_routing_params(uri.query());
+    let scheme_swapped = clean_target(&resolution.target)
+        .replacen("http://", "ws://", 1)
+        .replacen("https://", "wss://", 1);
+    let upstream_url = format!("{scheme_swapped}{suffix}{query}");
+
+    let Ok((mut upstream, _)) = tokio_tungstenite::connect_async(&upstream_url).await else {
+        return;
+    };
+
+    let mut client = socket;
+    loop {
+        tokio::select! {
+            inbound = client.recv() => {
+                let Some(Ok(message)) = inbound else { break };
+                let forward = match message {
+                    Message::Text(text) => Some(tokio_tungstenite::tungstenite::Message::Text(
+                        text.as_str().to_string(),
+                    )),
+                    Message::Binary(bytes) => Some(tokio_tungstenite::tungstenite::Message::Binary(
+                        bytes.to_vec(),
+                    )),
+                    Message::Ping(bytes) => {
+                        Some(tokio_tungstenite::tungstenite::Message::Ping(bytes.to_vec()))
+                    }
+                    Message::Pong(bytes) => {
+                        Some(tokio_tungstenite::tungstenite::Message::Pong(bytes.to_vec()))
+                    }
+                    Message::Close(_) => None,
+                };
+                match forward {
+                    Some(message) => {
+                        if upstream.send(message).await.is_err() { break }
+                    }
+                    None => {
+                        let _ = upstream.close(None).await;
+                        break;
+                    }
+                }
+            }
+            outbound = futures_util::StreamExt::next(&mut upstream) => {
+                let Some(Ok(message)) = outbound else { break };
+                let forward = match message {
+                    tokio_tungstenite::tungstenite::Message::Text(text) => {
+                        Message::Text(text.into())
+                    }
+                    tokio_tungstenite::tungstenite::Message::Binary(bytes) => {
+                        Message::Binary(bytes.into())
+                    }
+                    tokio_tungstenite::tungstenite::Message::Ping(bytes) => {
+                        Message::Ping(bytes.into())
+                    }
+                    tokio_tungstenite::tungstenite::Message::Pong(bytes) => {
+                        Message::Pong(bytes.into())
+                    }
+                    tokio_tungstenite::tungstenite::Message::Close(_) => break,
+                    _ => continue,
+                };
+                if client.send(forward).await.is_err() { break }
+            }
+        }
+    }
 }
 
 pub async fn proxy_inner(

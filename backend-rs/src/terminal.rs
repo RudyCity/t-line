@@ -217,7 +217,7 @@ impl TerminalManager {
         };
 
         let pty_system = native_pty_system();
-        let mut pair = pty_system
+        let pair = pty_system
             .openpty(PtySize {
                 rows: rows.max(1),
                 cols: cols.max(1),

@@ -466,13 +466,6 @@ pub fn abort(root: &Path, session: &str, transfer_id: &str) -> Result<Value, Str
     Ok(json!({ "aborted": true, "transferId": transfer_id }))
 }
 
-pub fn prune(root: &Path, session: &str) -> Result<Value, String> {
-    let (dir, transfer_dir) = session_dirs(root, session)?;
-    let _lock = BrainSessionLock::acquire(&dir).map_err(|error| error.to_string())?;
-    let (removed, reclaimed) = prune_expired(&dir, &transfer_dir);
-    Ok(json!({ "removed": removed, "reclaimedBytes": reclaimed }))
-}
-
 fn extension_of(filename: &str) -> String {
     Path::new(filename)
         .extension()

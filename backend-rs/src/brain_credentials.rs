@@ -369,10 +369,6 @@ pub fn revoke(root: &Path, session: &str, task_id: &str, agent_id: &str) -> Resu
     Ok(json!({ "agentId": agent_id, "revoked": true }))
 }
 
-pub fn is_well_formed_token(value: &str) -> bool {
-    is_token(value)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

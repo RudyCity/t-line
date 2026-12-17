@@ -21,7 +21,6 @@ const MAX_HANDOFFS: usize = 64;
 const MAX_TASK_FILE: u64 = 60_000;
 const MAX_HANDOFF_BYTES: u64 = 20 * 1024 * 1024;
 const SESSION_QUOTA: u64 = 50 * 1024 * 1024;
-const ACTIVE_STATUSES: [&str; 3] = ["starting", "running", "cancelling"];
 const STATUSES: [&str; 5] = ["pending", "running", "blocked", "completed", "cancelled"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
