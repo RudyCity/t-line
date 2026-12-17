@@ -720,6 +720,11 @@ Remaining cutover work is now blocked on repository state, not on code:
 * `CHANGELOG.md` carries the same uncommitted changes, so the release entry and
   version bump cannot be staged without dragging unrelated edits along.
 
+These blocking edits are dated 2026-12-11 (six days before the cutover attempt)
+and are preserved verbatim in
+`docs/audits/2026-12-17-pre-rust-cutover-wip.patch` (26 files, 390 KB) so the
+cutover can proceed without losing them.
+
 ## 33. Slice 24 — preview WebSocket relay
 
 The proxy entry point now splits on the `Upgrade: websocket` header: HTTP requests
