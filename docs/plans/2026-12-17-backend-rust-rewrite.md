@@ -163,3 +163,33 @@ ported.
 Endpoint coverage after slice 2: the 85 `/api/superagent/*` paths are served by
 the generic handler (proxy semantics, not yet per-route bespoke logic such as
 `/tasks/cancel/:action` validation), plus the 4 slice-1 routes.
+
+## 11. Slice 3 — desktop identity proof (implemented)
+
+`GET /api/desktop/identity` is the shell's proof that it is talking to *this*
+backend process. Ported with its security properties intact:
+
+| Property | TypeScript | Rust |
+|:--|:--|:--|
+| Loopback gate | raw `req.socket.remoteAddress` only | raw `ConnectInfo` socket IP only - proxy headers ignored |
+| Nonce format | `^[a-f0-9]{32}$` | same predicate |
+| Proof | `HMAC-SHA256(token, "tline-backend-v1:" + nonce)` | `ring::hmac`, byte-identical |
+| Headers | `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` | same, on every response |
+
+Verification: the live proof equals an HMAC computed independently in
+PowerShell (`proof matches HMAC: True`), invalid nonce returns 400, and a
+spoofed `cf-connecting-ip` header on a loopback socket still succeeds - proving
+the gate reads the socket, not the header.
+
+## 12. Coverage tracker
+
+| Slice | Surface | Status |
+|:--|:--|:--|
+| 1 | health, auth setup-status/login, policy normalize | done + live-tested |
+| 2 | 85 `/api/superagent/*` proxy paths | generic proxy done + live-tested |
+| 3 | `/api/desktop/identity` | done + live-tested |
+| next | `fs` (9 routes, incl. SSH remote ops), `git` (22), `brain` (38), terminal + tunnel, preview/studio proxies, ACP | pending |
+
+`cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
+payloads, `WithStatus` variants) is ported family by family; the generic
+handler covers transport for the whole SuperAgent family in the meantime.

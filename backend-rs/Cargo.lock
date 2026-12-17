@@ -1356,6 +1356,7 @@ dependencies = [
  "bcrypt",
  "jsonwebtoken",
  "reqwest",
+ "ring",
  "rune",
  "serde",
  "serde_json",

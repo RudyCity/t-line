@@ -7,6 +7,7 @@
 
 mod auth;
 mod config;
+mod identity;
 mod policy;
 mod proxy;
 mod query;
@@ -42,6 +43,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
     let public = Router::new()
         .route("/api/health", get(routes::health))
         .route("/api/auth/setup-status", get(routes::setup_status))
+        .route("/api/desktop/identity", get(identity::desktop_identity))
         .route("/api/auth/login", post(routes::login));
 
     public
