@@ -29,10 +29,12 @@ mod brain_transfer_routes;
 mod brain_transfers;
 mod checkpoints;
 mod config;
+mod crash_diagnostics;
 mod fs;
 mod git;
 mod history_routes;
 mod identity;
+mod logging;
 mod multimodal;
 mod orchestration;
 mod policy;
@@ -472,12 +474,22 @@ async fn terminals_active(
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use tracing_subscriber::fmt::writer::MakeWriterExt;
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "tline_backend_rs=info,tower_http=warn".into()),
         )
+        .with_writer(
+            std::io::stderr.and(logging::RotatingFile::new(
+                auth::home_dir().join(".tline-backend.log"),
+                logging::DEFAULT_MAX_BYTES,
+            )),
+        )
         .init();
+
+    crash_diagnostics::install(auth::home_dir());
 
     let config = BackendConfig::from_env(|key| std::env::var(key).ok())?;
     let policy_path = std::env::var("TLINE_POLICY_DIR")
@@ -548,6 +560,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = child.kill().await;
     }
     state.auth.cleanup_bypass_token();
+    crash_diagnostics::record_exit(
+        &auth::home_dir(),
+        if result.is_ok() { 0 } else { 1 },
+    );
     result?;
     Ok(())
 }

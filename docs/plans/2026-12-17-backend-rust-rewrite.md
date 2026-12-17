@@ -1182,6 +1182,24 @@ search/export/delete/release: correct /api/history* paths, release succeeds
 
 `cargo test`: 132 passing.
 
+## 49. Slice 40 — crash diagnostics and bounded logs
+
+| Piece | Behaviour |
+|:--|:--|
+| Crash log | `~/.tline-logs/backend-crashes.jsonl`, synchronously appended (create+append), rotated to `.jsonl.1` above 2 MB |
+| Events | `startup` on boot, `uncaught_exception` from the panic hook (origin + message + last 25 sanitized backend lines), `exit` with `normal_exit`/`unexpected_exit` |
+| Sanitizing | `Bearer …` → `[REDACTED]`, JWT-shaped `eyJ…` triplets → `[REDACTED_JWT]`, `api_key/access_token/password/secret/token…` values redacted, 8 000-char cap, 12 KB tail context, 360 chars per line |
+| Backend log | tracing now tees stderr into `~/.tline-backend.log` through a `RotatingFile` writer capped at 5 MB (keeps newest half plus a rotation marker, checked every 512 writes) |
+
+Live evidence:
+
+```
+crash log: {"at":"2026-12-17T13:47:59.769Z","event":"startup","nodeVersion":"0.1.0","pid":6112,"runtime":"rust","uptimeMs":0}
+backend log: 2026-12-17T13:47:59.824801Z  INFO tline_backend_rs: tline-backend-rs listening address=127.0.0.1:5782
+```
+
+`cargo test`: 137 passing, warning-free.
+
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 
 Evidence-bound reconciliation with the persisted CLI Bridge job:
