@@ -119,6 +119,33 @@ impl AuthState {
             .unwrap_or(true)
     }
 
+    /// Hash a new master password and rotate the JWT secret, preserving every
+    /// other key in the config document.
+    pub fn setup_master_password(&self, password: &str) -> Result<(), AuthError> {
+        let hash = bcrypt::hash(password, 10).map_err(|error| AuthError::ConfigParse(error.to_string()))?;
+        let secret = random_hex(64);
+
+        let mut document = fs::read_to_string(&self.config_path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .unwrap_or_else(|| serde_json::json!({}));
+
+        if let Value::Object(map) = &mut document {
+            map.insert("masterPasswordHash".to_string(), Value::String(hash));
+            map.insert("jwtSecret".to_string(), Value::String(secret));
+        }
+
+        let serialized = serde_json::to_string_pretty(&document)
+            .map_err(|error| AuthError::ConfigParse(error.to_string()))?;
+        fs::write(&self.config_path, serialized)
+            .map_err(|error| AuthError::ConfigParse(error.to_string()))?;
+
+        if let Ok(mut cache) = self.cached.write() {
+            *cache = None;
+        }
+        Ok(())
+    }
+
     /// Verify the master password against the stored bcrypt hash.
     pub fn verify_master_password(&self, password: &str) -> bool {
         let Some(config) = self.load_config() else {

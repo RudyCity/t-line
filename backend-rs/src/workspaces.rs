@@ -586,6 +586,77 @@ pub async fn git_fetch(
     )
 }
 
+pub async fn git_discard(
+    State(app): State<Arc<AppState>>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<GitActionBody>,
+) -> Response {
+    let repo = match target_repo(&app, &id, body.worktree_path.clone()) {
+        Ok(repo) => repo,
+        Err(response) => return response,
+    };
+
+    match git::discard(&repo, body.file_path.as_deref(), body.all).await {
+        Ok(output) => {
+            app.workspace_info_cache
+                .lock()
+                .expect("workspace cache lock")
+                .clear();
+            Json(json!({ "success": true, "output": output })).into_response()
+        }
+        Err(output) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "success": false, "output": output })),
+        )
+            .into_response(),
+    }
+}
+
+pub async fn git_commit_details(
+    State(app): State<Arc<AppState>>,
+    AxumPath(id): AxumPath<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let repo = match target_repo(&app, &id, query.get("worktreePath").cloned()) {
+        Ok(repo) => repo,
+        Err(response) => return response,
+    };
+
+    let Some(hash) = query.get("commitHash").cloned().filter(|value| !value.is_empty()) else {
+        return error_response(StatusCode::BAD_REQUEST, "commitHash is required.");
+    };
+
+    match git::commit_details(&repo, &hash).await {
+        Ok(value) => Json(value).into_response(),
+        Err(error) => error_response(StatusCode::INTERNAL_SERVER_ERROR, &error),
+    }
+}
+
+pub async fn git_commit_diff(
+    State(app): State<Arc<AppState>>,
+    AxumPath(id): AxumPath<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let repo = match target_repo(&app, &id, query.get("worktreePath").cloned()) {
+        Ok(repo) => repo,
+        Err(response) => return response,
+    };
+
+    let Some(hash) = query.get("commitHash").cloned().filter(|value| !value.is_empty()) else {
+        return error_response(StatusCode::BAD_REQUEST, "commitHash is required.");
+    };
+    let Some(file) = query.get("filePath").cloned().filter(|value| !value.is_empty()) else {
+        return error_response(StatusCode::BAD_REQUEST, "filePath is required.");
+    };
+    let compare_worktree = query
+        .get("compareWithWorktree")
+        .map(|value| value == "true" || value == "1")
+        .unwrap_or(false);
+
+    let diff = git::commit_diff(&repo, &hash, Path::new(&file), compare_worktree).await;
+    Json(json!({ "diff": diff })).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

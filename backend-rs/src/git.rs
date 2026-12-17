@@ -8,6 +8,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde::Serialize;
+use serde_json::{json, Value};
 use tokio::process::Command;
 
 pub const GIT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -390,6 +391,93 @@ pub async fn git_history(repo: &Path, limit: usize) -> Vec<CommitInfo> {
         Ok(output) => parse_history(&output),
         Err(_) => Vec::new(),
     }
+}
+
+/// Commit details: author/date/message plus the changed file list.
+pub async fn commit_details(repo: &Path, hash: &str) -> Result<Value, String> {
+    let info = run_git(&["show", "-s", "--format=%an|%ae|%ad|%B", hash], repo).await?;
+    let mut parts = info.splitn(4, '|');
+    let author_name = parts.next().unwrap_or_default().to_string();
+    let author_email = parts.next().unwrap_or_default().to_string();
+    let date = parts.next().unwrap_or_default().to_string();
+    let message = parts.next().unwrap_or_default().trim().to_string();
+
+    let files_output = run_git(
+        &["diff-tree", "--no-commit-id", "--name-status", "-r", hash],
+        repo,
+    )
+    .await?;
+
+    let mut files = Vec::new();
+    for line in files_output.lines().filter(|line| !line.is_empty()) {
+        let mut parts = line.split_whitespace();
+        let Some(code) = parts.next() else { continue };
+        let Some(path) = parts.next() else { continue };
+        let status = if code.starts_with('A') {
+            "added"
+        } else if code.starts_with('D') {
+            "deleted"
+        } else if code.starts_with('R') {
+            "renamed"
+        } else {
+            "modified"
+        };
+        files.push(json!({ "path": path, "status": status }));
+    }
+
+    Ok(json!({
+        "hash": hash,
+        "authorName": author_name,
+        "authorEmail": author_email,
+        "date": date,
+        "message": message,
+        "files": files,
+    }))
+}
+
+/// Diff of one file inside a commit (optionally against the worktree).
+pub async fn commit_diff(repo: &Path, hash: &str, file: &Path, worktree: bool) -> String {
+    let file_arg = file.to_string_lossy().to_string();
+    let result = if worktree {
+        run_git(&["diff", hash, "--", &file_arg], repo).await
+    } else {
+        run_git(&["show", "--format=", hash, "--", &file_arg], repo).await
+    };
+
+    match result {
+        Ok(output) => output,
+        Err(error) => format!("Error generating commit diff: {error}"),
+    }
+}
+
+/// Discard worktree changes: all files, or a single path.
+pub async fn discard(repo: &Path, file: Option<&str>, all: bool) -> Result<String, String> {
+    if all {
+        let _ = run_git(&["reset", "HEAD"], repo).await;
+        let _ = run_git(&["checkout", "--", "."], repo).await;
+        let _ = run_git(&["clean", "-fd"], repo).await;
+        return Ok("Discarded all changes.".to_string());
+    }
+
+    let Some(file) = file.filter(|value| !value.is_empty()) else {
+        return Err("No file path provided.".to_string());
+    };
+
+    let normalized = normalize_path(file);
+    let _ = run_git(&["reset", "HEAD", "--", &normalized], repo).await;
+
+    if run_git(&["checkout", "--", &normalized], repo).await.is_err() {
+        let full = repo.join(&normalized);
+        if full.exists() {
+            if full.is_dir() {
+                let _ = std::fs::remove_dir_all(&full);
+            } else {
+                let _ = std::fs::remove_file(&full);
+            }
+        }
+    }
+
+    Ok(format!("Discarded changes for {file}"))
 }
 
 pub fn is_git_repo(path: &Path) -> bool {

@@ -6,7 +6,7 @@
 //! challenge, and an existing destination is never overwritten.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::extract::{Path as AxumPath, State};

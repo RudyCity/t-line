@@ -12,6 +12,7 @@ mod brain_challenge;
 mod brain_cleanup;
 mod brain_credentials;
 mod brain_browse_routes;
+mod brain_delegation;
 mod brain_index;
 mod brain_index_routes;
 mod brain_launch;
@@ -69,6 +70,10 @@ pub struct AppState {
 pub fn build_router(state: Arc<AppState>) -> Router {
     let protected = Router::new()
         .route("/api/policy/normalize", post(routes::normalize))
+        .route(
+            "/api/auth/change-password",
+            post(routes::change_password),
+        )
         .route("/api/superagent/{*rest}", axum::routing::any(proxy::superagent))
         .route(
             "/api/workspaces",
@@ -96,6 +101,15 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/workspaces/{id}/git/pull", post(workspaces::git_pull))
         .route("/api/workspaces/{id}/git/push", post(workspaces::git_push))
         .route("/api/workspaces/{id}/git/fetch", post(workspaces::git_fetch))
+        .route("/api/workspaces/{id}/git/discard", post(workspaces::git_discard))
+        .route(
+            "/api/workspaces/{id}/git/commit-details",
+            get(workspaces::git_commit_details),
+        )
+        .route(
+            "/api/workspaces/{id}/git/commit-diff",
+            get(workspaces::git_commit_diff),
+        )
         .route("/api/fs/list", get(fs::list))
         .route("/api/fs/explore", get(fs::explore))
         .route("/api/fs/read", get(fs::read))
@@ -305,6 +319,8 @@ pub fn build_router(state: Arc<AppState>) -> Router {
 
     let public = Router::new()
         .route("/api/health", get(routes::health))
+        .route("/api/auth/setup", post(routes::setup))
+        .route("/api/auth/verify", get(routes::verify))
         .route("/api/system/version", get(system::version))
         .route("/terminal", get(terminal_ws::upgrade))
         .route("/api/auth/setup-status", get(routes::setup_status))

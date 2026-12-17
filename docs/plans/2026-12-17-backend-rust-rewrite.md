@@ -203,7 +203,9 @@ the gate reads the socket, not the header.
 | 16 | Brain index surface (5 routes): annotate, search, resume context, RMemory candidate, binary import | done + live-tested including tamper exclusion |
 | 17 | Brain publish (2), projects (1), persisted jobs (1) | done + live-tested |
 | 18 | Brain launch recovery (2) | done + live-tested; **Brain family complete (38/38)** |
-| next | preview/studio proxies, ACP, agent-stream SSE, managed browser, terminal polling/SSH, sync WS, cutover | pending |
+| 19 | `brain_tasks.rs` split (997 → 799 + 213) and route delta audit; auth setup/change-password/verify (3); git discard/commit-details/commit-diff (3) | done + live-tested |
+| 20 | security rules (3), preview proxy (4 incl. helper aliases), browser open, catch-all route | pending |
+| next | cutover: Tauri spawn flag, delete `backend/`, release commit | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -613,3 +615,26 @@ delegation: {"jobId":"clj_7_deadbeef","agentId":"main","cli":"codex"}
 A snapshot-name length bug (40 vs the correct 46 characters) was found by this
 e2e run: it made the gateway report `missing-evidence` for a valid job. Fixed and
 re-verified.
+
+## 28. Slice 19 — route delta audit, module split, auth and git leftovers
+
+The audit compares every Express route (with its real mount prefix) against the
+registered Rust routes, normalizing `:param`/`{param}` and honoring subtree
+wildcards. Result at slice 18: **15 routes remaining** of 206.
+
+Housekeeping: `brain_tasks.rs` had reached 997 lines, so the delegation guards
+were extracted to `brain_delegation.rs` (799 + 213). Behaviour unchanged, 90
+tests still green.
+
+Implemented and live-tested:
+
+| Route | Evidence |
+|:--|:--|
+| `POST /api/auth/setup` | `abc` -> 400 min length; first success returns a JWT; second -> 400 `Setup is already completed.` |
+| `GET /api/auth/verify` | loopback -> `{"valid":true,"source":"local"}` |
+| `POST /api/auth/change-password` | wrong current -> 401; correct -> `Master password updated successfully.` |
+| `GET .../git/commit-details` | author, date, message and file list for a real commit |
+| `GET .../git/commit-diff` | real unified diff (`+two`) |
+| `POST .../git/discard` | single file restored; `all` removes tracked and untracked changes |
+
+`cargo test`: 90 passing.

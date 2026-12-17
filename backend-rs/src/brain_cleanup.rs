@@ -13,9 +13,9 @@ use axum::Json;
 use serde_json::{json, Value};
 
 use crate::brain;
-use crate::brain_challenge::{self, Challenge, ChallengeAction, Store};
+use crate::brain_challenge::{self, Challenge, ChallengeAction};
 use crate::brain_lock::BrainSessionLock;
-use crate::brain_tasks;
+use crate::brain_delegation;
 use crate::AppState;
 
 pub const CHALLENGE_TTL_MS: u64 = 60_000;
@@ -34,7 +34,7 @@ pub async fn prepare(
         return error(StatusCode::CONFLICT, "Unable to prepare Brain cleanup.");
     };
 
-    match brain_tasks::active_delegation(&root, &dir) {
+    match brain_delegation::active_delegation(&root, &dir) {
         Ok(true) => {
             return error(
                 StatusCode::CONFLICT,
@@ -132,7 +132,7 @@ pub async fn confirm(
         );
     };
 
-    match brain_tasks::active_delegation(&root, &dir) {
+    match brain_delegation::active_delegation(&root, &dir) {
         Ok(true) | Err(_) => {
             return error(
                 StatusCode::CONFLICT,
