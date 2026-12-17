@@ -206,7 +206,8 @@ the gate reads the socket, not the header.
 | 19 | `brain_tasks.rs` split (997 → 799 + 213) and route delta audit; auth setup/change-password/verify (3); git discard/commit-details/commit-diff (3) | done + live-tested |
 | 20 | security connections/rules/reset (3), browser open, SPA catch-all | done + live-tested |
 | 21 | preview proxy (proxy + helper + alias + event + purge) | done + live-tested; **route delta = 0 of 206** |
-| next | cutover: Tauri spawn flag, delete `backend/`, release commit | pending |
+| 22 | Tauri cutover wiring: runtime selection, binary/policy resolution, bundle resources, asset staging | done + spawn proven on 5779 |
+| next | packaged build verification (blocked on disk), delete `backend/`, release commit | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -661,6 +662,35 @@ crate's incremental cache reached 3.5 GB. `backend-rs/.cargo/config.toml` now
 disables incremental builds; 2.95 GB were reclaimed.
 
 `cargo test`: 98 passing.
+
+## 31. Slice 22 — Tauri cutover wiring
+
+The desktop shell now prefers the Rust gateway:
+
+| Piece | Behaviour |
+|:--|:--|
+| Runtime selection | `TLINE_BACKEND_RUNTIME=bun` forces the legacy backend; unset/any other value prefers Rust |
+| Binary resolution | dev: `backend-rs/target/{debug,release}`; packaged: resource `backend-rs/tline-backend-rs.exe` |
+| Policy resolution | `TLINE_POLICY_DIR`, then `<binary>/policies`, then the workspace `backend-rs/policies`; returned only when `gateway.rn` exists |
+| Spawn | `PORT`, piped stdio, cwd = binary dir, Windows `CREATE_NO_WINDOW`; failures recorded as `rust_spawn_error` and fall back to Bun |
+| Packaging | `beforeDevCommand` builds the debug binary, `beforeBuildCommand` builds the release binary; `copy-assets.js` stages the binary + policies with hash verification; `tauri.conf.json` bundles them |
+
+Verification:
+
+* `cargo check --lib` for the Tauri crate passes with the new resource entries
+  (this initially failed twice: first because the release binary did not exist,
+  then because the resource key wrongly pointed at `target/release` instead of
+  the staged `backend-rs/` directory).
+* The staged release binary was started exactly as Tauri starts it
+  (`PORT=5779`, `TLINE_POLICY_DIR=.../backend-rs/policies`, cwd = staging dir):
+  `health {"ok":true,"runtime":"rust"}`, `version 1.3.869`,
+  `identity protocol tline-backend-v1`.
+
+Blocked: a packaged `tauri build` needs a release build of every Tauri
+dependency. The disk has ~1.6 GB free while the existing Tauri `target/` cache
+occupies 25.4 GB, so the bundle cannot be built or verified in this session
+without clearing that cache. Deleting `backend/` and the release commit are
+therefore deferred until the packaged app is verified.
 
 ## 27. Slice 18 — Brain launch recovery (2 routes) — Brain complete
 

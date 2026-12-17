@@ -25,6 +25,74 @@ use std::os::windows::process::CommandExt;
 pub(crate) const BACKEND_DEV_ARGS: [&str; 4] = ["run", "--cwd", "backend", "dev"];
 pub(crate) const FRONTEND_DEV_ARGS: [&str; 4] = ["run", "--cwd", "frontend", "dev"];
 
+/// Name of the Rust gateway binary for this platform.
+pub(crate) const RUST_BACKEND_BINARY: &str = if cfg!(windows) {
+    "tline-backend-rs.exe"
+} else {
+    "tline-backend-rs"
+};
+
+/// `TLINE_BACKEND_RUNTIME=bun` forces the legacy TypeScript backend (rollback);
+/// every other value — including unset — prefers the Rust gateway.
+pub(crate) fn rust_backend_enabled() -> bool {
+    match std::env::var("TLINE_BACKEND_RUNTIME") {
+        Ok(value) => !value.trim().eq_ignore_ascii_case("bun"),
+        Err(_) => true,
+    }
+}
+
+/// Locate the Rust gateway and its policy directory.
+///
+/// Dev builds look inside the workspace target dir; packaged builds look in the
+/// bundled resource directory. The policy directory is only returned when it
+/// actually contains `gateway.rn`, so a missing asset surfaces as a startup
+/// error instead of a silently degraded gateway.
+pub(crate) fn resolve_rust_backend(
+    app: &tauri::AppHandle,
+    is_dev: bool,
+) -> Option<(PathBuf, Option<PathBuf>)> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    if is_dev {
+        if let Some(root) = find_workspace_root() {
+            candidates.push(root.join("backend-rs/target/debug").join(RUST_BACKEND_BINARY));
+            candidates.push(root.join("backend-rs/target/release").join(RUST_BACKEND_BINARY));
+        }
+    }
+
+    for base in ["_up_/backend-rs/", "backend-rs/"] {
+        if let Ok(path) = app
+            .path()
+            .resolve(format!("{base}{RUST_BACKEND_BINARY}"), tauri::path::BaseDirectory::Resource)
+        {
+            candidates.push(path);
+        }
+    }
+
+    let binary = candidates.into_iter().find(|path| path.exists())?;
+    let mut policy_dirs: Vec<PathBuf> = Vec::new();
+
+    if let Ok(explicit) = std::env::var("TLINE_POLICY_DIR") {
+        if !explicit.trim().is_empty() {
+            policy_dirs.push(PathBuf::from(explicit));
+        }
+    }
+    if let Some(parent) = binary.parent() {
+        policy_dirs.push(parent.join("policies"));
+    }
+    if is_dev {
+        if let Some(root) = find_workspace_root() {
+            policy_dirs.push(root.join("backend-rs/policies"));
+        }
+    }
+
+    let policy_dir = policy_dirs
+        .into_iter()
+        .find(|dir| dir.join("gateway.rn").exists());
+
+    Some((binary, policy_dir))
+}
+
 pub(crate) fn is_bun_installed() -> bool {
     let mut command = Command::new("bun");
     command.arg("--version").stdout(Stdio::null()).stderr(Stdio::null());
@@ -183,7 +251,44 @@ pub(crate) fn spawn_backend(app_handle: tauri::AppHandle) {
             let log_file_path = log_dir.join("backend_run.log");
             let mut child = None;
 
-            if is_dev {
+            // Preferred runtime: the Rust gateway. `TLINE_BACKEND_RUNTIME=bun`
+            // forces the legacy TypeScript backend for one release as a
+            // rollback path; anything else prefers Rust when the binary exists.
+            if rust_backend_enabled() {
+                match resolve_rust_backend(&app_handle_clone, is_dev) {
+                    Some((binary, policy_dir)) => {
+                        println!("[tauri] Spawning Rust T-Line backend: {:?}", binary);
+                        let mut cmd = Command::new(&binary);
+                        cmd.env("PORT", port.to_string())
+                            .stdout(Stdio::piped())
+                            .stderr(Stdio::piped());
+                        if let Some(dir) = policy_dir {
+                            cmd.env("TLINE_POLICY_DIR", dir);
+                        }
+                        if let Some(parent) = binary.parent() {
+                            cmd.current_dir(parent);
+                        }
+                        #[cfg(windows)]
+                        {
+                            cmd.creation_flags(0x08000000);
+                        }
+                        match cmd.spawn() {
+                            Ok(process) => child = Some(process),
+                            Err(err) => backend_diagnostics::record_backend_event(
+                                &log_dir,
+                                "rust_spawn_error",
+                                None,
+                                &format!("error_kind={:?}", err.kind()),
+                            ),
+                        }
+                    }
+                    None => {
+                        println!("[tauri] Rust backend binary not found; falling back to Bun.");
+                    }
+                }
+            }
+
+            if child.is_none() && is_dev {
                 if let Some(ws_root) = find_workspace_root() {
                     println!("[tauri] Dev mode: Spawning dev backend from workspace root: {:?}", ws_root);
                     if let Some(bun_runtime) = available_bun_runtime(&app_handle_clone) {
@@ -710,4 +815,3 @@ mod tests {
         );
     }
 }
-

@@ -61,3 +61,10 @@ src/core/
 # Transient CDP screenshot artifacts from local browser-preview runs.
 # Evidence worth keeping belongs in docs/evidence/<date>-<work>/ (see docs/backlog.md N2).
 /backend/screenshots/
+
+# Staged by desktop-tauri/copy-assets.js for packaging
+/desktop-tauri/backend-rs/
+/desktop-tauri/frontend/
+/desktop-tauri/backend/dist/
+/desktop-tauri/backend/node_modules/
+

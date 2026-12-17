@@ -91,7 +91,33 @@ try {
     path.join(__dirname, 'frontend', 'dist', 'index.html'),
     'Frontend index'
   );
-  
+
+  // Stage the Rust gateway for packaging. Dev runs resolve the debug binary
+  // straight from the workspace; a packaged app must ship the release binary
+  // and its Rune policy next to it.
+  const rustBinaryName = process.platform === 'win32' ? 'tline-backend-rs.exe' : 'tline-backend-rs';
+  const rustSource = path.join(__dirname, '..', 'backend-rs', 'target', 'release', rustBinaryName);
+  const rustTargetDir = path.join(__dirname, 'backend-rs');
+
+  if (fs.existsSync(rustSource)) {
+    if (fs.existsSync(rustTargetDir)) {
+      fs.rmSync(rustTargetDir, { recursive: true, force: true });
+    }
+    fs.mkdirSync(rustTargetDir, { recursive: true });
+    fs.copyFileSync(rustSource, path.join(rustTargetDir, rustBinaryName));
+    copyDirSync(path.join(__dirname, '..', 'backend-rs', 'policies'), path.join(rustTargetDir, 'policies'));
+
+    assertCopied(rustSource, path.join(rustTargetDir, rustBinaryName), 'Rust backend binary');
+    assertCopied(
+      path.join(__dirname, '..', 'backend-rs', 'policies', 'gateway.rn'),
+      path.join(rustTargetDir, 'policies', 'gateway.rn'),
+      'Rust gateway policy'
+    );
+    console.log('Rust backend staged for packaging.');
+  } else {
+    console.log('Rust release binary not built; skipping backend-rs staging (dev/rollback only).');
+  }
+
   console.log('Tauri assets copied successfully!');
 } catch (err) {
   console.error('Error copying Tauri assets:', err);

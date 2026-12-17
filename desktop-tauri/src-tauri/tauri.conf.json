@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../../frontend/dist",
     "devUrl": "http://localhost:5773",
-    "beforeDevCommand": "bun ../scripts/free-dev-ports.cjs && bun run copy-assets && bun --cwd ../frontend dev",
-    "beforeBuildCommand": "bun --cwd ../backend build && bun --cwd ../frontend build && bun run copy-assets"
+    "beforeDevCommand": "cargo build --manifest-path ../backend-rs/Cargo.toml && bun ../scripts/free-dev-ports.cjs && bun run copy-assets && bun --cwd ../frontend dev",
+    "beforeBuildCommand": "cargo build --release --manifest-path ../backend-rs/Cargo.toml && bun --cwd ../backend build && bun --cwd ../frontend build && bun run copy-assets"
   },
   "app": {
     "withGlobalTauri": true,
@@ -48,6 +48,8 @@
       "../backend/dist/": "backend/dist/",
       "../backend/node_modules/": "backend/node_modules/",
       "../backend/package.json": "backend/package.json",
+      "../backend-rs/tline-backend-rs.exe": "backend-rs/tline-backend-rs.exe",
+      "../backend-rs/policies/": "backend-rs/policies/",
       "../bun-runtime/": "bun-runtime/"
     }
   },
