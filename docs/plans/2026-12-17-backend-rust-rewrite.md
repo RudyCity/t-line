@@ -188,8 +188,32 @@ the gate reads the socket, not the header.
 | 1 | health, auth setup-status/login, policy normalize | done + live-tested |
 | 2 | 85 `/api/superagent/*` proxy paths | generic proxy done + live-tested |
 | 3 | `/api/desktop/identity` | done + live-tested |
-| next | `fs` (9 routes, incl. SSH remote ops), `git` (22), `brain` (38), terminal + tunnel, preview/studio proxies, ACP | pending |
+| 4 | `/api/workspaces*` (4) + git routes (13): status, diff, history, stage, unstage, commit, checkout, branch create/delete, pull, push, fetch, branches | done + live-tested against a real repo |
+| next | `fs` (9 routes, incl. SSH remote ops), `brain` (38), terminal + tunnel, preview/studio proxies, ACP, worktrees + checkpoints | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
 handler covers transport for the whole SuperAgent family in the meantime.
+
+## 13. Slice 4 — workspace registry + git (implemented)
+
+The registry lives in the same `~/.tline-config.json` as the auth config, so it
+is mutated through the same document (other keys are preserved: the
+`masterPasswordHash`/`jwtSecret` keys survive a workspace write, which the test
+asserts).
+
+| Piece | Behaviour |
+|:--|:--|
+| Workspace registry | legacy `string[]` migration, `defaultShell` default `powershell`, normalised paths, duplicate-safe add, 404 on unknown update |
+| Workspace info | id = base64(normalisedPath), `isGit` from `.git`, `worktree list --porcelain`, per-worktree dirty counts, branches, 15 s cache keyed by path+name+shell |
+| Git routes | status/diff/history/branches + stage/unstage/commit/checkout/branch create+delete/pull/push/fetch, `worktreePath` override honoured |
+| Porcelain parsers | status codes, rename arrows, quoted/octal paths, history graph prefixes - unit-tested |
+
+Live verification against a real repository: `POST /api/workspaces -> success=True`,
+`isGit=True`, worktree keys `path, branch, isMain, isDirty, dirtyCount` (note:
+no `commit` key, matching the TypeScript parser's behaviour), branch creation
+then `branches: feat/e2e, master`, commit output
+`[master 8bb2f5b] feat: e2e commit`, and `git/diff` returning a real unified
+diff with `+three`.
+
+`cargo test`: 46 passing.

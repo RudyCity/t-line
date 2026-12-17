@@ -7,14 +7,18 @@
 
 mod auth;
 mod config;
+mod git;
 mod identity;
 mod policy;
 mod proxy;
 mod query;
 mod routes;
 mod upstream;
+mod workspaces;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post};
@@ -29,12 +33,39 @@ pub struct AppState {
     pub auth: AuthState,
     pub policy: Mutex<PolicyEngine>,
     pub upstream: upstream::UpstreamClient,
+    pub workspace_info_cache: Mutex<HashMap<String, (Instant, git::WorkspaceInfo)>>,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
     let protected = Router::new()
         .route("/api/policy/normalize", post(routes::normalize))
         .route("/api/superagent/{*rest}", axum::routing::any(proxy::superagent))
+        .route(
+            "/api/workspaces",
+            get(workspaces::list_workspaces)
+                .post(workspaces::add_workspace)
+                .put(workspaces::update_workspace)
+                .delete(workspaces::remove_workspace),
+        )
+        .route("/api/workspaces/{id}/branches", get(workspaces::branches))
+        .route("/api/workspaces/{id}/git/status", get(workspaces::git_status))
+        .route("/api/workspaces/{id}/git/diff", get(workspaces::git_diff))
+        .route("/api/workspaces/{id}/git/history", get(workspaces::git_history))
+        .route("/api/workspaces/{id}/git/stage", post(workspaces::git_stage))
+        .route("/api/workspaces/{id}/git/unstage", post(workspaces::git_unstage))
+        .route("/api/workspaces/{id}/git/commit", post(workspaces::git_commit))
+        .route("/api/workspaces/{id}/git/checkout", post(workspaces::git_checkout))
+        .route(
+            "/api/workspaces/{id}/git/branch/create",
+            post(workspaces::git_branch_create),
+        )
+        .route(
+            "/api/workspaces/{id}/git/branch/delete",
+            post(workspaces::git_branch_delete),
+        )
+        .route("/api/workspaces/{id}/git/pull", post(workspaces::git_pull))
+        .route("/api/workspaces/{id}/git/push", post(workspaces::git_push))
+        .route("/api/workspaces/{id}/git/fetch", post(workspaces::git_fetch))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_admin,
@@ -77,6 +108,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         auth,
         policy: Mutex::new(policy),
         upstream: upstream::UpstreamClient::new(upstream::core_port()),
+        workspace_info_cache: Mutex::new(HashMap::new()),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);
