@@ -10,6 +10,8 @@ mod assistant;
 mod brain;
 mod brain_cleanup;
 mod brain_credentials;
+mod brain_index;
+mod brain_index_routes;
 mod brain_lock;
 mod brain_metrics;
 mod brain_routes;
@@ -243,6 +245,26 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/superagent/brain/sessions/{session_id}/cleanup/confirm",
             post(brain_cleanup::confirm),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/annotate",
+            post(brain_index_routes::annotate),
+        )
+        .route(
+            "/api/superagent/brain/search",
+            get(brain_index_routes::search),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/resume",
+            get(brain_index_routes::resume),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/memory-candidate",
+            get(brain_index_routes::memory_candidate),
+        )
+        .route(
+            "/api/superagent/brain/sessions/{session_id}/artifacts/import",
+            post(brain_index_routes::import),
         )
         .route("/api/system/stats", get(system::stats))
         .route("/api/sync/state", get(system::sync_read).post(system::sync_write))

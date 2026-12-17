@@ -200,7 +200,8 @@ the gate reads the socket, not the header.
 | 13 | Brain tasks (9 routes) + task agent credentials (4 routes) | done + live-tested through the full lifecycle |
 | 14 | Brain resumable transfers (5 routes) | done + live-tested (begin/chunk/inspect/finish/abort) |
 | 15 | Brain scratch cleanup (2 routes) | done + live-tested (prepare/confirm, replay and fingerprint refusal) |
-| next | brain publish (2), launch-recovery (2), annotate/import/jobs/projects/search/resume/memory-candidate (7), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
+| 16 | Brain index surface (5 routes): annotate, search, resume context, RMemory candidate, binary import | done + live-tested including tamper exclusion |
+| next | brain publish (2), launch-recovery (2), jobs (1), projects (1), preview/studio proxies, ACP, agent-stream SSE, managed browser, SSH | pending |
 
 `cargo test`: 34 passing. Bespoke per-route behaviour (validation, fallback
 payloads, `WithStatus` variants) is ported family by family; the generic
@@ -522,3 +523,35 @@ scratch emptied: True | artifacts kept: True
 replay: {"error":"Cleanup rejected; request a new preview."} [409]
 fingerprint change: {"error":"Cleanup rejected; request a new preview."} [409]
 ```
+
+## 25. Slice 16 — Brain artifact index (5 routes)
+
+`artifact-index.json` per session (schema 1, 300 records, 256 KiB cap) with
+explicit summaries and tags, plus sha256 verification before any search hit or
+RMemory candidate:
+
+| Route | Behaviour |
+|:--|:--|
+| `POST .../annotate` | artifacts/evidence only, summary <=800, <=10 tags matching `[A-Za-z0-9_- ]`, replaces the record for that path |
+| `GET /search?q=` | scans every owner session, verifies size + sha256 within a 40 MiB hashing budget, <=50 hits sorted by `updatedAt` |
+| `GET .../resume` | artifacts/evidence listings, index records, <=80 pending scratch files, history note |
+| `GET .../memory-candidate` | refuses unannotated or changed artifacts, returns a project-scoped task-summary assertion |
+| `POST .../artifacts/import` | 1 B..5 MiB, extension allowlist, no overwrite, 50 MiB quota including transfer reservations |
+
+Live evidence:
+
+```
+annotate: {"record":{"path":"artifacts/out.txt","tags":["finance","q4"],"sha256":"9938be..."}}
+search:   {"records":[{"...","verified":true}]}
+resume:   {"artifacts":[{"path":"artifacts/out.txt"}],...}
+candidate:{"requiresExplicitRMemorySave":true,...}
+import:   {"success":true,"filePath":"artifacts/chart.png","bytes":8,"sha256":"cc1cdc..."} [201]
+import dup: 409 | import bad ext: 409
+search after tamper: 0
+```
+
+A route-level bug was caught here: `search` was declared with an unused
+`Path<String>` extractor, so the handler failed at runtime with
+`Wrong number of path arguments for Path`. Fixed and re-verified.
+
+`cargo test`: 88 passing.
