@@ -99,6 +99,19 @@ impl PolicyEngine {
         let value = self.call_value("is_stream_path", path)?;
         rune::from_value::<bool>(value).map_err(|_| PolicyError::UnexpectedType)
     }
+
+    /// Fallback payload the gateway must return when the Core is unreachable.
+    pub fn superagent_fallback(&mut self, path: &str) -> Result<serde_json::Value, PolicyError> {
+        let raw = self.call_str("superagent_fallback", path)?;
+        serde_json::from_str(&raw).map_err(|_| PolicyError::UnexpectedType)
+    }
+
+    /// Per-family upstream timeout, clamped to a sane range by the host.
+    pub fn superagent_timeout_ms(&mut self, path: &str) -> Result<u64, PolicyError> {
+        let value = self.call_value("superagent_timeout_ms", path)?;
+        let millis = rune::from_value::<i64>(value).map_err(|_| PolicyError::UnexpectedType)?;
+        Ok(millis.clamp(1, 120_000) as u64)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,7 +176,7 @@ mod tests {
     use super::*;
 
     fn engine() -> PolicyEngine {
-        PolicyEngine::load(concat!(env!("CARGO_MANIFEST_DIR"), "/policies/normalize.rn"))
+        PolicyEngine::load(concat!(env!("CARGO_MANIFEST_DIR"), "/policies/gateway.rn"))
             .expect("bundled policy must compile")
     }
 
@@ -215,5 +228,29 @@ mod tests {
         let mut engine = PolicyEngine::load(&path).expect("runaway script must still compile");
         let result = engine.classify_body("{}");
         assert!(result.is_err(), "budget must halt the loop");
+    }
+
+    #[test]
+    fn fallback_payloads_are_per_family() {
+        let mut engine = engine();
+
+        let config = engine.superagent_fallback("/api/config").unwrap();
+        assert!(config.get("error").is_some());
+
+        let history = engine.superagent_fallback("/api/history").unwrap();
+        assert_eq!(history["history"], serde_json::json!([]));
+
+        assert_eq!(
+            engine.superagent_fallback("/api/unknown").unwrap(),
+            serde_json::json!({})
+        );
+    }
+
+    #[test]
+    fn timeouts_are_per_family() {
+        let mut engine = engine();
+        assert_eq!(engine.superagent_timeout_ms("/api/chat").unwrap(), 30_000);
+        assert_eq!(engine.superagent_timeout_ms("/api/abort").unwrap(), 2_000);
+        assert_eq!(engine.superagent_timeout_ms("/api/other").unwrap(), 1_500);
     }
 }

@@ -1,0 +1,87 @@
+// Gateway policy: the decisions that change far more often than the transport.
+// Rust owns sockets, timeouts and process lifetime; this script owns the rules.
+//
+// Every function is called under a 2,000,000-instruction budget by the host, so
+// a mistake here cannot hang the gateway.
+
+pub fn classify_body(body) {
+    let text = body.to_lowercase();
+
+    if text.contains("<!doctype") {
+        return "html";
+    }
+
+    if text.contains("<html") {
+        return "html";
+    }
+
+    "json"
+}
+
+pub fn is_stream_path(path) {
+    if path.starts_with("/api/events") {
+        return true;
+    }
+
+    if path.starts_with("/api/superagent/events") {
+        return true;
+    }
+
+    false
+}
+
+// Fallback payload when the Core is offline, times out or answers with HTML.
+// Matching the original per-route fallbacks keeps the UI's empty/error states
+// stable, and lets operators change them without a rebuild.
+pub fn superagent_fallback(path) {
+    if path.starts_with("/api/config") {
+        return "{\"error\":\"SuperAgent config unavailable\"}";
+    }
+
+    if path.starts_with("/api/history") {
+        return "{\"history\":[]}";
+    }
+
+    if path.starts_with("/api/sessions") {
+        return "{\"sessions\":[]}";
+    }
+
+    if path.starts_with("/api/browser/sessions") {
+        return "{\"sessions\":[]}";
+    }
+
+    if path.starts_with("/api/instances") {
+        return "{\"instances\":[]}";
+    }
+
+    if path.starts_with("/api/memory/search") {
+        return "{\"results\":[]}";
+    }
+
+    "{}"
+}
+
+// Per-family upstream timeouts, in milliseconds.
+pub fn superagent_timeout_ms(path) {
+    if path.starts_with("/api/chat") {
+        return 30000;
+    }
+
+    if path.starts_with("/api/init") {
+        return 30000;
+    }
+
+    if path.starts_with("/api/abort") {
+        return 2000;
+    }
+
+    if path.starts_with("/api/config") {
+        return 3000;
+    }
+
+    if path.starts_with("/api/history") {
+        return 3000;
+    }
+
+    1500
+}

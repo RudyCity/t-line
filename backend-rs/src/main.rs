@@ -8,7 +8,10 @@
 mod auth;
 mod config;
 mod policy;
+mod proxy;
+mod query;
 mod routes;
+mod upstream;
 
 use std::sync::{Arc, Mutex};
 
@@ -24,11 +27,13 @@ use crate::policy::PolicyEngine;
 pub struct AppState {
     pub auth: AuthState,
     pub policy: Mutex<PolicyEngine>,
+    pub upstream: upstream::UpstreamClient,
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
     let protected = Router::new()
         .route("/api/policy/normalize", post(routes::normalize))
+        .route("/api/superagent/{*rest}", axum::routing::any(proxy::superagent))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_admin,
@@ -57,9 +62,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = BackendConfig::from_env(|key| std::env::var(key).ok())?;
     let policy_path = std::env::var("TLINE_POLICY_DIR")
-        .map(|dir| std::path::PathBuf::from(dir).join("normalize.rn"))
+        .map(|dir| std::path::PathBuf::from(dir).join("gateway.rn"))
         .unwrap_or_else(|_| {
-            std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/policies/normalize.rn"))
+            std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/policies/gateway.rn"))
         });
 
     let auth = AuthState::from_home();
@@ -69,6 +74,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(AppState {
         auth,
         policy: Mutex::new(policy),
+        upstream: upstream::UpstreamClient::new(upstream::core_port()),
     });
 
     let address = format!("{}:{}", config.bind_host, config.port);

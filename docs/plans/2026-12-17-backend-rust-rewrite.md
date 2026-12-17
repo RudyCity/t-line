@@ -1,7 +1,7 @@
 # Backend Rust + Rune Rewrite — Plan and Baseline
 
 Date: 2026-12-17
-Status: Slice 1 implemented (process contract, auth, Rune policy layer)
+Status: Slice 1 (process contract, auth, Rune policy) and slice 2 (Core proxy engine) implemented
 Owner: lead agent
 
 ## 1. Decision and authority
@@ -131,3 +131,35 @@ is independently revertible by the env flag.
 See `backend-rs/README` section in the task report: `cargo test` (config, auth,
 policy incl. budget enforcement) plus a live `curl` against `/api/health`,
 `/api/auth/setup-status` and `/api/policy/normalize` on a non-conflicting port.
+
+## 10. Slice 2 — Core proxy engine (implemented)
+
+`superAgentRoutes.ts` defined 85 handlers that all do the same three things:
+forward `METHOD /api<route>` to the Core, attach the owner bearer token plus
+`x-workspace-path`, and answer with the Core's JSON or a per-route fallback.
+Slice 2 turns that into one handler plus a Rune table:
+
+| Piece | File |
+|:--|:--|
+| Core client: port resolution, owner-token validation (regular file, <=16 KiB, same port, 48 hex), loopback `no_proxy` | `backend-rs/src/upstream.rs` |
+| Generic `METHOD /api/superagent/*` handler | `backend-rs/src/proxy.rs` |
+| Fallback + timeout policy (hot reload, instruction budget) | `backend-rs/policies/gateway.rn` |
+| Query decoding shared with auth | `backend-rs/src/query.rs` |
+
+Verification (real sockets, no mocks): 31 unit tests, plus an end-to-end run of
+the binary against a stub Core on port 7999 —
+
+```
+core ONLINE  /api/superagent/config  -> {"authOk":true,"mode":"tline","path":"/api/config","source":"core","workspace":"C:/dev/proj"}
+core OFFLINE /api/superagent/config  -> {"error":"SuperAgent config unavailable"} [200]
+core OFFLINE /api/superagent/history -> {"history":[]} [200]
+```
+
+Parity notes: the original returns HTTP 200 with the fallback on failure, which
+is preserved. Per-route fallback payloads beyond the four families in
+`gateway.rn` still default to `{}`; each one is audited as its route family is
+ported.
+
+Endpoint coverage after slice 2: the 85 `/api/superagent/*` paths are served by
+the generic handler (proxy semantics, not yet per-route bespoke logic such as
+`/tasks/cancel/:action` validation), plus the 4 slice-1 routes.

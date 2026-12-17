@@ -277,35 +277,7 @@ pub fn extract_token(headers: &HeaderMap, query: Option<&str>) -> Option<String>
         }
     }
 
-    let query = query?;
-    for pair in query.split('&') {
-        let mut parts = pair.splitn(2, '=');
-        if parts.next() == Some("token") {
-            return parts.next().map(|raw| percent_decode(raw));
-        }
-    }
-
-    None
-}
-
-fn percent_decode(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let bytes = raw.as_bytes();
-    let mut index = 0;
-
-    while index < bytes.len() {
-        if bytes[index] == b'%' && index + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&raw[index + 1..index + 3], 16) {
-                out.push(byte as char);
-                index += 3;
-                continue;
-            }
-        }
-        out.push(bytes[index] as char);
-        index += 1;
-    }
-
-    out
+    crate::query::param(query, "token")
 }
 
 pub async fn require_admin(State(app): State<std::sync::Arc<AppState>>, req: Request, next: Next) -> Response {
