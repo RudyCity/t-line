@@ -1,3 +1,15 @@
+## [1.3.872] - 2026-12-17
+
+### Studio, Plugins, History and Diagnostics Parity
+
+- **Closed SuperAgent surfaces.** The generic REST bridge is now an explicit 74-entry method/path allowlist, so unknown paths return 404 before any Core request. Plugin routes (list/detail/logs/UI/actions), task event streaming, two-stage cancel/retry, allow-listed parity reads and managed-browser handoff (with a locally computed CDP fingerprint) are ported as fixed-path handlers.
+- **Studio and Motion.** `/api/superagent/studio*` and `/motion*` have a dedicated closed-allowlist proxy with registered-workspace enforcement, a cached Core trusted-directory handshake, documented query filters, route-specific upload caps, ranged artefacts, HEAD and SSE streaming.
+- **Session history.** `/sessions` and `/sessions/:id` now read the real Core `/api/history*` journal and apply the previous title cleaning, thought/tool extraction, noise filtering, truncation and pagination; create/delete/export/import/search/release are routed correctly.
+- **Session readiness.** Prompts are refused until the Core init is acknowledged and the SSE subscription is live, with the same user-facing message. The stream resumes from the last `coreEventId` after a reconnect instead of replaying frames.
+- **Studio boundary and Core supervision.** Studio-profile sockets require a `studio-` session id before touching Core, and a bounded watchdog restarts an owned primary Core after an unexpected exit (2 s→60 s backoff, five attempts, never adopting a foreign listener).
+- **ACP engines.** MCP auto-provisioning registers the SuperAgent server in `opencode.json` and Cline settings before an ACP session starts.
+- **Diagnostics.** Crash events are written synchronously to `~/.tline-logs/backend-crashes.jsonl` with credential redaction and rotation, and tracing output is teed into a 5 MB-capped `~/.tline-backend.log`.
+
 ## [1.3.871] - 2026-12-17
 
 ### Agent Bridge, ACP Engines and Hardened Routing
