@@ -32,19 +32,19 @@
   --file-icon-typescript: #1d4ed8;
   --file-icon-javascript: #92400e;
   --file-icon-json: #3f6212;
-  --file-icon-markup: #c2410c;
-  --file-icon-style: #be185d;
+  --file-icon-markup: #af3b0b;
+  --file-icon-style: #bd185d;
   --file-icon-docs: #5b21b6;
   --file-icon-config: #854d0e;
-  --file-icon-shell: #0f766e;
-  --file-icon-script: #15803d;
+  --file-icon-shell: #0e6e67;
+  --file-icon-script: #166534;
   --file-icon-systems: #b91c1c;
-  --file-icon-data: #0e7490;
-  --file-icon-image: #047857;
+  --file-icon-data: #0d6b84;
+  --file-icon-image: #047051;
   --file-icon-media: #a21caf;
   --file-icon-archive: #475569;
   --file-icon-document: #b91c1c;
   --file-icon-deploy: #9a3412;
   --file-icon-lock: #475569;
-  --file-icon-default: #64748b;
+  --file-icon-default: #556376;
 }

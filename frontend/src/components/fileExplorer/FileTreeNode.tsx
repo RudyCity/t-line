@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Folder, FolderOpen, Loader2 } from 'lucide-r
 import { GitFileStatus } from '../GitChanges';
 import { getAuthToken } from '../../utils/tokenStorage';
 import { fetchExplore, type TreeNode } from './explorerApi';
-import { getRelativePath, statusConfig } from './fileVisuals';
+import { getFileVisual, getRelativePath, statusConfig } from './fileVisuals';
 import { FileTypeIcon } from './fileTypeIcon';
 import { isContextMenuKey } from '../ui/useContextMenu';
 
@@ -135,6 +135,9 @@ export function FileTreeNode({
 
   const isSelected = selectedPaths.includes(node.path);
   const isDotFile = node.name.startsWith('.');
+  // The selected row keeps the accent color instead: stacking a 12% accent tint
+  // under a type color drops several hues below the 4.5:1 text ratio.
+  const nameColor = node.isDirectory || isSelected ? undefined : getFileVisual(node.name).color;
 
   return (
     <div>
@@ -171,7 +174,9 @@ export function FileTreeNode({
         ) : (
           <FileTypeIcon name={node.name} size={14} />
         )}
-        <span className="explorer-item-name">{node.name}</span>
+        <span className="explorer-item-name" style={nameColor ? { color: nameColor } : undefined}>
+          {node.name}
+        </span>
 
         {!node.isDirectory && fileGitStatus && statusConfig[fileGitStatus.status] && (
           <span
