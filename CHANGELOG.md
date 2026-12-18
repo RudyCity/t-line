@@ -1,3 +1,13 @@
+## [1.3.886] - 2026-12-18
+
+### Retention Becomes Measurable Without Task Manager
+
+- **The gap**: the previous release can evict idle file tabs, but the only instrument was Task Manager, which reports six WebView2 processes as one number and cannot say whether a forgotten tab was ever released.
+- **What ships**: `frontend/src/services/tabRetentionTelemetry.ts` publishes `window.__TLINE_TAB_RETENTION__` with mounted deferred tabs by type (`file` / `agent` / `studio` / `other`), total evictions, the last evicted batch and its timestamp, plus the renderer JS heap used and limit when the engine exposes `performance.memory` (WebView2 does, jsdom does not). Every eviction also writes one console line naming the tabs.
+- **How to read it**: open DevTools, evaluate `__TLINE_TAB_RETENTION__`. `mounted.file` must fall ten minutes after a clean file tab loses focus while `mounted.agent` stays put; a rise in `evictedTotal` with no change in `jsHeapUsedMb` would mean the evicted tab held no live buffer, which is equally useful to know.
+- **Cost**: read-only, no DOM and no extra timer. Publishing runs in an effect keyed to the tab list and mounted set, so it does nothing between tab changes.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `tabRetentionTelemetry` 6/6 and `useTabRetention` 7/7; full frontend vitest 146 files / 913 tests passed; `bun run build` exit 0 (built in 30.63s). Not proven here: the numbers read from a live window, because the dev app was closed before this change landed.
+
 ## [1.3.885] - 2026-12-18
 
 ### Idle WebView Memory: Forgotten Tabs Release Their Buffers
