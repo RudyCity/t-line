@@ -147,6 +147,30 @@ export function TabStrip({
 
   return (
     <div className="top-bar-tabs desktop-only">
+      {/* New-tab menu: Browser / Studio / Terminal / SuperAgent Chat / Terminal Grid.
+          Leading the strip puts "+" beside the first tab, browser-style; the menu
+          anchors left so it cannot hang past the window edge. */}
+      <div className="top-bar-tab-launchers" style={{ WebkitAppRegion: 'no-drag' } as any}>
+        <NewTabMenu
+          defaultShell={defaultShell}
+          setDefaultShell={setDefaultShell}
+          cwd={panelWorkspace?.path || workspaces[0]?.path || ''}
+          shellAvailability={shellAvailability || undefined}
+          recentShells={recentShells}
+          menuAlign="left"
+          onOpen={() => {
+            setShowQuickLaunchDropdown(false);
+            setShowTabsDropdown(false);
+          }}
+          onOpenTerminal={(name, cwd, shellType, initialCommand) => openTerminal(name, cwd, shellType, initialCommand)}
+          onOpenBrowser={() => openBrowserTab('', 'Preview', panelWorkspace?.id)}
+          onOpenStudio={() => openStudioTab(panelWorkspace?.id)}
+          studioDisabled={!panelWorkspace?.id}
+          studioLabel={STUDIO_DISPLAY_NAME}
+          onOpenAgent={() => openAgentTab(panelWorkspace?.id)}
+          onOpenGrid={openGridTab}
+        />
+      </div>
       <div className="chrome-tabs-container" ref={tabListRef} onWheel={handleTabListWheel} style={{ WebkitAppRegion: 'no-drag' } as any}>
         {panelWorktreePath !== null && (() => {
           const activeWt = panelWorkspace?.worktrees?.find(wt => wt.path === panelWorktreePath);
@@ -284,30 +308,6 @@ export function TabStrip({
           });
         })()}
       </div>
-      {/* Launch actions stay pinned outside the scrolling tab list. */}
-      <div className="top-bar-tab-launchers" style={{ WebkitAppRegion: 'no-drag' } as any}>
-        {/* New-tab menu: Browser / Studio / Terminal / SuperAgent Chat / Terminal Grid */}
-        <NewTabMenu
-          defaultShell={defaultShell}
-          setDefaultShell={setDefaultShell}
-          cwd={panelWorkspace?.path || workspaces[0]?.path || ''}
-          shellAvailability={shellAvailability || undefined}
-          recentShells={recentShells}
-          onOpen={() => {
-            setShowQuickLaunchDropdown(false);
-            setShowTabsDropdown(false);
-          }}
-          onOpenTerminal={(name, cwd, shellType, initialCommand) => openTerminal(name, cwd, shellType, initialCommand)}
-          onOpenBrowser={() => openBrowserTab('', 'Preview', panelWorkspace?.id)}
-          onOpenStudio={() => openStudioTab(panelWorkspace?.id)}
-          studioDisabled={!panelWorkspace?.id}
-          studioLabel={STUDIO_DISPLAY_NAME}
-          onOpenAgent={() => openAgentTab(panelWorkspace?.id)}
-          onOpenGrid={openGridTab}
-        />
-
-      </div>
-
       {/* Right-side actions: Quick Launch + Grid + Tabs Dropdown */}
       <div className="top-bar-tabs-actions flex items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as any}>
         {/* Quick Launch icon + dropdown */}
