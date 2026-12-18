@@ -6,6 +6,7 @@ import { Toast } from './Toast';
 import { SystemStats } from '../hooks/useSystemStats';
 import { MultiTunnelStatus } from '../hooks/useTunnel';
 import { MotionStatusPill } from './MotionStatusPill';
+import { useRendererHeapSample } from '../hooks/useRendererHeap';
 
 // Helper function to format bytes into readable units
 function formatBytes(bytes: number, decimals: number = 1): string {
@@ -54,6 +55,21 @@ export function Footer({
   onOpenMotionSettings
 }: FooterProps): React.JSX.Element {
   const [copied, setCopied] = React.useState(false);
+  const rendererHeap = useRendererHeapSample();
+  const lastEvictionLabel = rendererHeap?.retention?.lastEvictionAt
+    ? new Date(rendererHeap.retention.lastEvictionAt).toLocaleTimeString()
+    : null;
+  const rendererHeapTitle = rendererHeap
+    ? [
+        `Renderer JS heap: ${Math.round(rendererHeap.usedMb)} MB of ${rendererHeap.limitMb} MB`,
+        rendererHeap.retention
+          ? `Mounted deferred tabs: file ${rendererHeap.retention.mounted.file}, agent ${rendererHeap.retention.mounted.agent}, studio ${rendererHeap.retention.mounted.studio}`
+          : null,
+        rendererHeap.retention && rendererHeap.retention.evictedTotal > 0
+          ? `Evicted ${rendererHeap.retention.evictedTotal} idle file tab(s); last ${lastEvictionLabel}`
+          : 'No idle file tab evicted yet',
+      ].filter(Boolean).join(' · ')
+    : '';
 
   const handleCopy = async (url: string | null) => {
     if (!url) return;
@@ -209,6 +225,18 @@ export function Footer({
                 </span>
               </>
             )}
+            {rendererHeap && (
+              <>
+                <span className="font-sans text-[10px] font-normal" style={{ color: 'var(--border-color)' }}>|</span>
+                <span
+                  className="font-mono text-[10px] font-semibold"
+                  style={{ color: 'var(--text-main)' }}
+                  title={rendererHeapTitle}
+                >
+                  JS: {Math.round(rendererHeap.usedMb)} MB
+                </span>
+              </>
+            )}
 
             {/* Hover Tooltip Dropup */}
             <div 
@@ -264,6 +292,32 @@ export function Footer({
                       <span className="text-slate-400 font-medium">Total:</span>
                       <span className="font-mono text-slate-200 font-medium">{formatBytes(systemStats.desktop.desktopTotal)}</span>
                     </div>
+                  </div>
+                )}
+
+                {rendererHeap && (
+                  <div>
+                    <p className="font-semibold text-slate-400">Renderer Runtime</p>
+                    <div className="flex justify-between pl-1">
+                      <span className="text-slate-500">JS heap:</span>
+                      <span className="font-mono text-slate-300">{Math.round(rendererHeap.usedMb)} / {rendererHeap.limitMb} MB</span>
+                    </div>
+                    {rendererHeap.retention && (
+                      <>
+                        <div className="flex justify-between pl-1">
+                          <span className="text-slate-500">Mounted tabs:</span>
+                          <span className="font-mono text-slate-300">
+                            file {rendererHeap.retention.mounted.file} · agent {rendererHeap.retention.mounted.agent} · studio {rendererHeap.retention.mounted.studio}
+                          </span>
+                        </div>
+                        <div className="flex justify-between pl-1">
+                          <span className="text-slate-500">Evicted idle file tabs:</span>
+                          <span className="font-mono text-slate-300">
+                            {rendererHeap.retention.evictedTotal}{lastEvictionLabel ? ` (last ${lastEvictionLabel})` : ''}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
 

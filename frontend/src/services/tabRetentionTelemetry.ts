@@ -49,6 +49,15 @@ function readHeap(): { usedMb: number; limitMb: number } | null {
   };
 }
 
+/**
+ * Live renderer heap, independent of the last snapshot publication. The footer
+ * samples this directly because the published snapshot only refreshes when the
+ * tab list changes.
+ */
+export function getRendererHeapMb(): { usedMb: number; limitMb: number } | null {
+  return readHeap();
+}
+
 /** Record one policy decision. Called right before the tabs are unmounted. */
 export function recordTabEviction(ids: readonly string[], now: number = Date.now()): void {
   if (ids.length === 0) return;
