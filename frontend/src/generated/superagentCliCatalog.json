@@ -135,12 +135,6 @@
       "tlineHandler": "cli-only"
     },
     {
-      "command": "/memory",
-      "description": "Manage and inspect RMemory long-term memory",
-      "sourceFile": "src/core/commands/memoryCommand.ts",
-      "tlineHandler": "local-ui-handler"
-    },
-    {
       "command": "/mode",
       "description": "View or switch active operational mode (e.g. /mode implement, /mode ask, /mode debug)",
       "sourceFile": "src/core/commands/modeCommand.ts",
@@ -174,12 +168,6 @@
       "command": "/peer",
       "description": "Inspect another terminal session",
       "sourceFile": "src/core/commands/sessionCommands.ts",
-      "tlineHandler": "cli-only"
-    },
-    {
-      "command": "/pin",
-      "description": "Pin an important message to prevent it from being compacted",
-      "sourceFile": "src/core/commands/pinCommand.ts",
       "tlineHandler": "cli-only"
     },
     {
@@ -321,8 +309,26 @@
       "tlineHandler": "cli-only"
     },
     {
-      "command": "/setting-rmemory",
-      "description": "Configure RMemory memory settings (enable/disable, provider, model, dimensions, download)",
+      "command": "/setting-remember-auto-recall",
+      "description": "Enable or disable automatic project/global remember recall in the primary-agent system prompt",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/setting-remember-auto-summarize",
+      "description": "Enable or disable storing non-fallback LLM compaction summaries in remember",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/setting-remember-llm-consolidation",
+      "description": "Use the active Superagent model for remember_consolidate in the active model preset",
+      "sourceFile": "src/core/commands/settingsCommand.ts",
+      "tlineHandler": "cli-only"
+    },
+    {
+      "command": "/setting-remember-recall-limits",
+      "description": "Set the auto-recall block caps (entries 1-8, chars 200-4200)",
       "sourceFile": "src/core/commands/settingsCommand.ts",
       "tlineHandler": "cli-only"
     },
