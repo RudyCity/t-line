@@ -370,6 +370,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
       }
     });
     monaco.editor.setTheme('t-line-theme');
+    requestAnimationFrame(() => editor.layout()); // automaticLayout is off; a fresh tab keeps its 5x5 default until measured
 
     // Handle deferred line focusing on mount
     const pending = (window as any).__PENDING_LINE_FOCUS__;
@@ -396,7 +397,6 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
   // Window resize observer only when tab is active
   useEffect(() => {
     if (!isActive || !editorRef.current) return;
-    
     const handleResize = () => {
       editorRef.current?.layout();
     };
