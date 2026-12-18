@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { publishTabRetentionSnapshot, recordTabEviction } from '../services/tabRetentionTelemetry';
 
 /**
  * Idle retention policy for mounted file tabs.
@@ -118,6 +119,12 @@ export function useFileTabRetention({
     });
   }, [tabs]);
 
+  // Publish mounted-tab counts and the last eviction on the window so the
+  // policy can be verified without Task Manager (see tabRetentionTelemetry).
+  useEffect(() => {
+    publishTabRetentionSnapshot(tabs, mountedIds);
+  }, [tabs, mountedIds]);
+
   useEffect(() => {
     const scan = () => {
       const evictable = selectEvictableFileTabs({
@@ -130,6 +137,8 @@ export function useFileTabRetention({
         idleMs,
       });
       if (evictable.length === 0) return;
+      recordTabEviction(evictable);
+      console.info('[tab-retention] evicted idle file tabs:', evictable.join(', '));
       setMountedIdsRef.current(previous => {
         let changed = false;
         const next = new Set(previous);
