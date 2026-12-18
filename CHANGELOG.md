@@ -1,3 +1,10 @@
+## [1.3.878] - 2026-12-18
+
+### Home Tab Actions Widened with Icons
+
+- **The four Home tab actions are full-width buttons with icons.** The welcome screen actions (`Add Workspace`, `Open Terminal`, `Open SuperAgent Studio`, `Open SuperAgent`) were narrow text-only pills in a wrapping row; they now stack as equal full-width buttons (38px height, 13px label, 16px icon, 8px gap, locked 13px line-height) with a leading lucide icon each — `FolderPlus`, `SquareTerminal`, `Clapperboard`, `Bot` — and the Studio button gained the same hover and press states as its siblings.
+- **Verification**: scoped `tsc` on `EmptyDashboard.tsx` → exit 0; `bun --bun x vite build` → exit 0; `bun --bun x vitest run src/components/__tests__/TextSelectionGuard.test.tsx src/components/__tests__/IdleMotionGuard.test.tsx` → 12 passed, 0 failed; DOM measurement over the production CSS showed all four buttons at 368×38px with one icon each.
+
 ## [1.3.877] - 2026-12-18
 
 ### New-Tab Button Leads the Tab Strip
