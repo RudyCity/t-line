@@ -198,8 +198,12 @@ async fn handle_init(
         },
     };
 
-    let receiver = session.subscribe();
-    if let Some(previous) = subscriptions.insert(id.to_string(), out_tx.clone()) {
+    // The sender must be the one `subscribe` registered. Storing the socket's
+    // own outbound sender here made `unsubscribe` a silent no-op (it compares
+    // channels), so every `init` left its predecessor fanning out too and each
+    // PTY byte reached the renderer once per accumulated init.
+    let (sender, receiver) = session.subscribe();
+    if let Some(previous) = subscriptions.insert(id.to_string(), sender) {
         session.unsubscribe(&previous);
     }
 
@@ -265,4 +269,67 @@ async fn attach_replay(
     }
 
     let _ = out_tx.send(json!({ "type": "re-attached", "id": id }).to_string());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn init_payload(id: &str) -> Value {
+        json!({
+            "type": "init",
+            "id": id,
+            "cwd": "",
+            "cols": 80,
+            "rows": 24,
+            "shellType": if cfg!(windows) { "cmd" } else { "bash" },
+        })
+    }
+
+    /// The renderer sends `init` again on resume, refresh and every reconnect.
+    /// Each repeat must replace the subscription; leaving the old one attached
+    /// delivered every PTY byte once per init (visible as doubled keystrokes).
+    #[tokio::test]
+    async fn repeated_init_keeps_a_single_subscription() {
+        let terminals = Arc::new(TerminalManager::new());
+        let (out_tx, _out_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let mut subscriptions = HashMap::new();
+
+        for _ in 0..3 {
+            handle_init(&init_payload("dup"), "dup", &terminals, &out_tx, &mut subscriptions).await;
+        }
+
+        let session = terminals.get("dup").expect("session must exist");
+        assert_eq!(
+            session.subscriber_count(),
+            1,
+            "three inits must leave one fan-out target, not three"
+        );
+        assert_eq!(subscriptions.len(), 1, "one bookkeeping entry per socket");
+
+        terminals.remove("dup");
+    }
+
+    /// A second socket re-attaching to a live session is the case that needs a
+    /// replay, so the session must be able to fan out to it as well.
+    #[tokio::test]
+    async fn a_second_socket_still_subscribes() {
+        let terminals = Arc::new(TerminalManager::new());
+        let (tx_a, _rx_a) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let (tx_b, _rx_b) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let mut subs_a = HashMap::new();
+        let mut subs_b = HashMap::new();
+
+        handle_init(&init_payload("shared"), "shared", &terminals, &tx_a, &mut subs_a).await;
+        handle_init(&init_payload("shared"), "shared", &terminals, &tx_b, &mut subs_b).await;
+
+        let session = terminals.get("shared").expect("session must exist");
+        assert_eq!(
+            session.subscriber_count(),
+            2,
+            "each socket keeps its own subscription"
+        );
+
+        terminals.remove("shared");
+    }
 }

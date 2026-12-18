@@ -89,14 +89,27 @@ impl Session {
         ok
     }
 
-    /// Register a subscriber and hand back the receiving end for a socket task.
-    pub fn subscribe(&self) -> tokio::sync::mpsc::UnboundedReceiver<String> {
+    /// Register a subscriber and hand back both ends: the sender is the handle
+    /// needed to unsubscribe later, the receiver belongs to the socket task.
+    pub fn subscribe(
+        &self,
+    ) -> (
+        UnboundedSender<String>,
+        tokio::sync::mpsc::UnboundedReceiver<String>,
+    ) {
         let (sender, receiver) = tokio::sync::mpsc::unbounded_channel::<String>();
         self.subscribers
             .lock()
             .expect("subscriber lock")
-            .push(sender);
-        receiver
+            .push(sender.clone());
+        (sender, receiver)
+    }
+
+    /// Number of live fan-out targets. Used by tests to prove that a repeated
+    /// `init` replaces a subscription instead of adding a second one.
+    #[cfg(test)]
+    pub fn subscriber_count(&self) -> usize {
+        self.subscribers.lock().expect("subscriber lock").len()
     }
 
     pub fn unsubscribe(&self, sender: &UnboundedSender<String>) {
@@ -377,6 +390,52 @@ mod tests {
         } else {
             assert_eq!(cmd, "sh");
         }
+    }
+
+    #[test]
+    fn unsubscribe_detaches_exactly_one_subscriber() {
+        let manager = TerminalManager::new();
+        let shell = if cfg!(windows) { "cmd" } else { "bash" };
+        let session = manager.create("sub1", "", 80, 24, shell).expect("pty");
+
+        let (first, mut first_rx) = session.subscribe();
+        let (_second, mut second_rx) = session.subscribe();
+        assert_eq!(session.subscriber_count(), 2);
+
+        // Let the shell's own startup output drain so the assertion below can
+        // only be satisfied by the broadcast under test.
+        std::thread::sleep(Duration::from_millis(300));
+        while first_rx.try_recv().is_ok() {}
+        while second_rx.try_recv().is_ok() {}
+
+        session.unsubscribe(&first);
+        assert_eq!(session.subscriber_count(), 1);
+        session.broadcast("tline-broadcast-probe".to_string());
+        std::thread::sleep(Duration::from_millis(50));
+
+        let mut detached_saw_probe = false;
+        while let Ok(payload) = first_rx.try_recv() {
+            if payload.contains("tline-broadcast-probe") {
+                detached_saw_probe = true;
+            }
+        }
+        let mut attached_saw_probe = false;
+        while let Ok(payload) = second_rx.try_recv() {
+            if payload.contains("tline-broadcast-probe") {
+                attached_saw_probe = true;
+            }
+        }
+
+        assert!(
+            !detached_saw_probe,
+            "an unsubscribed socket must stop receiving PTY output"
+        );
+        assert!(
+            attached_saw_probe,
+            "the remaining subscriber must still receive PTY output"
+        );
+
+        manager.remove("sub1");
     }
 
     #[test]
