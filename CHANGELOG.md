@@ -1,3 +1,10 @@
+## [1.3.877] - 2026-12-18
+
+### New-Tab Button Leads the Tab Strip
+
+- **"+" sits beside the first tab.** The desktop tab strip previously parked the new-tab menu after the scrolling tab list, far from the tabs it creates. The launcher block now leads the strip — browser-style "+" first, tabs after it — and the menu anchors to the left edge of the trigger via a new `menuAlign` prop so it cannot hang past the window edge at the left corner. The Quick Launch and tabs dropdowns keep closing when the menu opens.
+- **Verification**: `bun --bun x tsc` → exit 0; `bun --bun x vitest run src/components/__tests__/NewTabMenu.test.tsx` → 7 passed, 0 failed.
+
 ## [1.3.876] - 2026-12-18
 
 ### Footer Dropdowns Above the Composer, Exclusive Header Menus
