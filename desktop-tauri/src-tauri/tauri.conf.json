@@ -21,7 +21,8 @@
         "minHeight": 600,
         "resizable": true,
         "fullscreen": false,
-        "transparent": true,
+        "transparent": false,
+        "backgroundColor": "#090a0f",
         "decorations": false,
         "shadow": true,
         "url": "index.html"

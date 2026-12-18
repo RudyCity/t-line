@@ -14,6 +14,28 @@ export interface MultiTunnelStatus {
   customs: TunnelItemStatus[];
 }
 
+/**
+ * Tunnel status is polled, and this hook feeds the whole application shell.
+ * Returning the previous object when nothing moved keeps an unchanged poll from
+ * re-rendering every dashboard surface (the other poll hooks compare the same
+ * way, see useWorkspaces/useGitStatus/useSystemStats).
+ */
+function tunnelItemEqual(a: TunnelItemStatus, b: TunnelItemStatus): boolean {
+  return (
+    a.active === b.active &&
+    a.url === b.url &&
+    a.type === b.type &&
+    a.error === b.error &&
+    (a.port ?? 0) === (b.port ?? 0)
+  );
+}
+
+function tunnelStatusEqual(a: MultiTunnelStatus, b: MultiTunnelStatus): boolean {
+  if (!tunnelItemEqual(a.tline, b.tline)) return false;
+  if (a.customs.length !== b.customs.length) return false;
+  return a.customs.every((item, index) => tunnelItemEqual(item, b.customs[index]));
+}
+
 export function useTunnel(
   isAuthenticated: boolean,
   showAlert: (title: string, message: string) => void,
@@ -40,21 +62,32 @@ export function useTunnel(
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
       const data = await res.json();
-      setTunnelStatus({
+      const next: MultiTunnelStatus = {
         tline: data.tline || { active: false, url: null, type: 'none', error: null },
         customs: data.customs || []
-      });
+      };
+      setTunnelStatus(prev => (tunnelStatusEqual(prev, next) ? prev : next));
     } catch (e) {
       logFetchError('Failed to fetch tunnel status', e);
     }
   };
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchTunnelStatus();
-      const interval = setInterval(fetchTunnelStatus, 5000);
-      return () => clearInterval(interval);
-    }
+    if (!isAuthenticated) return;
+
+    // Skip hidden windows the way the other pollers do: a minimized desktop app
+    // has nothing to repaint, and the tunnel cannot silently change while the
+    // user is looking at another window.
+    const poll = () => {
+      if (!document.hidden) void fetchTunnelStatus();
+    };
+    poll();
+    const interval = setInterval(poll, 5000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', poll);
+    };
   }, [isAuthenticated]);
 
   const handleStartTunnel = async (target: 'tline' | 'custom', type: 'quick' | 'token', customPort?: number) => {

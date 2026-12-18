@@ -58,15 +58,17 @@ import { getAuthToken } from './utils/tokenStorage';
 import { useTerminals, WorkspaceInfo, TabData, getTerminalIds } from './hooks/useTerminals';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 
-import { Footer } from './components/Footer';
-import { AppHeader } from './components/AppHeader';
-import { TabStrip } from './components/TabStrip';
+import {
+  AppHeader,
+  EmptyDashboard,
+  Footer,
+  RightSidebar,
+  SidebarContentPanel,
+  TabStrip,
+} from './components/chromeMemo';
 import { DetachedTabWindow } from './components/DetachedTabWindow';
-import { EmptyDashboard } from './components/EmptyDashboard';
 import { MobileKeyboard } from './components/MobileKeyboard';
 import { useLayoutHelpers } from './hooks/useLayoutHelpers';
-import { SidebarContentPanel } from './components/SidebarContentPanel';
-import { RightSidebar } from './components/RightSidebar';
 import { UpdateNotification } from './components/UpdateNotification';
 import { MasterPasswordAlertBanner } from './components/MasterPasswordAlertBanner';
 import { useGitStatus } from './hooks/useGitStatus';
@@ -163,7 +165,7 @@ export default function App() {
     return urlParams.get('detachedTabId');
   }, []);
 
-  const buildDetachedTabQuery = (tabId: string) => {
+  const buildDetachedTabQuery = useCallback((tabId: string) => {
     const params = new URLSearchParams();
     const token = getAuthToken() || '';
     if (token) {
@@ -171,7 +173,7 @@ export default function App() {
     }
     params.set('detachedTabId', tabId);
     return params.toString();
-  };
+  }, []);
 
   const {
     theme,
@@ -1058,7 +1060,7 @@ export default function App() {
     setPanelWorktreePath
   });
 
-  const handleSavePromptSubmit = (name: string, command: string, cwd: string, shellType: string) => {
+  const handleSavePromptSubmit = useCallback((name: string, command: string, cwd: string, shellType: string) => {
     const newPrompt: SavedPrompt = {
       id: `prompt-${Date.now()}`,
       name,
@@ -1073,13 +1075,13 @@ export default function App() {
     window.dispatchEvent(new CustomEvent('tline-toast', {
       detail: { message: `Shortcut "${name}" saved!` }
     }));
-  };
+  }, [savedPrompts]);
 
-  const handleDeleteSavedPrompt = (id: string) => {
+  const handleDeleteSavedPrompt = useCallback((id: string) => {
     const next = savedPrompts.filter(p => p.id !== id);
     setSavedPrompts(next);
     localStorage.setItem('tline-saved-prompts', JSON.stringify(next));
-  };
+  }, [savedPrompts]);
 
   const activeGridTabs = useMemo(() => {
     return tabs
@@ -1105,7 +1107,7 @@ export default function App() {
     setPendingSavedPrompt(null);
   };
 
-  const handleRunSavedPrompt = (prompt: SavedPrompt) => {
+  const handleRunSavedPrompt = useCallback((prompt: SavedPrompt) => {
     console.log(`[QuickLaunch] Clicked shortcut: name="${prompt.name}", command="${prompt.command}", cwd="${prompt.cwd}", shellType="${prompt.shellType}"`);
     const gridTabs = tabs.filter(t => t.type === 'grid');
     if (gridTabs.length > 1) {
@@ -1116,7 +1118,7 @@ export default function App() {
       // 0 or 1 grid tabs: auto-insert or auto-create grid tab
       openTerminal(prompt.name, prompt.cwd, prompt.shellType, prompt.command, true);
     }
-  };
+  }, [tabs, openTerminal]);
 
   useEffect(() => {
     if (!showQuickLaunchDropdown) return;
@@ -1655,6 +1657,35 @@ export default function App() {
     );
   };
 
+  // Stable callback identities for the memoised chrome (components/chromeMemo.ts).
+  // An inline arrow at a call site would change every render and turn that memo
+  // back into a no-op. Declared before the early returns so the hook order is
+  // identical on every render.
+  const openShortcutHelp = useCallback(() => setShowShortcutModal(true), []);
+  const openBranchModal = useCallback(() => setShowBranchModal(true), []);
+  const openPortsManager = useCallback(() => setShowManagerModal(true), []);
+  const closeRightMenu = useCallback(() => setRightMenuOpen(false), []);
+  const openMotionSettings = useCallback(() => {
+    setSettingsInitialTab('appearance');
+    setShowSettingsModal(true);
+  }, []);
+  const refreshGitStatusNow = useCallback(() => {
+    void fetchGitStatus(true);
+  }, [fetchGitStatus]);
+  const refreshAfterCheckpoint = useCallback(() => {
+    void fetchGitStatus(true);
+    void fetchWorkspaces();
+  }, [fetchGitStatus, fetchWorkspaces]);
+  const openAddSavedPrompt = useCallback(() => {
+    setSavePromptDefaultCwd(panelWorkspace?.path || workspaces[0]?.path || '');
+    setSavePromptDefaultShell(defaultShell);
+    setSavePromptInitialName('');
+    setShowSavePromptModal(true);
+  }, [panelWorkspace, workspaces, defaultShell]);
+  const refreshActiveTerminal = useCallback(() => {
+    refreshTerminal(tabs.find(t => t.id === activeTabId)?.focusedTerminalId || '');
+  }, [refreshTerminal, tabs, activeTabId]);
+
   if (loading) {
     return renderPreAuthWithControls(
       <div className="auth-wrapper">
@@ -1912,18 +1943,15 @@ export default function App() {
                 onBranchCheckoutClick={handleBranchCheckoutClick}
                 changedFiles={changedFiles}
                 gitStatusLoading={gitStatusLoading}
-                refreshGitStatus={() => fetchGitStatus(true)}
+                refreshGitStatus={refreshGitStatusNow}
                 onEditWorkspace={handleOpenEditWorkspaceModal}
                 deletingWorkspacePaths={deletingWorkspacePaths}
                 deletingWorktreePaths={deletingWorktreePaths}
                 panelWorktreePath={panelWorktreePath}
                 fsChangeTrigger={fsChangeTrigger}
-                onOpenBranchModal={() => setShowBranchModal(true)}
+                onOpenBranchModal={openBranchModal}
                 openDiffTab={openDiffTab}
-                onCheckpointChange={() => {
-                  fetchGitStatus(true);
-                  fetchWorkspaces();
-                }}
+                onCheckpointChange={refreshAfterCheckpoint}
               />
             </div>
           )}
@@ -1947,7 +1975,7 @@ export default function App() {
 
       <RightSidebar
         isOpen={rightMenuOpen}
-        onClose={() => setRightMenuOpen(false)}
+        onClose={closeRightMenu}
         tabs={filteredTabs}
         activeTabId={activeTabId}
         setActiveTabId={setActiveTabId}
@@ -1965,7 +1993,7 @@ export default function App() {
         handleZoomIn={handleZoomIn}
         handleZoomOut={handleZoomOut}
         activeTabType={tabs.find(t => t.id === activeTabId)?.type || null}
-        onRefreshTerminal={() => refreshTerminal(tabs.find(t => t.id === activeTabId)?.focusedTerminalId || '')}
+        onRefreshTerminal={refreshActiveTerminal}
         tunnelStatus={tunnelStatus}
         tunnelLoading={tunnelLoading}
         handleStartTunnel={handleStartTunnel}
@@ -1973,13 +2001,8 @@ export default function App() {
         savedPrompts={activeWorkspacePrompts}
         onRunSavedPrompt={handleRunSavedPrompt}
         onDeleteSavedPrompt={handleDeleteSavedPrompt}
-        onAddSavedPrompt={() => {
-          setSavePromptDefaultCwd(panelWorkspace?.path || workspaces[0]?.path || '');
-          setSavePromptDefaultShell(defaultShell);
-          setSavePromptInitialName('');
-          setShowSavePromptModal(true);
-        }}
-        onShowShortcutHelp={() => setShowShortcutModal(true)}
+        onAddSavedPrompt={openAddSavedPrompt}
+        onShowShortcutHelp={openShortcutHelp}
       />
 
       {/* Main Panel */}
@@ -2500,15 +2523,15 @@ export default function App() {
         tunnelLoading={tunnelLoading}
         handleStartTunnel={handleStartTunnel}
         handleStopTunnel={handleStopTunnel}
-        onManagePortsClick={() => setShowManagerModal(true)}
-        onOpenMotionSettings={() => { setSettingsInitialTab('appearance'); setShowSettingsModal(true); }}
+        onManagePortsClick={openPortsManager}
+        onOpenMotionSettings={openMotionSettings}
         activeTabType={tabs.find(t => t.id === activeTabId)?.type || null}
         activeTabPath={getActiveTabPath()}
         appVersion={appVersion}
         updateAvailable={updateAvailable}
         latestVersion={latestVersion}
         systemStats={systemStats}
-        onBranchClick={() => setShowBranchModal(true)}
+        onBranchClick={openBranchModal}
       />
 
       <TabTooltip activeTooltip={activeTooltip} tabContextMenu={tabContextMenu} />

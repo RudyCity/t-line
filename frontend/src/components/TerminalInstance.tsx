@@ -246,16 +246,6 @@ export function TerminalInstance({
     setLocalPid(pid);
   }, [pid]);
 
-  useEffect(() => {
-    if (!active) return;
-    const interval = setInterval(() => {
-      if (terminalRef.current) {
-        setHasSelection(terminalRef.current.hasSelection());
-      }
-    }, 400);
-    return () => clearInterval(interval);
-  }, [active]);
-
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -646,6 +636,12 @@ export function TerminalInstance({
       wsManager.send(JSON.stringify({ type: 'resize', id: tab.id, cols, rows }));
     });
 
+    // Track selection through xterm's own event instead of polling
+    // `hasSelection()` on a timer for every mounted terminal.
+    const selectionDisposable = term.onSelectionChange(() => {
+      setHasSelection(term.hasSelection());
+    });
+
     try {
       fitAddon.fit();
     } catch (e) {}
@@ -705,6 +701,11 @@ export function TerminalInstance({
 
       if (term.textarea) {
         term.textarea.removeEventListener('paste', handlePasteEvent, true);
+      }
+      try {
+        selectionDisposable.dispose();
+      } catch (_) {
+        // Already disposed with the terminal
       }
       wsManager.send(JSON.stringify({ type: 'suspend', id: tab.id }));
       wsManager.removeListener(tab.id);

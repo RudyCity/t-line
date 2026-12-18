@@ -1,9 +1,10 @@
 /* Hallmark · macrostructure: Workbench · tone: technical · genre: modern-minimal · theme: Cobalt */
-/* r-ui Glassmorphism & Surface Containers */
+/* r-ui Glassmorphism & Surface Containers.
+   Blur is only paid where it can be seen: this surface paints an opaque
+   `--bg-card`, so a backdrop blur behind it is invisible while still costing
+   a backdrop readback and a gaussian pass on every frame it is on screen. */
 .glass-panel {
   background: var(--bg-card);
-  backdrop-filter: blur(var(--blur-amount, 8px));
-  -webkit-backdrop-filter: blur(var(--blur-amount, 8px));
   border: 1px solid var(--border-color);
   box-shadow: var(--r-ui-shadow-xs, 0 1px 2px 0 rgba(0, 0, 0, 0.05));
   border-radius: var(--r-ui-radius-md, 8px);
@@ -1145,7 +1146,6 @@
   display: flex;
   flex-direction: column;
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(var(--blur-amount));
 }
 
 /* Sticky block holding the explorer header and the inline create row: both stay visible
@@ -1716,8 +1716,6 @@
   padding: 0 10px;
   background: var(--bg-sidebar);
   border-top: 1px solid var(--border-color);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   gap: 8px;
   z-index: 10;
 }
@@ -2975,8 +2973,6 @@
   background: var(--bg-card, rgba(15, 20, 32, 0.65));
   border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
   border-radius: 10px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
@@ -3097,4 +3093,3 @@
   border-color: var(--color-primary);
   box-shadow: 0 0 0 2px var(--color-primary-glow);
 }
-
