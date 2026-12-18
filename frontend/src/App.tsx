@@ -82,6 +82,8 @@ import { useBrowserPresence } from './hooks/useBrowserPresence';
 import { OPEN_BROWSER_TAB_EVENT, useInAppBrowserLinks } from './hooks/useInAppBrowserLinks';
 import { reconcileTabs, reconcileTerminalInstances } from './utils/syncReconcile';
 import { shellForDigit } from './utils/shellUtils';
+import { stopOrphanedBrowser } from './services/browserTabShutdown';
+import { tabProfileId } from './components/browser/browserTypes';
 
 function normalizeLayout(node: any): any {
   if (!node) return null;
@@ -518,12 +520,27 @@ export default function App() {
 
   // Prune mountedBrowserTabIds when a browser tab is closed
   useEffect(() => {
+    if (detachedTabId) return;
     setMountedBrowserTabIds(prev => {
       const browserTabIds = new Set(tabs.filter(t => t.type === 'browser').map(t => t.id));
       const pruned = new Set([...prev].filter(id => browserTabIds.has(id)));
       return pruned.size !== prev.size ? pruned : prev;
     });
-  }, [tabs]);
+  }, [tabs, detachedTabId]);
+
+  // A vanished browser tab leaves its owned browser process running. Stop it
+  // for every browser profile that no longer has a tab anywhere. Detached
+  // windows skip this: their App instance only sees a partial view of the tabs.
+  useEffect(() => {
+    if (detachedTabId) return;
+    const activeProfiles = new Set(
+      tabs.filter(t => t.type === 'browser').map(t => tabProfileId(t.id)),
+    );
+    for (const presence of browserPresenceByProfile.values()) {
+      if (activeProfiles.has(presence.profileId)) continue;
+      stopOrphanedBrowser(presence.profileId, presence.generation);
+    }
+  }, [tabs, browserPresenceByProfile, detachedTabId]);
 
   const tabsRef = useRef(tabs);
   const terminalInstancesRef = useRef(terminalInstances);

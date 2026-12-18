@@ -725,7 +725,7 @@ export function useTerminals(workspaces: WorkspaceInfo[], onTerminalOpen?: () =>
             return next;
           });
         } else if (targetTab.type === 'browser') {
-          fetch(`/api/preview-proxy/purge-tab/${encodeURIComponent(tabId)}`, { method: 'DELETE' }).catch(() => {});
+          window.dispatchEvent(new CustomEvent('tline-browser-tab-closed', { detail: { tabId } }));
         }
       }
 

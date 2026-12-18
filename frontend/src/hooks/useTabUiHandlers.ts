@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { TabData, WorkspaceInfo, getTerminalIds, SplitLayoutNode } from './useTerminals';
 import { wsManager } from '../services/websocket';
+import { tabProfileId } from '../components/browser/browserTypes';
+import { stopOrphanedBrowser } from '../services/browserTabShutdown';
 
 export interface TooltipData {
   id: string;
@@ -210,6 +212,9 @@ export function useTabUiHandlers({
           return next;
         });
       }
+      closedTabs.filter(t => t.type === 'browser').forEach(t => {
+        stopOrphanedBrowser(tabProfileId(t.id));
+      });
 
       if (!remainingTabs.some(t => t.id === activeTabId)) {
         setActiveTabId(tabId);
@@ -241,6 +246,9 @@ export function useTabUiHandlers({
           return next;
         });
       }
+      closedTabs.filter(t => t.type === 'browser').forEach(t => {
+        stopOrphanedBrowser(tabProfileId(t.id));
+      });
 
       setActiveTabId('');
       return remainingTabs;
