@@ -1,3 +1,12 @@
+## [1.3.880] - 2026-12-18
+
+### Canonical Terminal Endpoint, Shell Pays Only for Visible Frames
+
+- **The PTY endpoint is canonical and the root alias still works.** The renderer dialled the pre-rewrite root WebSocket path while the Rust gateway only mounted the multiplexer at `/terminal`, so a rebuilt frontend could lose its terminal connection with nothing worse than a closed socket. The frontend now dials `/terminal`, and `GET /` hands a WebSocket upgrade to the same multiplexer while a plain request still receives the SPA fallback, so already-shipped bundles keep working.
+- **The shell stopped paying for frames it cannot show.** The desktop window is now opaque with an explicit `backgroundColor` (a transparent WebView2 window routed every frame through the alpha path for zero visible pixels), the surfaces that paint an opaque `--bg-card` no longer request a backdrop blur no pixel can show, and the Google font sheet no longer blocks first paint. The header, tab strip, both sidebars, footer and empty dashboard are memoised behind referentially stable callbacks, terminal selection is tracked through xterm's `onSelectionChange` instead of a 400 ms poll per mounted terminal, and the tunnel poll skips a hidden document and an unchanged payload.
+- **README matches the code again.** The tagline, architecture diagram, repository tree and integration rules now describe the Axum gateway and its modules instead of the removed Express backend, the PTY endpoint is documented, and the compositing budget is written next to the test that guards it.
+- **Verification**: `cargo test --manifest-path backend-rs/Cargo.toml root_ws` → 4 passed, 0 failed (200 ms); `bun --bun x tsc` → exit 0; `bun --bun x vite build` → exit 0 (`✓ built in 32.09s`); `bun --bun x vitest run` → 143 files, 895 tests passed, 0 failed, including the new `src/components/__tests__/CompositingBudget.test.ts` (3 tests) and `src/__tests__/AppSmoke.test.tsx`.
+
 ## [1.3.879] - 2026-12-18
 
 ### Closing a Browser Tab Now Stops Its Browser
