@@ -13,11 +13,12 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::{Query, State};
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
 use tokio_util::io::ReaderStream;
 
 use crate::git;
@@ -277,7 +278,48 @@ fn decode_utf16le(bytes: &[u8]) -> String {
     String::from_utf16_lossy(&units)
 }
 
-pub async fn raw(Query(query): Query<std::collections::HashMap<String, String>>) -> Response {
+/// Parse one `bytes=` range against the file length.
+///
+/// `None` means "serve the whole file": the header was absent, malformed or
+/// asked for multiple ranges, which the HTTP spec allows a server to ignore.
+/// `Some(Err(()))` means the range is valid syntax but unsatisfiable, so the
+/// caller must answer `416 Range Not Satisfiable`.
+fn parse_range(value: &str, total: u64) -> Option<Result<(u64, u64), ()>> {
+    let spec = value.trim().strip_prefix("bytes=")?.trim();
+    if spec.contains(',') {
+        return None;
+    }
+
+    let (start, end) = spec.split_once('-')?;
+    let start = start.trim();
+    let end = end.trim();
+
+    if start.is_empty() {
+        let requested: u64 = end.parse().ok()?;
+        if requested == 0 || total == 0 {
+            return Some(Err(()));
+        }
+        return Some(Ok((total.saturating_sub(requested), total - 1)));
+    }
+
+    let first: u64 = start.parse().ok()?;
+    let last = if end.is_empty() {
+        total.saturating_sub(1)
+    } else {
+        end.parse::<u64>().ok()?.min(total.saturating_sub(1))
+    };
+
+    if total == 0 || first >= total || last < first {
+        return Some(Err(()));
+    }
+
+    Some(Ok((first, last)))
+}
+
+pub async fn raw(
+    Query(query): Query<std::collections::HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Response {
     let Some(file) = query.get("path").cloned().filter(|value| !value.is_empty()) else {
         return bad_request("File path is required.");
     };
@@ -294,7 +336,12 @@ pub async fn raw(Query(query): Query<std::collections::HashMap<String, String>>)
         return bad_request("Path is not a file.");
     }
 
-    let handle = match tokio::fs::File::open(&resolved).await {
+    let total = match tokio::fs::metadata(&resolved).await {
+        Ok(metadata) => metadata.len(),
+        Err(error) => return server_error(error),
+    };
+
+    let mut handle = match tokio::fs::File::open(&resolved).await {
         Ok(handle) => handle,
         Err(error) => return server_error(error),
     };
@@ -308,12 +355,51 @@ pub async fn raw(Query(query): Query<std::collections::HashMap<String, String>>)
         .map(|value| value.to_string_lossy().to_string())
         .unwrap_or_default();
 
-    let mut response = Body::from_stream(ReaderStream::new(handle)).into_response();
+    let requested = headers
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| parse_range(value, total));
+
+    let (status, first, length, content_range) = match requested {
+        Some(Ok((first, last))) => (
+            StatusCode::PARTIAL_CONTENT,
+            first,
+            last - first + 1,
+            Some(format!("bytes {first}-{last}/{total}")),
+        ),
+        Some(Err(())) => {
+            let mut response = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+            let head = response.headers_mut();
+            head.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+            if let Ok(value) = HeaderValue::from_str(&format!("bytes */{total}")) {
+                head.insert(header::CONTENT_RANGE, value);
+            }
+            return response;
+        }
+        None => (StatusCode::OK, 0, total, None),
+    };
+
+    if first > 0 {
+        if let Err(error) = handle.seek(SeekFrom::Start(first)).await {
+            return server_error(error);
+        }
+    }
+
+    let mut response = (status, Body::from_stream(ReaderStream::new(handle.take(length)))).into_response();
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_str(mime_for(&extension)).unwrap_or(HeaderValue::from_static("application/octet-stream")),
     );
+    headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
+        headers.insert(header::CONTENT_LENGTH, value);
+    }
+    if let Some(content_range) = content_range {
+        if let Ok(value) = HeaderValue::from_str(&content_range) {
+            headers.insert(header::CONTENT_RANGE, value);
+        }
+    }
     if let Ok(value) = HeaderValue::from_str(&format!("inline; filename=\"{filename}\"")) {
         headers.insert(header::CONTENT_DISPOSITION, value);
     }
@@ -580,6 +666,68 @@ mod tests {
         assert_eq!(mime_for(".png"), "image/png");
         assert_eq!(mime_for(".mp4"), "video/mp4");
         assert_eq!(mime_for(".ts"), "application/octet-stream");
+    }
+
+    #[test]
+    fn parses_single_byte_ranges() {
+        assert_eq!(parse_range("bytes=0-4", 10), Some(Ok((0, 4))));
+        assert_eq!(parse_range("bytes=5-", 10), Some(Ok((5, 9))));
+        assert_eq!(parse_range("bytes=-3", 10), Some(Ok((7, 9))));
+        assert_eq!(parse_range("bytes=8-99", 10), Some(Ok((8, 9))));
+        assert_eq!(parse_range(" bytes=0-0 ", 10), Some(Ok((0, 0))));
+
+        assert_eq!(parse_range("bytes=20-30", 10), Some(Err(())));
+        assert_eq!(parse_range("bytes=-0", 10), Some(Err(())));
+        assert_eq!(parse_range("bytes=0-1,4-5", 10), None);
+        assert_eq!(parse_range("items=0-4", 10), None);
+        assert_eq!(parse_range("bytes=abc", 10), None);
+    }
+
+    #[tokio::test]
+    async fn serves_seekable_media_ranges() {
+        let root = temp_tree("range");
+        let file = root.join("clip.mp4");
+        let payload: Vec<u8> = (0u8..10).collect();
+        fs::write(&file, &payload).unwrap();
+
+        let query: std::collections::HashMap<String, String> =
+            [("path".to_string(), file.to_string_lossy().to_string())]
+                .into_iter()
+                .collect();
+
+        let full = raw(Query(query.clone()), HeaderMap::new()).await;
+        assert_eq!(full.status(), StatusCode::OK);
+        assert_eq!(full.headers().get(header::ACCEPT_RANGES).unwrap(), "bytes");
+        assert_eq!(full.headers().get(header::CONTENT_LENGTH).unwrap(), "10");
+        let body = axum::body::to_bytes(full.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(body.as_ref(), &payload[..]);
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=2-5"));
+        let partial = raw(Query(query.clone()), headers).await;
+        assert_eq!(partial.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(partial.headers().get(header::CONTENT_RANGE).unwrap(), "bytes 2-5/10");
+        assert_eq!(partial.headers().get(header::ACCEPT_RANGES).unwrap(), "bytes");
+        let body = axum::body::to_bytes(partial.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(body.as_ref(), &payload[2..=5]);
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=-4"));
+        let tail = raw(Query(query.clone()), headers).await;
+        assert_eq!(tail.status(), StatusCode::PARTIAL_CONTENT);
+        let body = axum::body::to_bytes(tail.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(body.as_ref(), &payload[6..]);
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=40-"));
+        let unsatisfiable = raw(Query(query), headers).await;
+        assert_eq!(unsatisfiable.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(
+            unsatisfiable.headers().get(header::CONTENT_RANGE).unwrap(),
+            "bytes */10"
+        );
+
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
