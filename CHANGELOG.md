@@ -1,3 +1,11 @@
+## [1.3.883] - 2026-12-18
+
+### Command Parity Catalog Matches Upstream Again
+
+- **The parity gate stops reporting drift.** Upstream SuperAgent gained four remember-settings commands — `/setting-remember-auto-recall`, `/setting-remember-auto-summarize`, `/setting-remember-llm-consolidation` and `/setting-remember-recall-limits` — that the generated catalog had never listed, so `parity:check` exited 1 and blocked `verify:all` before its later gates could run. The catalog is regenerated from the sibling CLI source; no entry was hand-written.
+- **A faithful regeneration also drops three retired commands.** Upstream removed `/memory`, `/pin` and `/setting-rmemory`, so their entries leave the catalog (76 → 77 entries). `/memory` still answers as CLI-only through the documented forwarder list, and its native desktop panel is untouched.
+- **Verification**: `bun scripts/audit-superagent-parity.cjs --check` → "up to date", exit 0; `bun run verify:all` → exit 0 with `✓ built in 31.32s`, 143 files / 895 tests passed, 23 brain tests passed and file-length baselines up to date; the three parity suites ran 17 tests, 0 failed.
+
 ## [1.3.882] - 2026-12-18
 
 ### Prompt Input History Restored, Gateway Warns No More
