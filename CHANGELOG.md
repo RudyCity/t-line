@@ -1,3 +1,11 @@
+## [1.3.881] - 2026-12-18
+
+### Terminal WebSocket Completes Its Handshake Again
+
+- **The gateway echoes the bearer subprotocol.** The renderer opens both sockets with `['tline-bearer', token]` so the bearer token never lands in a URL, but a browser aborts an upgrade whose non-empty `Sec-WebSocket-Protocol` request is answered without a matching response header — `Error during WebSocket handshake: Sent non-empty 'Sec-WebSocket-Protocol' header but no response was received`. The removed Bun `ws` server echoed the first offered protocol implicitly; the axum upgrade only echoes when a protocol is selected, so nothing was echoed and every terminal connection retried forever while its PTY stayed blank.
+- **Both mounts are covered, and only offered names are echoed.** `terminal_ws::upgrade` and `superagent_ws::entry` now select `tline-bearer`, which means the canonical `/terminal` mount, the root alias that already-shipped bundles still dial, and the agent socket all complete the handshake; `protocols` picks a name the client actually offered, so a token-less client still upgrades without an invented header.
+- **Verification**: the freshly built binary served on an isolated spare port answered `HTTP/1.1 101 Switching Protocols` plus `sec-websocket-protocol: tline-bearer` on both `/terminal` and `/`, while the still-running pre-fix process returned `101` without that header and reproduced the browser rejection; `cargo test --manifest-path backend-rs/Cargo.toml` → 152 passed, 0 failed, including `upgrade_echoes_the_bearer_subprotocol_on_both_mounts` and `upgrade_without_subprotocol_stays_header_free`.
+
 ## [1.3.880] - 2026-12-18
 
 ### Canonical Terminal Endpoint, Shell Pays Only for Visible Frames
