@@ -52,6 +52,7 @@ pub struct CredentialStore {
     pub audit: Vec<AuditEntry>,
 }
 
+#[cfg(test)]
 fn is_token(value: &str) -> bool {
     value.len() == 68
         && value.starts_with("bag_")

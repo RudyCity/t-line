@@ -3,7 +3,9 @@
 //! Mirrors `backend/src/gitManager.ts`: same commands, same porcelain parsers,
 //! same 15 s subprocess timeout, so the renderer receives byte-compatible data.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -489,6 +491,7 @@ pub fn workspace_id(normalized_path: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(normalized_path.as_bytes())
 }
 
+#[cfg(test)]
 pub fn workspace_path_from_id(id: &str) -> Option<PathBuf> {
     use base64::Engine;
     let decoded = base64::engine::general_purpose::STANDARD.decode(id).ok()?;

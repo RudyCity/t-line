@@ -190,6 +190,7 @@ pub fn get_engine(engine_id: Option<&str>) -> Option<Value> {
         })
 }
 
+#[cfg(test)]
 pub fn engine_ids() -> Vec<String> {
     list_engines()
         .iter()

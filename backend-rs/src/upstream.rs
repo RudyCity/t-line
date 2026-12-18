@@ -3,7 +3,7 @@
 //! Mirrors `backend/src/superAgentCorePort.ts`, `superAgentAuth.ts` and the
 //! `proxyToSuperAgent` helper in `superAgentRoutes.ts`:
 //!
-//! * the Core port comes from `TLINE_SUPERAGENT_CORE_PORT`, default 7888;
+//! * the Core port comes from the resolved runtime target in `runtime.rs`;
 //! * the service bearer token is read from
 //!   `<SUPERAGENT_CONFIG_DIR|~/.superagent-r>/server-info-<port>.json`, only
 //!   when it is a regular file, at most 16 KiB, reporting the same port and a
@@ -17,7 +17,6 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-pub const DEFAULT_CORE_PORT: u16 = 7888;
 const MAX_INFO_FILE_BYTES: u64 = 16_384;
 const TOKEN_LEN: usize = 48;
 
@@ -31,14 +30,6 @@ pub enum UpstreamError {
     NonJson,
     #[error("upstream response exceeded the allowed size")]
     TooLarge,
-}
-
-pub fn core_port() -> u16 {
-    std::env::var("TLINE_SUPERAGENT_CORE_PORT")
-        .ok()
-        .and_then(|raw| raw.trim().parse::<u16>().ok())
-        .filter(|port| *port != 0)
-        .unwrap_or(DEFAULT_CORE_PORT)
 }
 
 pub fn config_dir() -> PathBuf {
@@ -424,10 +415,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn core_port_defaults_and_validates() {
-        // Cannot mutate process env safely in parallel tests; assert the parser
-        // contract through the public helper's default value only.
-        assert!(core_port() >= 1);
-    }
 }

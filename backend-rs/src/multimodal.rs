@@ -26,6 +26,10 @@ pub struct Validation {
     /// Text string or an array of typed parts, ready for `/api/chat`.
     pub message: Option<Value>,
     /// Prompt history text with images replaced by labels.
+    ///
+    /// Mirrors the legacy bridge's `cleanHistoryText`; only the tests read it
+    /// until the CLI prompt-history writer is ported.
+    #[allow(dead_code)]
     pub clean_history: Option<String>,
 }
 
