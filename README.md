@@ -7,7 +7,7 @@
 [![React](https://img.shields.io/badge/React-18-blue.svg)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org)
 
-> **t-line** is a high-performance developer workspace manager, GPU-accelerated terminal dashboard, Git worktree orchestrator, and **SuperAgent AI Integration Platform**. Built with Tauri v2, Bun, Express, and React, t-line seamlessly bridges deep terminal execution with multi-agent AI workflows.
+> **t-line** is a high-performance developer workspace manager, GPU-accelerated terminal dashboard, Git worktree orchestrator, and **SuperAgent AI Integration Platform**. Built with Tauri v2, a Rust (Axum) gateway, Bun tooling, and React 18, t-line seamlessly bridges deep terminal execution with multi-agent AI workflows.
 
 ![t-line Interface Preview](preview.png)
 
@@ -23,7 +23,7 @@
 * **Interactive Tool Approvals**: Real-time permission handling, question-answering prompts, and plan approval gates embedded into the streaming chat UI.
 
 ### 🖥️ High-Performance GPU Terminal
-* **xterm.js Engine**: Canvas & WebGL GPU rendering with WebSockets PTY support.
+* **xterm.js Engine**: Canvas & WebGL GPU rendering with WebSocket PTY support. The PTY multiplexer is served at `ws://<host>/terminal`; upgrades on `/` stay accepted for older renderer bundles.
 * **Flexible Grid Layouts**: Split screen vertical/horizontal grids, tabbed terminals, and floating subagent console windows.
 * **Cross-Platform PTY**: Built-in support for PowerShell, Git Bash, zsh, bash, and custom developer environments.
 
@@ -95,17 +95,17 @@ See [Brain unification and UI endpoints](docs/2026-10-22-tline-brain-unification
 ┌─────────────────────────────────────────────────────────┐
 │                    t-line Desktop                       │
 │        (Tauri v2 Native Wrapper / Web UI)               │
-└───────────────────────────┬─────────────────────────────┘
-                            │ WebSocket / REST API
+└──────────────────────────────────────────┬──────────────┘
+                            │ WebSocket /terminal · REST /api/*
                             ▼
 ┌─────────────────────────────────────────────────────────┐
 │                    t-line Backend                       │
-│                (Express.js + Bun Runtime)               │
-├───────────────────────────┬─────────────────────────────┤
-│ • Terminal Manager (PTY)  │ • superAgentBridge.ts       │
-│ • Git Worktree Manager    │ • superAgentRoutes.ts       │
-│ • Cloudflare Tunnel Proxy │ • File Explorer & Checkpoint│
-└───────────────────────────┴──────────────┬──────────────┘
+│            (Rust gateway — Axum, port 5779)             │
+├─────────────────────────────────────────────────────────┤
+│ terminal_ws.rs (PTY) · git.rs · worktrees.rs            │
+│ tunnel.rs · preview_proxy.rs · brain_* routes           │
+│ proxy.rs (Core REST) · superagent_ws.rs (SSE/WS relay)  │
+└──────────────────────────────────────────┬──────────────┘
                                            │ HTTP/SSE (port 7888)
                                            ▼
                             ┌─────────────────────────────┐
@@ -158,20 +158,23 @@ See [Brain unification and UI endpoints](docs/2026-10-22-tline-brain-unification
 
 ```text
 t-line/
-├── backend/                  # Express.js backend server
-│   ├── src/
-│   │   ├── server.ts          # Backend entrypoint & API router
-│   │   ├── superAgentBridge.ts# SuperAgent lifecycle & SSE bridge
-│   │   ├── superAgentRoutes.ts# 100% REST proxy for SuperAgent port 7888
-│   │   ├── terminalManager.ts # xterm.js PTY process manager
-│   │   ├── gitManager.ts      # Git worktree & branch operations
-│   │   └── tunnelManager.ts   # Cloudflare Tunnel integration
+├── backend-rs/                # Rust gateway (Axum) — the only backend
+│   └── src/
+│       ├── main.rs            # Router, auth middleware, root/SPA fallback
+│       ├── terminal_ws.rs     # PTY multiplexer upgrades (ws://…/terminal)
+│       ├── git.rs             # Git status, diff, branch and commit actions
+│       ├── worktrees.rs       # Worktree create/list/prune/delete
+│       ├── tunnel.rs          # Cloudflare Tunnel integration
+│       ├── proxy.rs           # Authenticated SuperAgent Core REST proxy
+│       ├── superagent_ws.rs   # Chat WebSocket + Core SSE relay
+│       └── brain_*.rs         # Brain explorer routes, tasks, credentials
 ├── frontend/                 # React 18 + Vite frontend UI
 │   ├── src/
 │   │   ├── components/        # UI components (SuperAgent Console, Worktrees, Terminal Grid)
 │   │   ├── hooks/             # Custom React hooks (terminals, git, web sockets)
 │   │   └── services/          # WebSocket & HTTP API client modules
 ├── desktop-tauri/            # Tauri v2 Rust desktop configuration and CLI
+├── docs/                     # Plans, guides and acceptance evidence
 ├── CHANGELOG.md              # Project version & release history
 └── package.json              # Project workspace dependencies & scripts
 ```
@@ -180,7 +183,8 @@ t-line/
 
 ## 📝 Configuration & Integration Rules
 
-* **Single Source of Truth**: All SuperAgent configurations, presets, memory, and model profiles are proxied via `superAgentRoutes.ts` to port 7888. The t-line backend never mutates user config files directly.
+* **Single Source of Truth**: All SuperAgent configurations, presets, memory, and model profiles are proxied by `backend-rs/src/proxy.rs` to the selected Core on port 7888. The t-line backend never mutates user config files directly.
+* **Compositing Budget**: The desktop window is opaque (`transparent: false` with an explicit `backgroundColor`), and the shell surfaces paint an opaque `--bg-card`, so a `backdrop-filter` behind them is invisible while still costing a backdrop readback and a gaussian pass on every frame they are on screen. `frontend/src/components/__tests__/CompositingBudget.test.ts` guards both the opaque window and the unblurred surfaces.
 * **Strict Code Quality**: Maximum file length limit is set to 1000 LOC per module to enforce modular architecture and maintainability.
 
 ---
@@ -237,4 +241,3 @@ declarative rules panel, not the planned free-form graph/state-machine editor.
 **Code → MP4 (developer preview):** In Studio, the **Code → MP4** panel appears if the backend reports `studioCodeToVideo=offline-chromium-ffmpeg-preview-v1` and `localCodeToVideoReady=true`. It can render the current Studio scene (identical to its HTML/React wrapper) or a self-contained, explicitly trusted local `.html` or **Studio-exported** `.tsx`. External React/Next.js source must be compiled into a self-contained HTML build before rendering. Users can set width, height, FPS and duration, watch the MP4 preview and download it. Limits: 0.25–12s, max 300 frames, up to 1920×1080, H.264 MP4 without audio. Chrome/Edge/Chromium and FFmpeg must already be installed; no remote URLs or assets are loaded. This does not promise parity with arbitrary JS animation frameworks and is NOT a general hostile-HTML sandbox. The backend runs this preview synchronously, and installed-desktop click-through E2E remains unverified.
 
 **Code-to-Video durable job history:** Current Studio backends persist only allowlisted job status/MP4 metadata per authorized workspace. Use the **Recent renders** section in Code → MP4 to refresh status or reopen completed MP4 without re-rendering. In-progress jobs lost to a backend restart display **interrupted** and require manual retry; no automatic rerun, cross-process scheduler or exactly-once guarantee. Authenticated `GET /api/studio/code-to-video/jobs` lists up to 20 jobs. Chrome/Edge and FFmpeg still required locally; production release remains gated.
-
