@@ -1,3 +1,11 @@
+## [1.3.882] - 2026-12-18
+
+### Prompt Input History Restored, Gateway Warns No More
+
+- **Prompts typed in T-Line reach Core's input history again.** The Rust bridge validated multimodal input but never recorded it, so every prompt submitted from the desktop client was missing from `/api/input-history` while the removed bridge had saved it. A small `prompt_history` module now posts the sanitized text — image payloads already replaced by `[image: …]` labels — with a two-second bound, logs rejections instead of failing the chat turn, and gives `clean_history` a real production consumer instead of a dead-code allow.
+- **The gateway compiles without warnings again.** Test-only helpers in `acp_registry`, `brain_credentials` and `git` are gated behind `cfg(test)`, the duplicate Core-port reader in `upstream` that `runtime.rs` already owns is deleted, and the unused `PathBuf` import moved with its only consumer.
+- **Verification**: `cargo test --manifest-path backend-rs/Cargo.toml` → 155 passed, 0 failed (2.7 s), including `prompt_history::tests::posts_the_sanitized_command_to_core`, which asserts the request line, workspace header and trimmed command against a real socket; `cargo check --all-targets` → exit 0, 0 warnings; `cargo build` → exit 0, 0 warnings.
+
 ## [1.3.881] - 2026-12-18
 
 ### Terminal WebSocket Completes Its Handshake Again
