@@ -19,8 +19,6 @@ export interface NewTabMenuProps {
   recentShells?: string[];
   /** Close sibling header dropdowns (Quick Launch, tabs list) when this menu opens. */
   onOpen?: () => void;
-  /** Which edge of the trigger the menu anchors to; a leading "+" needs "left". */
-  menuAlign?: 'left' | 'right';
   onOpenTerminal: (name: string, cwd: string, shellType?: string, initialCommand?: string) => void;
   onOpenBrowser: () => void;
   onOpenStudio: () => void;
@@ -140,7 +138,6 @@ export const NewTabMenu: React.FC<NewTabMenuProps> = ({
   shellAvailability,
   recentShells,
   onOpen,
-  menuAlign = 'right',
   onOpenTerminal,
   onOpenBrowser,
   onOpenStudio,
@@ -228,8 +225,7 @@ export const NewTabMenu: React.FC<NewTabMenuProps> = ({
           role="menu"
           aria-label="New tab"
           style={{
-            position: 'absolute', top: 'calc(100% + 4px)', zIndex: 1000,
-            ...(menuAlign === 'left' ? { left: 0 } : { right: 0 }),
+            position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 1000,
             minWidth: '220px', padding: '4px', borderRadius: '8px',
             boxShadow: '0 8px 24px rgba(0,0,0,0.25)'
           }}
