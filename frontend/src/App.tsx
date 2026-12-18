@@ -931,7 +931,6 @@ export default function App() {
       filteredTabs[activeIndex]
     ];
   }, [filteredTabs, activeTabId]);
-
   const {
     activeTooltip,
     tabContextMenu,
@@ -957,7 +956,8 @@ export default function App() {
     terminalInstances,
     setTerminalInstances,
     workspaces,
-    panelWorkspace
+    panelWorkspace,
+    workspaceActiveTab
   });
 
   const { startResizing } = useLayoutHelpers(

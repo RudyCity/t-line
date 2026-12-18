@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { TabData, WorkspaceInfo, getTerminalIds, SplitLayoutNode } from './useTerminals';
+import { TabData, WorkspaceInfo, WorkspaceActiveTabMap, getTerminalIds, SplitLayoutNode } from './useTerminals';
 import { wsManager } from '../services/websocket';
 import { tabProfileId } from '../components/browser/browserTypes';
 import { stopOrphanedBrowser } from '../services/browserTabShutdown';
+import { selectFallbackActiveTab } from '../utils/activeTabSelection';
 
 export interface TooltipData {
   id: string;
@@ -29,6 +30,7 @@ interface UseTabUiHandlersProps {
   setTerminalInstances: React.Dispatch<React.SetStateAction<Record<string, any>>>;
   workspaces: WorkspaceInfo[];
   panelWorkspace: WorkspaceInfo | null;
+  workspaceActiveTab: WorkspaceActiveTabMap;
 }
 
 export function useTabUiHandlers({
@@ -40,7 +42,8 @@ export function useTabUiHandlers({
   terminalInstances,
   setTerminalInstances,
   workspaces,
-  panelWorkspace
+  panelWorkspace,
+  workspaceActiveTab
 }: UseTabUiHandlersProps) {
   const [activeTooltip, setActiveTooltip] = useState<TooltipData | null>(null);
   const [tabContextMenu, setTabContextMenu] = useState<TabContextMenuData | null>(null);
@@ -59,6 +62,17 @@ export function useTabUiHandlers({
   const dragOverSideRef = useRef<'left' | 'right' | 'top' | 'bottom' | 'center' | null>(null);
   const filteredTabsRef = useRef<TabData[]>(filteredTabs);
   filteredTabsRef.current = filteredTabs;   // always current without adding to dep arrays
+
+  // A restored or re-synced session can arrive with open tabs but no valid
+  // active tab. Every viewer is then hidden and the strip sits above a blank
+  // content area, so whenever tabs are visible one of them must be selected.
+  useEffect(() => {
+    if (filteredTabs.length === 0) return;
+    if (filteredTabs.some(tab => tab.id === activeTabId)) return;
+    const preferredId = panelWorkspace ? workspaceActiveTab[panelWorkspace.id] : null;
+    const fallbackId = selectFallbackActiveTab(filteredTabs, preferredId);
+    if (fallbackId) setActiveTabId(fallbackId);
+  }, [filteredTabs, activeTabId, panelWorkspace, workspaceActiveTab, setActiveTabId]);
 
   // For dragging onto a terminal viewport pane to split it
   const dragOverPaneIdRef = useRef<string | null>(null);
