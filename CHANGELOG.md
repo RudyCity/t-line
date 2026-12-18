@@ -1,3 +1,12 @@
+## [1.3.889] - 2026-12-18
+
+### The Editor Measures Itself On First Paint
+
+- **The symptom**: a file opened for the first time showed its path header and an empty body; switching to another tab and back revealed the text. `benchmarks/README.md` and `benchmarks/__init__.rdy` were both affected.
+- **Measured cause**: Monaco mounts with `automaticLayout` disabled for the idle GPU budget, so it keeps its 5×5 px default until something calls `layout()`. The only layout effect watched `isActive`, and it ran before the editor existed (the Monaco loader resolves after the parent's effects), so a freshly opened tab stayed 5×5 until a tab switch re-triggered the effect. Confirmed in the dev build: the active `README.md` had loaded content, `.monaco-editor` measured 5×5 with one visible line, and one tab round-trip made it 944×516 with 20 lines.
+- **Fix**: `handleEditorDidMount` measures the editor on the next animation frame, giving the mounted tab its final size without restoring continuous automatic-layout observers. The file stays at its frozen 1049 lines, so `FileLengthGuard` remains green.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `bun --bun x vitest run` 149 files / 921 tests passed, including the new `FileViewerTabLayout` mount test and `FileLengthGuard`; the live dev build opened `benchmark_large.json` and `__init__.rdy` at 944×516 immediately, with the first line of `__init__.rdy` rendered and no tab switch needed.
+
 ## [1.3.888] - 2026-12-18
 
 ### Renderer Memory Is Visible in the Footer
