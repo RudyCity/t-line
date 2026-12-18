@@ -1,3 +1,10 @@
+## [1.3.890] - 2026-12-18
+
+### New-Tab Button Back After the Last Tab
+
+- **"+" follows the final tab again.** The previous experiment leading the tab strip with the new-tab menu is reverted: the launcher block sits between the scrolling tab list and the Quick Launch / tabs actions, so the menu opens directly to the right of the last open tab. The left-edge `menuAlign` variant is removed; the menu anchors right again. Closing Quick Launch and the tabs dropdown when the menu opens is preserved.
+- **Verification**: `bun --bun x tsc` → exit 0; `bun --bun x vitest run src/components/__tests__/NewTabMenu.test.tsx` → 7 passed, 0 failed.
+
 ## [1.3.889] - 2026-12-18
 
 ### The Editor Measures Itself On First Paint
