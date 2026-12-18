@@ -1,3 +1,12 @@
+## [1.3.887] - 2026-12-18
+
+### A Restored Session Always Selects One Open Tab
+
+- **The symptom**: after a relaunch or a cross-client state sync, the tab strip listed open files while the content area stayed completely blank. Nothing crashed: `activeTabId` had been persisted as `""` (or pointed at a tab that no longer existed), so every viewer stayed unmounted and the dashboard could not take over either, because the visible tab count was not zero.
+- **Evidence before the fix**: in the running desktop build the strip showed file tabs, `localStorage["tline-active-tab-id"]` was `""`, `.terminal-container` had an `innerHTML` length of 0 and no empty-dashboard element was present. Clicking a tab, or reopening the same file from the explorer, mounted the viewer and rendered its body, which proved the reader path itself was healthy.
+- **The guard**: `useTabUiHandlers` now selects a tab whenever the visible set is non-empty and none of those tabs is active. It prefers the workspace's remembered tab (`tline-workspace-active-tab`) while that tab is still visible, otherwise the newest attached tab; detached tabs are skipped because their body belongs to the separate window. The selection helper is pure and unit-tested, and the rule lives in the existing hook so `App.tsx` stays at its frozen 2594 lines.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `bun --bun x vitest run` 146 files / 913 tests passed, including `activeTabSelection` (5 cases) and `FileLengthGuard` (2 cases); the live dev build reloaded with `tline-active-tab-id` cleared auto-selected `check_base.py` and rendered its body, where the identical state previously left the content area empty.
+
 ## [1.3.886] - 2026-12-18
 
 ### Retention Becomes Measurable Without Task Manager
