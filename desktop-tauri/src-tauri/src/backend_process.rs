@@ -22,8 +22,14 @@ use std::os::windows::process::CommandExt;
 /// `bun --cwd <dir> run <script>` makes Bun print its `bun run` usage text and
 /// exit 0, so the desktop attached to a backend that never started. Keep `run`
 /// first and cover the shape with the parser smoke check at the bottom.
-pub(crate) const BACKEND_DEV_ARGS: [&str; 4] = ["run", "--cwd", "backend", "dev"];
 pub(crate) const FRONTEND_DEV_ARGS: [&str; 4] = ["run", "--cwd", "frontend", "dev"];
+
+/// Dev backend fallback: run the Rust gateway from source. The TypeScript
+/// `backend/` workspace was removed, so `bun run --cwd backend dev` only
+/// printed usage text and left port 5779 dead. `cargo` is already required by
+/// `beforeDevCommand`, and the gateway resolves its policy directory from
+/// `CARGO_MANIFEST_DIR`, so nothing else has to be passed here.
+pub(crate) const BACKEND_DEV_ARGS: [&str; 3] = ["run", "--manifest-path", "backend-rs/Cargo.toml"];
 
 /// Name of the Rust gateway binary for this platform.
 pub(crate) const RUST_BACKEND_BINARY: &str = if cfg!(windows) {
@@ -290,22 +296,20 @@ pub(crate) fn spawn_backend(app_handle: tauri::AppHandle) {
 
             if child.is_none() && is_dev {
                 if let Some(ws_root) = find_workspace_root() {
-                    println!("[tauri] Dev mode: Spawning dev backend from workspace root: {:?}", ws_root);
-                    if let Some(bun_runtime) = available_bun_runtime(&app_handle_clone) {
-                        let mut command = Command::new(bun_runtime);
-                        command.args(BACKEND_DEV_ARGS)
-                            .current_dir(&ws_root)
-                            .stdout(Stdio::piped())
-                            .stderr(Stdio::piped());
-                        #[cfg(windows)]
-                        {
-                            command.creation_flags(0x08000000);
-                        }
-                        match command.spawn() {
-                            Ok(process) => child = Some(process),
-                            Err(err) => backend_diagnostics::record_backend_event(
-                                &log_dir, "dev_spawn_error", None, &format!("error_kind={:?}", err.kind())),
-                        }
+                    println!("[tauri] Dev mode: Spawning Rust backend from workspace root: {:?}", ws_root);
+                    let mut command = Command::new("cargo");
+                    command.args(BACKEND_DEV_ARGS)
+                        .current_dir(&ws_root)
+                        .stdout(Stdio::piped())
+                        .stderr(Stdio::piped());
+                    #[cfg(windows)]
+                    {
+                        command.creation_flags(0x08000000);
+                    }
+                    match command.spawn() {
+                        Ok(process) => child = Some(process),
+                        Err(err) => backend_diagnostics::record_backend_event(
+                            &log_dir, "dev_spawn_error", None, &format!("error_kind={:?}", err.kind())),
                     }
                 }
             }
@@ -771,14 +775,26 @@ mod tests {
     use std::process::Command;
 
     #[test]
-    fn dev_spawn_args_place_run_before_cwd() {
-        for args in [BACKEND_DEV_ARGS, FRONTEND_DEV_ARGS] {
-            assert_eq!(args[0], "run", "Bun parses `--cwd <dir> run` as usage text: {args:?}");
-            assert_eq!(args[1], "--cwd", "`--cwd` must follow the `run` subcommand: {args:?}");
-            assert_eq!(args.len(), 4);
-        }
-        assert_eq!(BACKEND_DEV_ARGS[2], "backend");
+    fn frontend_spawn_args_place_run_before_cwd() {
+        assert_eq!(FRONTEND_DEV_ARGS[0], "run", "Bun parses `--cwd <dir> run` as usage text");
+        assert_eq!(FRONTEND_DEV_ARGS[1], "--cwd", "`--cwd` must follow the `run` subcommand");
         assert_eq!(FRONTEND_DEV_ARGS[2], "frontend");
+        assert_eq!(FRONTEND_DEV_ARGS[3], "dev");
+    }
+
+    /// The dev backend fallback must target the crate that exists. The removed
+    /// TypeScript `backend/` workspace silently produced a dead port 5779.
+    #[test]
+    fn dev_backend_spawn_uses_rust_manifest() {
+        assert_eq!(BACKEND_DEV_ARGS[0], "run");
+        assert_eq!(BACKEND_DEV_ARGS[1], "--manifest-path");
+        assert_eq!(BACKEND_DEV_ARGS[2], "backend-rs/Cargo.toml");
+        assert!(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../backend-rs/Cargo.toml")
+                .is_file(),
+            "backend-rs/Cargo.toml must exist next to the desktop workspace"
+        );
     }
 
     /// Live parser check: a missing script keeps this offline and fast while
@@ -786,8 +802,8 @@ mod tests {
     #[test]
     fn bun_accepts_dev_spawn_argument_shape() {
         let bun = std::env::var("BUN_BINARY").unwrap_or_else(|_| "bun".to_owned());
-        let mut args = BACKEND_DEV_ARGS;
-        args[2] = "../backend";
+        let mut args = FRONTEND_DEV_ARGS;
+        args[2] = "../../frontend";
         args[3] = "__tline_spawn_smoke__";
         let output = match Command::new(&bun)
             .args(args)

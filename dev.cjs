@@ -156,8 +156,12 @@ async function main() {
       console.log('[t-line] Backend dev server is already running on port 5779.');
     } else {
       console.log('[t-line] Starting backend dev server...');
-      const backendArgs = ['run', '--cwd', 'backend', 'dev'];
-      const backend = spawn(runner, backendArgs, { stdio: 'inherit', shell: true });
+      // The TypeScript `backend/` workspace is gone; the Rust gateway is the
+      // only backend. Keep the manifest path relative and the working
+      // directory explicit so a workspace path with spaces cannot break the
+      // `shell: true` command line.
+      const backendArgs = ['run', '--manifest-path', 'backend-rs/Cargo.toml'];
+      const backend = spawn('cargo', backendArgs, { stdio: 'inherit', shell: true, cwd: __dirname });
       processes.push(backend);
       backend.on('exit', (code) => {
         console.log(`[t-line] Backend process exited with code ${code}`);
@@ -217,7 +221,7 @@ async function main() {
     for (const proc of processes) {
       killProcessTree(proc);
     }
-    // Belt and braces: a `bun --watch` grandchild can outlive its wrapper even
+    // Belt and braces: a backend grandchild can outlive its wrapper even
     // after a tree kill (e.g. the wrapper was already gone). Sweep the dev
     // ports so the next run never inherits an orphaned backend on 5779 — the
     // Rust shell refuses to attach to (or kill) an unverified occupant, which
