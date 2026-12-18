@@ -1,3 +1,11 @@
+## [1.3.894] - 2026-12-18
+
+### File Icons Colored by Extension
+
+- **What changed**: every file row in the explorer and every file tab in the editor rendered one neutral glyph, so a listing said nothing about file type. Extensions now resolve to a semantic color token plus an icon family: 18 `--file-icon-*` tokens in `frontend/src/styles/file-icons.css` (with a `.theme-light` override so light canvases get darker steps), `getFileVisual()` in `fileVisuals.ts` covering ~150 extensions, well-known filenames (`package.json`, lockfiles, `Dockerfile`, `.gitignore`) and toolchain configs (`tsconfig.json`, `.eslintrc`, `vite.config.ts`), and a `FileTypeIcon` component shared by the explorer tree, explorer preview header, tab strip, tabs dropdown, both sidebar tab lists, detached-window header, mobile tab bar and the file-viewer header. Colors are tokens, never per-component hex.
+- **Refactor**: the six repeated file-viewer header rows collapsed into `FileTabPath`, which also drops `FileViewerTab.tsx` from 1049 to 1032 lines (baseline ratcheted down).
+- **Verification**: `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 151 files / 936 tests passed, including the new `FileTypeVisuals.test.ts` (distinct color per language family, filename specials, neutral fallback, and every emitted token declared in both theme blocks); `bun --bun x vite build` exit 0; a headless render of the real explorer and tab components reported distinct `rgb()` values per extension and the darker light-theme steps after adding `.theme-light`.
+
 ## [1.3.893] - 2026-12-18
 
 ### The Video and Audio Tabs Can Seek Again
