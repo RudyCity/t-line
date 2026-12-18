@@ -24,45 +24,124 @@ export function getFileType(filePath: string): FileType {
 }
 
 export function getLanguageFromPath(filePath: string): string {
-  const ext = filePath.split('.').pop()?.toLowerCase();
-  switch (ext) {
-    case 'js':
-    case 'jsx':
-      return 'javascript';
-    case 'ts':
-    case 'tsx':
-      return 'typescript';
-    case 'html':
-    case 'htm':
-      return 'html';
-    case 'css':
-      return 'css';
-    case 'json':
-      return 'json';
-    case 'md':
-      return 'markdown';
-    case 'py':
-      return 'python';
-    case 'go':
-      return 'go';
-    case 'sh':
-    case 'bash':
-      return 'shell';
-    case 'yaml':
-    case 'yml':
-      return 'yaml';
-    case 'rs':
-      return 'rust';
-    case 'java':
-      return 'java';
-    case 'cpp':
-    case 'c':
-    case 'h':
-      return 'cpp';
-    case 'svg':
-    case 'xml':
-      return 'xml';
-    default:
-      return 'plaintext';
-  }
+  const base = (filePath.split(/[/\\]/).pop() ?? '').toLowerCase();
+  const byName = FILENAME_LANGUAGES[base];
+  if (byName) return byName;
+
+  const dot = base.lastIndexOf('.');
+  const ext = dot === -1 ? '' : base.slice(dot + 1);
+  return EXTENSION_LANGUAGES[ext] ?? 'plaintext';
 }
+
+/**
+ * Monaco language ids (registered by components/monacoLanguages.ts) per
+ * extension. Ids must match the `id` in the matching basic-language
+ * contribution; an unknown id silently falls back to plaintext, which is what
+ * left HTML and friends monochrome.
+ */
+const EXTENSION_LANGUAGES: Record<string, string> = {
+  // Web
+  html: 'html',
+  htm: 'html',
+  xhtml: 'html',
+  shtml: 'html',
+  vue: 'html',
+  svelte: 'html',
+  astro: 'html',
+  js: 'javascript',
+  jsx: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  ts: 'typescript',
+  tsx: 'typescript',
+  mts: 'typescript',
+  cts: 'typescript',
+  css: 'css',
+  scss: 'scss',
+  less: 'less',
+  json: 'json',
+  jsonc: 'json',
+  json5: 'json',
+  webmanifest: 'json',
+  // Documentation
+  md: 'markdown',
+  markdown: 'markdown',
+  mdx: 'mdx',
+  rst: 'restructuredtext',
+  // Shell and scripting
+  sh: 'shell',
+  bash: 'shell',
+  zsh: 'shell',
+  fish: 'shell',
+  ps1: 'powershell',
+  psm1: 'powershell',
+  bat: 'bat',
+  cmd: 'bat',
+  py: 'python',
+  pyi: 'python',
+  rb: 'ruby',
+  php: 'php',
+  pl: 'perl',
+  pm: 'perl',
+  lua: 'lua',
+  r: 'r',
+  jl: 'julia',
+  // Compiled / systems
+  rs: 'rust',
+  go: 'go',
+  java: 'java',
+  kt: 'kotlin',
+  kts: 'kotlin',
+  c: 'c',
+  h: 'c',
+  cc: 'c',
+  cpp: 'c',
+  cxx: 'c',
+  hpp: 'c',
+  cs: 'csharp',
+  swift: 'swift',
+  m: 'objective-c',
+  mm: 'objective-c',
+  dart: 'dart',
+  scala: 'scala',
+  ex: 'elixir',
+  exs: 'elixir',
+  clj: 'clojure',
+  cljs: 'clojure',
+  cljc: 'clojure',
+  edn: 'clojure',
+  tf: 'hcl',
+  sol: 'sol',
+  // Data / schema / config
+  sql: 'sql',
+  mysql: 'mysql',
+  pgsql: 'pgsql',
+  graphql: 'graphql',
+  gql: 'graphql',
+  proto: 'proto',
+  yaml: 'yaml',
+  yml: 'yaml',
+  ini: 'ini',
+  cfg: 'ini',
+  conf: 'ini',
+  properties: 'ini',
+  env: 'ini',
+  editorconfig: 'ini',
+  gitignore: 'ini',
+  gitattributes: 'ini',
+  npmrc: 'ini',
+  nvmrc: 'ini',
+  // Markup
+  xml: 'xml',
+  svg: 'xml',
+  xsl: 'xml',
+  plist: 'xml'
+};
+
+/** Files whose name, not extension, decides the language. */
+const FILENAME_LANGUAGES: Record<string, string> = {
+  dockerfile: 'dockerfile',
+  containerfile: 'dockerfile',
+  makefile: 'shell',
+  justfile: 'shell'
+};
