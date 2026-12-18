@@ -56,6 +56,45 @@ function listWindowsDevDesktopPids() {
   }
 }
 
+/** Parent pid for every process, or an empty map when the query fails. */
+function readProcessParents() {
+  if (process.platform !== 'win32') return new Map();
+  try {
+    const out = execSync(
+      `powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId, $_.ParentProcessId }"`,
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 },
+    );
+    const parents = new Map();
+    for (const line of String(out).split(/\r?\n/)) {
+      const match = line.trim().match(/^(\d+)\s+(\d+)$/);
+      if (match) parents.set(Number(match[1]), Number(match[2]));
+    }
+    return parents;
+  } catch {
+    return new Map();
+  }
+}
+
+/**
+ * Pids inside this script's own process tree. The cleanup must never reach a
+ * replacement stack started by another tool (`tauri:dev` replaces a standalone
+ * Vite, and the old wrapper's exit used to sweep the freshly started server).
+ */
+function listOwnedTreePids(parents = readProcessParents(), rootPid = process.pid) {
+  const owned = new Set();
+  for (const pid of parents.keys()) {
+    let current = pid;
+    for (let depth = 0; depth < 12 && current > 0; depth++) {
+      if (current === rootPid) {
+        owned.add(pid);
+        break;
+      }
+      current = parents.get(current) ?? 0;
+    }
+  }
+  return owned;
+}
+
 /** Resolve with the elapsed milliseconds once the backend answers a non-5xx response. */
 function waitForHealth(url, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -251,8 +290,12 @@ async function main() {
   /** Terminate whatever still listens on the dev ports (best effort). */
   function sweepDevPorts() {
     if (process.platform !== 'win32') return;
+    const owned = listOwnedTreePids();
     for (const port of [5779, 5773]) {
       for (const pid of listWindowsListenerPids(port)) {
+        // Another tool may have replaced this stack already; only our own
+        // children (including reparented grandchildren) are safe to kill.
+        if (!owned.has(pid)) continue;
         try {
           execSync(`taskkill /PID ${pid} /T /F`, { stdio: 'ignore' });
         } catch (e) {}

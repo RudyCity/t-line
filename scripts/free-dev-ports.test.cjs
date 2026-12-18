@@ -13,6 +13,8 @@ const {
   verifyBackend,
   parseListeners,
   looksLikeRepoVite,
+  parseViteIdentity,
+  probeRepoVite,
 } = require("./free-dev-ports.cjs");
 
 const TOKEN = "a".repeat(64);
@@ -90,7 +92,10 @@ test("parseListeners extracts LISTENING pids for the requested port only", () =>
   assert.deepEqual(parseListeners("", 5779), []);
 });
 
-test("looksLikeRepoVite only matches this repo's Vite dev server", () => {
+// Fallback only: the real spawn is `bun --bun x vite` with cwd `frontend`, so
+// its command line never contains the workspace root. The identity probe below
+// is what actually owns that case.
+test("looksLikeRepoVite only matches an explicit repo path in the command line", () => {
   const root = "D:\\\\backup from pc asus\\\\Documents Development\\\\t-line";
   assert.equal(
     looksLikeRepoVite("bun --bun x vite --port 5773", root),
@@ -102,6 +107,49 @@ test("looksLikeRepoVite only matches this repo's Vite dev server", () => {
   );
   assert.equal(looksLikeRepoVite("", root), false);
   assert.equal(looksLikeRepoVite("C:\\\\other\\\\vite", root), false);
+});
+
+test("parseViteIdentity accepts this workspace, including a trailing separator", () => {
+  const root = path.join(os.tmpdir(), "tline-identity-repo");
+  const body = JSON.stringify({ app: "tline-frontend", repoRoot: root + path.sep });
+  assert.equal(parseViteIdentity(body, root), true);
+  if (process.platform === "win32") {
+    const upper = JSON.stringify({ app: "tline-frontend", repoRoot: root.toUpperCase() });
+    assert.equal(parseViteIdentity(upper, root), true);
+  }
+});
+
+test("parseViteIdentity rejects another checkout, another app and junk", () => {
+  const root = path.join(os.tmpdir(), "tline-identity-repo");
+  assert.equal(
+    parseViteIdentity(JSON.stringify({ app: "tline-frontend", repoRoot: path.join(os.tmpdir(), "other") }), root),
+    false
+  );
+  assert.equal(parseViteIdentity(JSON.stringify({ app: "vite", repoRoot: root }), root), false);
+  assert.equal(parseViteIdentity(JSON.stringify({ app: "tline-frontend" }), root), false);
+  assert.equal(parseViteIdentity("<!doctype html>", root), false);
+  assert.equal(parseViteIdentity("", root), false);
+});
+
+test("probeRepoVite checks both loopback families and fails closed", async () => {
+  const root = path.join(os.tmpdir(), "tline-identity-repo");
+  const identity = JSON.stringify({ app: "tline-frontend", repoRoot: root });
+  const seen = [];
+  assert.equal(
+    await probeRepoVite(5773, root, {
+      request: async (host) => {
+        seen.push(host);
+        return host === "::1" ? identity : null;
+      },
+    }),
+    true
+  );
+  assert.deepEqual(seen, ["127.0.0.1", "::1"]);
+  assert.equal(await probeRepoVite(5773, root, { request: async () => null }), false);
+  assert.equal(
+    await probeRepoVite(5773, path.join(os.tmpdir(), "other"), { request: async () => identity }),
+    false
+  );
 });
 
 test("nonce generator produces fresh 32-hex challenges", () => {

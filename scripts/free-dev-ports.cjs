@@ -15,8 +15,9 @@
  *   left alone (Rust can attach to it). Only an unverified occupant — a stale
  *   orphan or a foreign process — is terminated, by PID from the OS listener
  *   table, never by process name.
- * - Port 5773: Vite has no identity protocol; kill only listeners whose
- *   command line looks like this repo's Vite dev server.
+ * - Port 5773: the frontend dev server answers `/__tline_dev_identity` with
+ *   its workspace root. Ownership is proven by that probe; the command line
+ *   stays a secondary signal for a server started before the probe existed.
  *
  * Force mode (`--force` or TLINE_FORCE_STOP_DEV=1): skip the identity probe
  * and terminate whatever listens on 5779, plus this repo's Tauri dev app
@@ -182,6 +183,71 @@ function looksLikeRepoVite(commandLine, repoRoot) {
   return normalized.includes("vite") && normalized.includes(root);
 }
 
+const VITE_IDENTITY_PATH = "/__tline_dev_identity";
+const VITE_IDENTITY_APP = "tline-frontend";
+
+/** Compare filesystem paths with the case rules of the current host. */
+function samePath(left, right) {
+  if (typeof left !== "string" || typeof right !== "string") return false;
+  const a = path.resolve(left);
+  const b = path.resolve(right);
+  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+/**
+ * Accept the identity payload only when it names the frontend app and this
+ * workspace. A stale server from another checkout answers the same route, so
+ * the root comparison — not the app marker alone — decides ownership.
+ */
+function parseViteIdentity(body, repoRoot) {
+  if (!body) return false;
+  try {
+    const parsed = JSON.parse(body);
+    return parsed?.app === VITE_IDENTITY_APP && samePath(parsed.repoRoot, repoRoot);
+  } catch {
+    return false;
+  }
+}
+
+function probeViteIdentity(host, port, timeoutMs) {
+  return new Promise((resolve) => {
+    const req = http.get(
+      { host, port, path: VITE_IDENTITY_PATH, timeout: timeoutMs },
+      (res) => {
+        const chunks = [];
+        let size = 0;
+        res.on("data", (chunk) => {
+          size += chunk.length;
+          if (size > 1024) {
+            req.destroy();
+            resolve(null);
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+        res.on("error", () => resolve(null));
+      }
+    );
+    req.on("timeout", () => req.destroy());
+    req.on("error", () => resolve(null));
+  });
+}
+
+/**
+ * Probe both loopback families: Vite binds `localhost`, which is IPv6-only on
+ * some Windows setups, so a 127.0.0.1-only check would miss a live server.
+ * The `request` hook keeps the decision testable without a running server.
+ */
+async function probeRepoVite(port, repoRoot, options = {}) {
+  const request =
+    options.request ?? ((host) => probeViteIdentity(host, port, options.timeoutMs ?? 800));
+  for (const host of options.hosts ?? ["127.0.0.1", "::1"]) {
+    if (parseViteIdentity(await request(host), repoRoot)) return true;
+  }
+  return false;
+}
+
 /**
  * A running Tauri dev app of this repo: its executable lives under
  * desktop-tauri/src-tauri/target/debug. Matched by command line so a
@@ -264,13 +330,16 @@ async function freeDevPorts(options = {}) {
   }
 
   const frontendListeners = listListeners(frontendPort);
+  const frontendIdentified =
+    frontendListeners.length > 0 && (await probeRepoVite(frontendPort, repoRoot));
   for (const { pid } of frontendListeners) {
     const commandLine = processCommandLine(pid);
-    if (looksLikeRepoVite(commandLine, repoRoot)) {
+    if (frontendIdentified || looksLikeRepoVite(commandLine, repoRoot)) {
       if (killProcessTree(pid)) {
         result.killed.push(pid);
         result.frontend = "killed";
-        log(`[free-dev-ports] killed stale Vite dev server pid ${pid} on ${frontendPort}`);
+        const proof = frontendIdentified ? "identity verified" : "command line matched";
+        log(`[free-dev-ports] killed stale Vite dev server pid ${pid} on ${frontendPort} (${proof})`);
       }
     } else {
       result.frontend = "occupied";
@@ -315,6 +384,8 @@ module.exports = {
   verifyBackend,
   parseListeners,
   looksLikeRepoVite,
+  parseViteIdentity,
+  probeRepoVite,
   looksLikeRepoTauriApp,
   freeDevPorts,
   waitForPortFree,

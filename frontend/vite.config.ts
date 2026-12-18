@@ -1,8 +1,31 @@
 /// <reference types="vitest" />
-import { createLogger, defineConfig } from 'vite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createLogger, defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { createDevLogger } from './viteDevLogger.ts';
+
+// Ownership marker for `scripts/free-dev-ports.cjs`. The dev-port helper used
+// to guess ownership from the process command line, but the real spawn
+// (`bun --bun x vite`, cwd `frontend`) never contains the workspace root, so a
+// running Vite was reported as foreign and `tauri:dev` refused to start.
+const DEV_IDENTITY_PATH = '/__tline_dev_identity';
+const FRONTEND_ROOT = fileURLToPath(new URL('.', import.meta.url));
+const REPO_ROOT = path.resolve(FRONTEND_ROOT, '..');
+
+function tlineDevIdentity(): Plugin {
+  return {
+    name: 'tline-dev-identity',
+    configureServer(server) {
+      server.middlewares.use(DEV_IDENTITY_PATH, (_req, res) => {
+        res.statusCode = 200;
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ app: 'tline-frontend', repoRoot: REPO_ROOT }));
+      });
+    },
+  };
+}
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -13,7 +36,7 @@ export default defineConfig(({ mode }) => {
   // production build behavior.
   if (mode === 'test') process.env.NODE_ENV = 'test';
   return {
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), tlineDevIdentity()],
   // Downgrade the proxy ECONNREFUSED stack trace printed while the
   // backend is still starting to a one-line warning (viteDevLogger.ts).
   customLogger: createDevLogger(createLogger()),
