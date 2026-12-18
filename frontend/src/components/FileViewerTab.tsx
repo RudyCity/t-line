@@ -4,6 +4,7 @@ import Editor, { loader } from '@monaco-editor/react';
 import DOMPurify from 'dompurify';
 import { PdfEditorPanel } from './PdfEditorPanel';
 import { getAuthToken } from '../utils/tokenStorage';
+import { getFileType, getLanguageFromPath } from '../utils/fileType';
 interface FileViewerTabProps {
   filePath: string;
   token: string;
@@ -11,79 +12,11 @@ interface FileViewerTabProps {
   theme?: string;
   themeBackground?: string;
   isActive?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onRequestPdfEdit?: (instruction: string) => void;
 }
 
-function getFileType(filePath: string): 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'binary' {
-  const ext = filePath.split('.').pop()?.toLowerCase() || '';
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'bmp', 'avif'].includes(ext)) {
-    return 'image';
-  }
-  if (['mp4', 'webm', 'ogv', 'mov', 'mkv', 'm4v'].includes(ext)) {
-    return 'video';
-  }
-  if (['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac'].includes(ext)) {
-    return 'audio';
-  }
-  if (ext === 'pdf') {
-    return 'pdf';
-  }
-  const binaryExtensions = [
-    'exe', 'dll', 'so', 'dylib', 'bin', 'zip', 'tar', 'gz', 'rar', '7z',
-    'woff', 'woff2', 'ttf', 'eot', 'dmg', 'pkg', 'iso', 'class', 'jar', 'db', 'sqlite'
-  ];
-  if (binaryExtensions.includes(ext)) {
-    return 'binary';
-  }
-  return 'text';
-}
-
-function getLanguageFromPath(filePath: string): string {
-  const ext = filePath.split('.').pop()?.toLowerCase();
-  switch (ext) {
-    case 'js':
-    case 'jsx':
-      return 'javascript';
-    case 'ts':
-      return 'typescript';
-    case 'tsx':
-      return 'typescript';
-    case 'html':
-    case 'htm':
-      return 'html';
-    case 'css':
-      return 'css';
-    case 'json':
-      return 'json';
-    case 'md':
-      return 'markdown';
-    case 'py':
-      return 'python';
-    case 'go':
-      return 'go';
-    case 'sh':
-    case 'bash':
-      return 'shell';
-    case 'yaml':
-    case 'yml':
-      return 'yaml';
-    case 'rs':
-      return 'rust';
-    case 'java':
-      return 'java';
-    case 'cpp':
-    case 'c':
-    case 'h':
-      return 'cpp';
-    case 'svg':
-    case 'xml':
-      return 'xml';
-    default:
-      return 'plaintext';
-  }
-}
-
-export function FileViewerTab({ filePath, token, onSave, theme, themeBackground, isActive, onRequestPdfEdit }: FileViewerTabProps) {
+export function FileViewerTab({ filePath, token, onSave, theme, themeBackground, isActive, onDirtyChange, onRequestPdfEdit }: FileViewerTabProps) {
   const effectiveToken = token || getAuthToken() || '';
   const [content, setContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -491,6 +424,14 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
   }, [filePath]);
 
   const isDirty = content !== null && content !== editedContent;
+
+  // Report unsaved edits so the app-level retention policy never unmounts an
+  // editor with pending changes. The latest callback is read through a ref so
+  // a parent re-render cannot retrigger the effect.
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  useEffect(() => { onDirtyChangeRef.current = onDirtyChange; }, [onDirtyChange]);
+  useEffect(() => { onDirtyChangeRef.current?.(isDirty); }, [isDirty]);
+  useEffect(() => () => { onDirtyChangeRef.current?.(false); }, []);
 
   if (readError && !loading) {
     return (

@@ -394,7 +394,7 @@ export function TerminalInstance({
       fontWeightBold: 'bold',
       lineHeight: 1.2,
       letterSpacing: 0,
-      scrollback: 5000,
+      scrollback: 2000, // inactive tabs unmount their renderer; deeper history only costs heap
       scrollOnUserInput: true,
       fastScrollModifier: 'shift',
       fastScrollSensitivity: 5,

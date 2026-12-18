@@ -56,6 +56,7 @@ import { useTabUiHandlers } from './hooks/useTabUiHandlers';
 import { useAuth } from './hooks/useAuth';
 import { getAuthToken } from './utils/tokenStorage';
 import { useTerminals, WorkspaceInfo, TabData, getTerminalIds } from './hooks/useTerminals';
+import { useFileTabRetention } from './hooks/useTabRetention';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 
 import {
@@ -512,13 +513,11 @@ export default function App() {
       return new Set([...prev, active.id]);
     });
   }, [activeTabId, tabs]);
-  useEffect(() => {
-    const available = new Set(tabs.map(tab => tab.id));
-    setMountedDeferredTabIds(prev => {
-      const next = new Set([...prev].filter(id => available.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [tabs]);
+  // Evict forgotten read-only file previews so their Monaco model, decoded PDF
+  // or media buffer is released; a dirty editor is never evicted.
+  const handleFileTabDirtyChange = useFileTabRetention({
+    tabs, activeTabId, mountedIds: mountedDeferredTabIds, setMountedIds: setMountedDeferredTabIds,
+  });
 
   // Prune mountedBrowserTabIds when a browser tab is closed
   useEffect(() => {
@@ -2213,6 +2212,7 @@ export default function App() {
                     theme={theme}
                     themeBackground={THEMES[theme]?.bgMain}
                     isActive={tab.id === activeTabId}
+                    onDirtyChange={(dirty) => handleFileTabDirtyChange(tab.id, dirty)}
                      onRequestPdfEdit={(instruction) => submitPdfEditHandoff(tab.filePath, instruction, tab.workspaceId)}
                   />
                 </div>

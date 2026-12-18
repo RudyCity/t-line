@@ -9,6 +9,13 @@ import { TerminalInstance } from './TerminalInstance';
 import { wsManager } from '../services/websocket';
 import { copyToClipboard } from './TerminalHelpers';
 
+/**
+ * Upper bound for terminals shown in one grid monitor. Each card owns a live
+ * xterm renderer (WebGL/Canvas), so an unbounded grid multiplies GPU contexts
+ * and buffers inside one tab. Twelve cards already fill a 4K viewport.
+ */
+const MAX_GRID_TERMINALS = 12;
+
 interface TerminalGridTabProps {
   tab: TabData;
   tabs: TabData[];
@@ -394,21 +401,22 @@ export function TerminalGridTab({
 
   // Get selected terminal IDs for this grid tab
   const selectedTerminalIds = useMemo(() => {
-    return tab.gridTerminalIds || [];
+    // Persisted grids from older sessions can exceed the cap; render the first
+    // MAX_GRID_TERMINALS so a stale selection cannot mount dozens of renderers.
+    return (tab.gridTerminalIds || []).slice(0, MAX_GRID_TERMINALS);
   }, [tab.gridTerminalIds]);
 
   // Update selected terminals in tabs state
   const toggleTerminalSelection = (termId: string) => {
     setTabs(prevTabs =>
       prevTabs.map(t => {
-        if (t.id === tab.id) {
-          const currentIds = t.gridTerminalIds || [];
-          const nextIds = currentIds.includes(termId)
-            ? currentIds.filter(id => id !== termId)
-            : [...currentIds, termId];
-          return { ...t, gridTerminalIds: nextIds };
+        if (t.id !== tab.id) return t;
+        const currentIds = t.gridTerminalIds || [];
+        if (currentIds.includes(termId)) {
+          return { ...t, gridTerminalIds: currentIds.filter(id => id !== termId) };
         }
-        return t;
+        if (currentIds.length >= MAX_GRID_TERMINALS) return t;
+        return { ...t, gridTerminalIds: [...currentIds, termId] };
       })
     );
   };
@@ -545,7 +553,7 @@ export function TerminalGridTab({
             title="Configure terminals shown in grid"
           >
             <LayoutGrid size={13} />
-            <span>Select Terminals</span>
+            <span>Select Terminals ({selectedTerminalIds.length}/{MAX_GRID_TERMINALS})</span>
             <ChevronDown size={11} style={{ transform: showConfig ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.15s' }} />
           </button>
 
@@ -615,12 +623,15 @@ export function TerminalGridTab({
                           return false;
                         });
                         const displayName = parentTab ? parentTab.name : t.name;
+                        const atCapacity = !isChecked && selectedTerminalIds.length >= MAX_GRID_TERMINALS;
 
                         return (
                           <div 
                             key={t.id} 
                             className="dropdown-item"
-                            onClick={() => toggleTerminalSelection(t.id)}
+                            style={atCapacity ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+                            title={atCapacity ? `Grid limit is ${MAX_GRID_TERMINALS} terminals - uncheck one first.` : undefined}
+                            onClick={() => { if (!atCapacity) toggleTerminalSelection(t.id); }}
                           >
                             <div className="dropdown-item-left">
                               <div className={`custom-checkbox ${isChecked ? 'checked' : ''}`}>
