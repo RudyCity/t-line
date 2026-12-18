@@ -318,3 +318,85 @@ describe('WorkspaceAddModal new folder creation', () => {
     expect(within(row).getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 });
+
+describe('WorkspaceAddModal folder explorer search', () => {
+  const searchableDirs = [
+    { name: 'web-app', path: 'D:\\projects\\web-app' },
+    { name: 'mobile-client', path: 'D:\\projects\\mobile-client' },
+    { name: 'backend-service', path: 'D:\\projects\\backend-service' }
+  ];
+
+  it('filters the directory list as the user types', async () => {
+    const user = userEvent.setup();
+    renderModal({ explorerDirs: searchableDirs });
+
+    const input = screen.getByLabelText('Search folders in this directory');
+    expect(screen.getByRole('button', { name: 'mobile-client' })).toBeInTheDocument();
+
+    await user.type(input, 'web');
+
+    expect(screen.getByRole('button', { name: 'web-app' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'mobile-client' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'backend-service' })).not.toBeInTheDocument();
+  });
+
+  it('matches folder names case-insensitively', async () => {
+    const user = userEvent.setup();
+    renderModal({ explorerDirs: searchableDirs });
+
+    await user.type(screen.getByLabelText('Search folders in this directory'), 'BACKEND');
+
+    expect(screen.getByRole('button', { name: 'backend-service' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'web-app' })).not.toBeInTheDocument();
+  });
+
+  it('restores the full list when the search is cleared', async () => {
+    const user = userEvent.setup();
+    renderModal({ explorerDirs: searchableDirs });
+
+    await user.type(screen.getByLabelText('Search folders in this directory'), 'web');
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    expect(screen.getByLabelText('Search folders in this directory')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'web-app' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'mobile-client' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'backend-service' })).toBeInTheDocument();
+  });
+
+  it('shows a no-match message instead of the empty-directory hint', async () => {
+    const user = userEvent.setup();
+    renderModal({ explorerDirs: searchableDirs });
+
+    await user.type(screen.getByLabelText('Search folders in this directory'), 'nothing-matches');
+
+    expect(screen.getByText('No folders match the search.')).toBeInTheDocument();
+    expect(screen.queryByText('(Empty or Access Denied)')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.folder-explorer-item')).toHaveLength(0);
+  });
+
+  it('hides the search field while the folder-create row is open', async () => {
+    const user = userEvent.setup();
+    renderModal({ explorerDirs: searchableDirs });
+
+    await openNewFolderRow(user);
+    expect(screen.queryByLabelText('Search folders in this directory')).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByLabelText('Search folders in this directory')).toBeInTheDocument();
+  });
+
+  it('resets the search when the modal is closed and reopened', async () => {
+    const user = userEvent.setup();
+    const { rerenderWith } = renderModal({ explorerDirs: searchableDirs });
+
+    await user.type(screen.getByLabelText('Search folders in this directory'), 'web');
+    rerenderWith({ show: false });
+    rerenderWith({ show: true });
+
+    const input = screen.getByLabelText('Search folders in this directory');
+    expect(input).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'web-app' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'mobile-client' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'backend-service' })).toBeInTheDocument();
+  });
+});

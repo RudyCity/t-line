@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Folder, FolderPlus } from 'lucide-react';
+import { ArrowLeft, Folder, FolderPlus, Search, X } from 'lucide-react';
 import { FormField, Input, Select, Button } from './Form';
 
 export interface WorkspaceAddModalProps {
@@ -47,6 +47,7 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
 }) => {
   const [showSshHelp, setShowSshHelp] = React.useState(false);
   const [showNewFolderRow, setShowNewFolderRow] = React.useState(false);
+  const [explorerSearch, setExplorerSearch] = React.useState('');
   const [newFolderName, setNewFolderName] = React.useState('');
   const [newFolderError, setNewFolderError] = React.useState<string | null>(null);
   const [pathActionError, setPathActionError] = React.useState<string | null>(null);
@@ -59,6 +60,7 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
     setNewFolderName('');
     setNewFolderError(null);
     setPathActionError(null);
+    setExplorerSearch('');
   }, [show]);
 
   // Focus the create input whenever the row opens or a typed path prefills it.
@@ -68,6 +70,12 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
   }, [showNewFolderRow, createFocusRequest]);
 
   if (!show) return null;
+
+  const searchQuery = explorerSearch.trim().toLowerCase();
+  const explorerSearchActive = searchQuery !== '';
+  const displayedDirs = explorerSearchActive
+    ? explorerDirs.filter((dir) => dir.name.toLowerCase().includes(searchQuery))
+    : explorerDirs;
 
   // A create must never race an in-flight location probe: both disable the row inputs.
   const folderBusy = folderCreating || folderPreparing;
@@ -368,8 +376,31 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
                   </div>
                 )}
               </div>
+              {!showNewFolderRow && (
+                <div className="ws-search-bar" style={{ margin: '0', padding: '6px 10px' }}>
+                  <Search size={12} className="ws-search-icon" />
+                  <input
+                    type="text"
+                    className="ws-search-input"
+                    placeholder="Search folders..."
+                    value={explorerSearch}
+                    onChange={(e) => setExplorerSearch(e.target.value)}
+                    aria-label="Search folders in this directory"
+                  />
+                  {explorerSearch !== '' && (
+                    <button
+                      type="button"
+                      className="ws-search-clear"
+                      onClick={() => setExplorerSearch('')}
+                      title="Clear search"
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
+                </div>
+              )}
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {explorerDirs.map(d => (
+                {displayedDirs.map(d => (
                   <button
                     key={d.path}
                     type="button"
@@ -380,11 +411,17 @@ export const WorkspaceAddModal: React.FC<WorkspaceAddModalProps> = ({
                     <span>{d.name}</span>
                   </button>
                 ))}
-                {explorerDirs.length === 0 && (
+                {displayedDirs.length === 0 && (
                   <div style={{ fontSize: '0.75rem', padding: '12px', color: 'var(--text-dark)', textAlign: 'center' }}>
-                    (Empty or Access Denied)
-                    {explorerPath !== '' && !showNewFolderRow && (
-                      <span className="folder-create-empty-hint">Use "New Folder" above to create the first folder here.</span>
+                    {explorerSearchActive ? (
+                      'No folders match the search.'
+                    ) : (
+                      <>
+                        (Empty or Access Denied)
+                        {explorerPath !== '' && !showNewFolderRow && (
+                          <span className="folder-create-empty-hint">Use "New Folder" above to create the first folder here.</span>
+                        )}
+                      </>
                     )}
                   </div>
                 )}
