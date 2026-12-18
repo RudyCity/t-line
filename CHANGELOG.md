@@ -1,3 +1,12 @@
+## [1.3.893] - 2026-12-18
+
+### The Video and Audio Tabs Can Seek Again
+
+- **The symptom**: a video opened in the viewer played normally, but dragging the native progress bar never moved the playhead, so the player was stuck at the position it started from.
+- **The cause**: `GET /api/fs/raw` streamed the whole file with no `Accept-Ranges` header and ignored the request's `Range`, so the embedded engine treated the response as a non-seekable live stream and hid the total duration.
+- **The fix**: the handler now resolves one `bytes=` range against the file length and answers `206 Partial Content` with `Content-Range` and an exact `Content-Length`, returns `416` with `bytes */<total>` for an unsatisfiable range, and keeps the full `200` body for absent, malformed or multi-range headers while always advertising `Accept-Ranges: bytes`. A seek now reads only the requested window instead of re-streaming the whole file.
+- **Verification**: `cargo test --manifest-path backend-rs/Cargo.toml fs::tests::` → 6 passed, 0 failed, including the new `parses_single_byte_ranges` (prefix, open-ended, suffix, clamped and rejected forms) and `serves_seekable_media_ranges` (200 with `Content-Length`/`Accept-Ranges`, `bytes=2-5` returning exactly that slice, `bytes=-4` returning the tail, `bytes=40-` returning `416` with `bytes */10`); full backend suite `cargo test --manifest-path backend-rs/Cargo.toml` → 160 passed, 0 failed, exit 0.
+
 ## [1.3.892] - 2026-12-18
 
 ### Explorer Search in the New Workspace Modal
