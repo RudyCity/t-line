@@ -526,20 +526,20 @@ export default function App() {
       const pruned = new Set([...prev].filter(id => browserTabIds.has(id)));
       return pruned.size !== prev.size ? pruned : prev;
     });
-  }, [tabs, detachedTabId]);
-
-  // A vanished browser tab leaves its owned browser process running. Stop it
-  // for every browser profile that no longer has a tab anywhere. Detached
-  // windows skip this: their App instance only sees a partial view of the tabs.
-  useEffect(() => {
-    if (detachedTabId) return;
-    const activeProfiles = new Set(
-      tabs.filter(t => t.type === 'browser').map(t => tabProfileId(t.id)),
-    );
-    for (const presence of browserPresenceByProfile.values()) {
-      if (activeProfiles.has(presence.profileId)) continue;
-      stopOrphanedBrowser(presence.profileId, presence.generation);
-    }
+    // A vanished browser tab leaves its owned browser process running: stop
+    // every browser profile that no longer has a tab anywhere. The 1.5s delay
+    // re-checks the list first — sync reconciliation can briefly drop and
+    // restore a tab, and that must not kill a live browser. Detached windows
+    // skip this: their App instance only sees a partial view of the tab list,
+    // so only the main window performs this prune.
+    const timer = window.setTimeout(() => {
+      const stillActive = new Set(tabs.filter(t => t.type === 'browser').map(t => tabProfileId(t.id)));
+      for (const presence of browserPresenceByProfile.values()) {
+        if (stillActive.has(presence.profileId)) continue;
+        stopOrphanedBrowser(presence.profileId, presence.generation);
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
   }, [tabs, browserPresenceByProfile, detachedTabId]);
 
   const tabsRef = useRef(tabs);
