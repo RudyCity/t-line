@@ -1,3 +1,12 @@
+## [1.3.896] - 2026-12-19
+
+### Syntax Colors Return to the File Editor
+
+- **The symptom**: HTML, Python, YAML and nearly every other text file opened in a single flat color, even though the same file's icon and tab name were tinted. HTML was not exceptional — the whole basic-language registry was empty.
+- **The cause**: `monacoSetup.ts` imported `editor.api.js` and `basic-languages/_.contribution`, but `_.contribution` only exports the registration helper. Nothing imported a `<lang>.contribution`, and the rich `vs/language/*` services attach features to a language id that must already exist. A runtime probe returned `["plaintext", "json"]`, so Monaco tokenized HTML as plaintext and rendered one color.
+- **The fix**: `monacoLanguages.ts` imports every basic-language contribution. Each registers its id and lazy-loads its Monarch grammar on first use, so unused grammars stay separate chunks instead of bloating the editor bundle. `getLanguageFromPath` now returns ids that exist (`c`/`h`/`cpp`/`hpp` -> `c`, plus scss/less, powershell, dockerfile, sql, xml and more) and resolves `Dockerfile`, `Containerfile`, `Makefile` and `Justfile` by name.
+- **Verification**: `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 153 files / 941 tests passed, including the new `MonacoLanguages.test.ts` (every path the viewer can resolve must map to a registered id); `bun --bun x vite build` exit 0; a headless Edge render of the HTML, Python and YAML panes reported 5, 6 and 6 distinct computed token colors from the dumped DOM.
+
 ## [1.3.895] - 2026-12-19
 
 ### Colored File Names and a Contrast Floor
