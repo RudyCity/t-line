@@ -1,3 +1,12 @@
+## [1.3.888] - 2026-12-18
+
+### Renderer Memory Is Visible in the Footer
+
+- **The gap**: retention metrics lived only on `window.__TLINE_TAB_RETENTION__`, so proving that an idle tab was released still required DevTools. The footer showed backend and WebView process RSS (`B:` / `D:`) but never the renderer's own JS heap, which is the number that moves when a Monaco model or a preview buffer is dropped.
+- **What ships**: the RAM pill gains a neutral `JS: n MB` segment, and the existing hover dropup gains a *Renderer Runtime* block with heap used/limit, mounted deferred tabs by type, and the eviction count plus the timestamp of the last eviction.
+- **Cost control**: `useRendererHeapSample` samples every ten seconds and on visibility restore, skips sampling entirely while the document is hidden, and commits state only when a displayed number changed, so an idle footer does not re-render. Engines without `performance.memory` (jsdom, older runtimes) render no segment at all.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `FooterRendererHeap` 3/3, `useRendererHeap` 4/4, retention/telemetry 13/13, `FileLengthGuard` + `TextSelectionGuard` + `IdleMotionGuard` green; full frontend vitest 148 files / 920 tests passed; `bun run build` exit 0 (built in 42.97s). Not proven here: the segment read from a live window. Proof is component-level (jsdom render plus mocked `performance.memory`), not a screenshot, so no live pixel claim is made.
+
 ## [1.3.887] - 2026-12-18
 
 ### A Restored Session Always Selects One Open Tab
