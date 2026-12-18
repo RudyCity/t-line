@@ -69,4 +69,22 @@ describe('NewTabMenu', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /terminal grid/i }));
     expect(props.onOpenGrid).toHaveBeenCalledOnce();
   });
+
+  it('fires onOpen exactly when the menu opens, never when it closes', () => {
+    const onOpen = vi.fn();
+    setup({ onOpen });
+    openMenu();
+    expect(onOpen).toHaveBeenCalledOnce();
+    openMenu();
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('notifies sibling dropdowns again after a full open-close-open cycle', () => {
+    const onOpen = vi.fn();
+    setup({ onOpen });
+    openMenu();
+    openMenu();
+    openMenu();
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
 });
