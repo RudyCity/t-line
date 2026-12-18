@@ -1,3 +1,10 @@
+## [1.3.879] - 2026-12-18
+
+### Closing a Browser Tab Now Stops Its Browser
+
+- **The owned browser no longer outlives its tab.** Closing a T-Line browser tab only removed the tab and purged its preview proxy; the isolated Chromium process that tab had auto-launched kept running with no owner surface, accumulating one idle browser per closed tab. Every tab-closure path now stops the tab's owned browser: the shared close handler dispatches a `tline-browser-tab-closed` event consumed by the new `browserTabShutdown` service (self-contained, so the frozen-length `useTerminals.ts` stays at its 1076-line baseline), "close other/all tabs" stops each closed browser profile, and the main window prunes browser profiles whose tabs vanished anywhere (sync reconciliation, workspace close, tray). The stop re-checks `browser_sessions` so a fresh generation that reused the profile is never killed, retries once across a generation change, and is a no-op without the desktop runtime.
+- **Verification**: `bun run build` (tsc + vite) → exit 0; `bun --bun x vitest run` → 143 files, 894 tests passed, 0 failed, including the new `src/services/__tests__/browserTabShutdown.test.ts` (7 cases: generation stop, fresh-generation safety, race retry, in-flight dedupe, unknown-generation resolution, tab-closed event purge+stop, no-runtime no-op) and `FileLengthGuard.test.ts` confirming `useTerminals.ts` at its frozen baseline.
+
 ## [1.3.878] - 2026-12-18
 
 ### Home Tab Actions Widened with Icons

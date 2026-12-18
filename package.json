@@ -1,6 +1,6 @@
 {
   "name": "superagent",
-  "version": "1.3.878",
+  "version": "1.3.879",
   "description": "Interactive terminal-based AI coding assistant",
   "type": "module",
   "bin": {
