@@ -52,7 +52,10 @@ class TerminalWebSocketManager {
       host = host.slice(0, -5) + ':5779';
     }
 
-    const wsUrl = `${protocol}//${host}/`;
+    // The Rust gateway mounts the PTY multiplexer at /terminal. Older
+    // renderer bundles still dial the pre-rewrite root path, which the
+    // gateway keeps working for WebSocket upgrades.
+    const wsUrl = `${protocol}//${host}/terminal`;
     console.log('Connecting terminal WebSocket to:', wsUrl);
 
     try {

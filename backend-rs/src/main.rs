@@ -64,10 +64,13 @@ mod workspaces;
 mod worktrees;
 
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, WebSocketUpgrade};
+use axum::http::header;
+use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{middleware, Router};
 use tower_http::cors::CorsLayer;
@@ -451,6 +454,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/auth/verify", get(routes::verify))
         .route("/api/system/version", get(system::version))
         .route("/terminal", get(terminal_ws::upgrade))
+        .route("/", get(terminal_root))
         .route("/api/auth/setup-status", get(routes::setup_status))
         .route("/api/desktop/identity", get(identity::desktop_identity))
         .route("/api/auth/login", post(routes::login));
@@ -465,6 +469,65 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .layer(CorsLayer::permissive())
         .fallback(shell_open::fallback)
         .with_state(state)
+}
+
+/// Root path handler.
+///
+/// The pre-rewrite Express backend accepted the terminal WebSocket upgrade on
+/// every path except `/api/superagent`, so shipped renderer bundles connect to
+/// `ws://host/`. Keep that legacy contract working by handing upgrades here,
+/// while plain GETs still receive the SPA fallback.
+async fn terminal_root(
+    state: axum::extract::State<Arc<AppState>>,
+    connect: ConnectInfo<SocketAddr>,
+    req: axum::extract::Request,
+) -> Response {
+    let is_websocket = req
+        .headers()
+        .get(header::UPGRADE)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.eq_ignore_ascii_case("websocket"))
+        .unwrap_or(false);
+
+    if !is_websocket {
+        let (parts, body) = req.into_parts();
+        let request = axum::extract::Request::from_parts(parts, body);
+        return shell_open::fallback(state, request).await;
+    }
+
+    let (mut parts, body) = req.into_parts();
+    let headers = parts.headers.clone();
+    let state_inner = state.0.clone();
+    let query = match parts
+        .uri
+        .path_and_query()
+        .and_then(|value| value.query())
+        .map(|raw| raw.to_string())
+    {
+        Some(raw) => axum::extract::Query::<HashMap<String, String>>::try_from_uri(
+            &format!("/?{raw}").parse().expect("reconstructed uri"),
+        )
+        .map(|query| query.0)
+        .unwrap_or_default(),
+        None => HashMap::new(),
+    };
+    let ws = match WebSocketUpgrade::from_request_parts(&mut parts, &state).await {
+        Ok(ws) => ws,
+        Err(_) => {
+            // Malformed upgrade request: serve the SPA rather than a bare error.
+            return shell_open::fallback(state, axum::extract::Request::from_parts(parts, body))
+                .await;
+        }
+    };
+
+    terminal_ws::upgrade(
+        axum::extract::State(state_inner),
+        axum::extract::Query(query),
+        headers,
+        connect,
+        ws,
+    )
+    .await
 }
 
 /// `GET /api/terminals/active` - session summaries for the desktop UI.
@@ -568,4 +631,229 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     result?;
     Ok(())
+}
+
+#[cfg(test)]
+mod root_ws_tests {
+    use super::*;
+
+    use futures_util::{SinkExt, StreamExt};
+
+    /// A root-alias test state. Writes stay inside a per-test temp home, so
+    /// the developer's real bypass token and config are never touched.
+    fn test_state() -> Arc<AppState> {
+        let home = std::env::temp_dir().join(format!(
+            "tline-root-ws-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&home).expect("temp home");
+        Arc::new(AppState {
+            auth: AuthState::new(home.join("config.json"), home.join("bypass-token")),
+            policy: Mutex::new(
+                PolicyEngine::load(concat!(env!("CARGO_MANIFEST_DIR"), "/policies/gateway.rn"))
+                    .expect("policy"),
+            ),
+            upstream: upstream::UpstreamClient::new(0),
+            workspace_info_cache: Mutex::new(HashMap::new()),
+            sync_store: system::SyncStore::new(home.join("sync.json")),
+            terminals: Arc::new(terminal::TerminalManager::new()),
+            tunnels: tunnel::TunnelManager::new(),
+            brain_challenges: Mutex::new(HashMap::new()),
+            security: security::SecurityState::load(&home),
+            preview: Arc::new(preview_proxy::PreviewState::new()),
+            runtime: runtime::RuntimeTarget {
+                selected: "primary",
+                core_port: 0,
+                owner_mode: "legacy",
+                auto_start_core_allowed: false,
+                temporary: false,
+            },
+            runtime_ownership_verified: true,
+            core_child: tokio::sync::Mutex::new(None),
+            core_watchdog: std::sync::atomic::AtomicBool::new(false),
+        })
+    }
+
+    /// Serve the router on an ephemeral loopback port and return its address.
+    async fn spawn_test_server(state: Arc<AppState>) -> std::net::SocketAddr {
+        let app = build_router(state);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("ephemeral bind");
+        let address = listener.local_addr().expect("local addr");
+        tokio::spawn(async move {
+            let _ = axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .await;
+        });
+        address
+    }
+
+    /// Send a raw GET and return the whole response head, mimicking exactly
+    /// what the browser's WebSocket handshake does on the wire. Tokio I/O is
+    /// used so the single-threaded test runtime can poll the server task
+    /// between the write and the read.
+    async fn probe_response(
+        address: std::net::SocketAddr,
+        path: &str,
+        upgrade: bool,
+        subprotocol: Option<&str>,
+    ) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let mut stream = tokio::net::TcpStream::connect((address.ip(), address.port()))
+            .await
+            .expect("connect");
+        let request = if upgrade {
+            let protocol_header = subprotocol
+                .map(|value| format!("Sec-WebSocket-Protocol: {value}\r\n"))
+                .unwrap_or_default();
+            format!(
+                "GET {path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhpcyBpcyBhIHRlc3Qga2V5\r\nSec-WebSocket-Version: 13\r\n{protocol_header}\r\n",
+                path = path,
+                host = address,
+            )
+        } else {
+            format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n", path = path, host = address)
+        };
+        stream.write_all(request.as_bytes()).await.expect("write");
+        let mut buffer = [0u8; 2048];
+        let read = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            stream.read(&mut buffer),
+        )
+        .await
+        .expect("read within timeout")
+        .unwrap_or(0);
+        String::from_utf8_lossy(&buffer[..read]).to_string()
+    }
+
+    fn status_line(response: &str) -> String {
+        response.lines().next().unwrap_or_default().to_string()
+    }
+
+    async fn probe_status(address: std::net::SocketAddr, path: &str, upgrade: bool) -> String {
+        status_line(&probe_response(address, path, upgrade, None).await)
+    }
+
+    #[tokio::test]
+    async fn plain_get_root_serves_spa_fallback() {
+        let address = spawn_test_server(test_state()).await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let status = probe_status(address, "/", false).await;
+        assert!(
+            status.starts_with("HTTP/1.1 200"),
+            "root GET must stay the SPA fallback, got: {status}"
+        );
+    }
+
+    #[tokio::test]
+    async fn websocket_upgrade_on_root_is_accepted() {
+        let address = spawn_test_server(test_state()).await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let status = probe_status(address, "/", true).await;
+        assert!(
+            status.starts_with("HTTP/1.1 101"),
+            "root upgrade must reach the PTY multiplexer, got: {status}"
+        );
+    }
+
+    #[tokio::test]
+    async fn websocket_upgrade_on_canonical_terminal_path_is_accepted() {
+        let address = spawn_test_server(test_state()).await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let status = probe_status(address, "/terminal", true).await;
+        assert!(
+            status.starts_with("HTTP/1.1 101"),
+            "/terminal must keep accepting upgrades, got: {status}"
+        );
+    }
+
+    /// A browser aborts the upgrade when it offered subprotocols and the 101
+    /// response carries none: "Sent non-empty 'Sec-WebSocket-Protocol' header
+    /// but no response was received". Both mounts must echo the bearer name.
+    #[tokio::test]
+    async fn upgrade_echoes_the_bearer_subprotocol_on_both_mounts() {
+        for path in ["/", "/terminal"] {
+            let address = spawn_test_server(test_state()).await;
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            let response =
+                probe_response(address, path, true, Some("tline-bearer, test-token")).await;
+            let lower = response.to_lowercase();
+            assert!(
+                lower.starts_with("http/1.1 101"),
+                "{path} must upgrade, got: {response}"
+            );
+            assert!(
+                lower.contains("sec-websocket-protocol: tline-bearer"),
+                "{path} must echo the offered subprotocol, got: {response}"
+            );
+        }
+    }
+
+    /// A client that offers no subprotocol must still upgrade cleanly; the
+    /// echo only applies to protocols the client actually sent.
+    #[tokio::test]
+    async fn upgrade_without_subprotocol_stays_header_free() {
+        let address = spawn_test_server(test_state()).await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let response = probe_response(address, "/terminal", true, None).await;
+        assert!(
+            status_line(&response).starts_with("HTTP/1.1 101"),
+            "token-less upgrade must succeed, got: {response}"
+        );
+        assert!(
+            !response.to_lowercase().contains("sec-websocket-protocol:"),
+            "no subprotocol must be invented, got: {response}"
+        );
+    }
+
+    #[tokio::test]
+    async fn root_alias_round_trips_init_and_pid() {
+        let address = spawn_test_server(test_state()).await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+
+        let url = format!("ws://{address}/");
+        let (mut socket, _response) =
+            tokio_tungstenite::connect_async(&url).await.expect("handshake");
+
+        use tokio_tungstenite::tungstenite::Message;
+        socket
+            .send(Message::text(
+                r#"{"type":"init","id":"root-alias-test","cwd":"","cols":80,"rows":24,"shellType":"powershell"}"#,
+            ))
+            .await
+            .expect("send init");
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut saw_pid = false;
+        while std::time::Instant::now() < deadline {
+            let message = match tokio::time::timeout(
+                std::time::Duration::from_secs(1),
+                socket.next(),
+            )
+            .await
+            {
+                Ok(Some(Ok(message))) => message,
+                _ => break,
+            };
+            if let Message::Text(text) = message {
+                let payload: serde_json::Value =
+                    serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
+                if payload.get("type").and_then(|value| value.as_str()) == Some("pid") {
+                    saw_pid = true;
+                    break;
+                }
+            }
+        }
+        assert!(saw_pid, "expected a pid frame through the root alias");
+
+        let _ = socket.close(None).await;
+    }
 }
