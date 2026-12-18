@@ -1,3 +1,11 @@
+## [1.3.875] - 2026-12-18
+
+### Dev Fallback Runs the Rust Gateway
+
+- **Stale backend path removed.** The desktop shell fallback and `dev.cjs` still spawned `bun run --cwd backend dev`, but the TypeScript `backend/` workspace no longer exists, so the fallback printed Bun usage text and left port 5779 dead. Both now run the Rust gateway from source with `cargo run --manifest-path backend-rs/Cargo.toml`; `dev.cjs` keeps the manifest path relative and sets an explicit working directory so a workspace path containing spaces cannot break the `shell: true` command line.
+- **Tests match the real spawn shape.** The argument tests cover the cargo shape, assert that `backend-rs/Cargo.toml` exists next to the desktop workspace, and keep the Bun `run --cwd` parser smoke check for the Vite spawn.
+- **Verification**: `cargo test --manifest-path desktop-tauri/src-tauri/Cargo.toml --lib backend_` → 10 passed, 0 failed; `bun run tauri:dev` logged `[tauri] Spawning Rust T-Line backend: ...tline-backend-rs.exe`, `app.exe` (pid 4840) owned `tline-backend-rs.exe` (pid 6444), and `GET /api/health` returned 200 `{"ok":true,"runtime":"rust","service":"tline-backend-rs"}`.
+
 ## [1.3.874] - 2026-12-18
 
 ### Portable Core Owner Gate
