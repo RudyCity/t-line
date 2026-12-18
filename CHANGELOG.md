@@ -1,3 +1,11 @@
+## [1.3.884] - 2026-12-18
+
+### Every Keystroke Keeps Its Own Delivery
+
+- **One socket, one fan-out target.** `Session::subscribe` returned only the receiver, so `handle_init` had nothing but the socket's own outbound sender to remember; `unsubscribe` compares channels, so storing that sender made the call a silent no-op and the registered target could never be released. The renderer sends `init` on mount, on resume and on every reconnect, so each repeat left another forwarder aimed at the same socket and xterm wrote every echoed character once per accumulated `init` — typing one character displayed it twice.
+- **Re-attach and refresh still replay.** `subscribe` now hands back the sender next to the receiver, `handle_init` stores that sender, and a repeated `init` detaches its predecessor instead of stacking on it. A second socket attaching to the same live session still receives its own subscription and its replay, so tab refresh and reconnects keep repainting.
+- **Verification**: the same socket sent `init` twice and then one `echo <marker>`; the pre-fix gateway returned the marker 4 times, the rebuilt release binary staged for the desktop app returned it 2 times (command echo + output) on port 5783 with an isolated home; `cargo test --manifest-path backend-rs/Cargo.toml` → 158 passed, 0 failed, including `terminal_ws::tests::repeated_init_keeps_a_single_subscription`, `a_second_socket_still_subscribes` and `terminal::tests::unsubscribe_detaches_exactly_one_subscriber`.
+
 ## [1.3.883] - 2026-12-18
 
 ### Command Parity Catalog Matches Upstream Again
