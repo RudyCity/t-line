@@ -17,7 +17,7 @@ import { ContextMenu, type ContextMenuItem } from './ui/ContextMenu';
 import { contextMenuAnchorFromElement } from './ui/useContextMenu';
 import { getAuthToken } from '../utils/tokenStorage';
 import { clearExplorerCache, fetchExplore, fetchFileContent, type TreeNode } from './fileExplorer/explorerApi';
-import { getFileIcon } from './fileExplorer/fileVisuals';
+import { FileTypeIcon } from './fileExplorer/fileTypeIcon';
 import { FileTreeNode } from './fileExplorer/FileTreeNode';
 
 export { clearExplorerCache };
@@ -569,7 +569,11 @@ export function FileExplorer({
           <div className="file-preview">
             <div className="panel-section-header">
               <div className="flex items-center gap-2 truncate">
-                <FileCode size={13} style={{ color: preview ? getFileIcon(preview.name).color : 'var(--text-muted)', flexShrink: 0 }} />
+                {preview ? (
+                  <FileTypeIcon name={preview.name} size={13} />
+                ) : (
+                  <FileCode size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                )}
                 <span className="panel-section-title truncate">{preview?.name ?? '...'}</span>
               </div>
               <button className="action-btn" onClick={() => setPreview(null)} title="Close preview">

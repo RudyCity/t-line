@@ -1,0 +1,50 @@
+/**
+ * Semantic file-type icon palette.
+ *
+ * Explorer rows, tab strips, tab dropdowns and editor headers resolve a file
+ * extension to one of these tokens (see components/fileExplorer/fileVisuals.ts)
+ * instead of hardcoding hex per component, so file colors follow the active
+ * canvas theme. Dark values target the dark canvases; `.theme-light` overrides
+ * with darker steps that keep a >= 3:1 ratio against light surfaces.
+ */
+:root {
+  --file-icon-typescript: #5b9dff;
+  --file-icon-javascript: #e0c068;
+  --file-icon-json: #a6d86f;
+  --file-icon-markup: #ff9a63;
+  --file-icon-style: #f472b6;
+  --file-icon-docs: #b7a4f6;
+  --file-icon-config: #d0a56a;
+  --file-icon-shell: #2dd4bf;
+  --file-icon-script: #7ee787;
+  --file-icon-systems: #f28b74;
+  --file-icon-data: #4fc3f7;
+  --file-icon-image: #34d399;
+  --file-icon-media: #e879f9;
+  --file-icon-archive: #a8b3c7;
+  --file-icon-document: #f87171;
+  --file-icon-deploy: #fba94c;
+  --file-icon-lock: #97a0b5;
+  --file-icon-default: #94a3b8;
+}
+
+.theme-light {
+  --file-icon-typescript: #1d4ed8;
+  --file-icon-javascript: #92400e;
+  --file-icon-json: #3f6212;
+  --file-icon-markup: #c2410c;
+  --file-icon-style: #be185d;
+  --file-icon-docs: #5b21b6;
+  --file-icon-config: #854d0e;
+  --file-icon-shell: #0f766e;
+  --file-icon-script: #15803d;
+  --file-icon-systems: #b91c1c;
+  --file-icon-data: #0e7490;
+  --file-icon-image: #047857;
+  --file-icon-media: #a21caf;
+  --file-icon-archive: #475569;
+  --file-icon-document: #b91c1c;
+  --file-icon-deploy: #9a3412;
+  --file-icon-lock: #475569;
+  --file-icon-default: #64748b;
+}

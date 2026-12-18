@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, Terminal as TerminalIcon, FileCode, FolderTree, GitCompare, LayoutGrid, Search } from 'lucide-react';
+import { Plus, Terminal as TerminalIcon, FolderTree, GitCompare, LayoutGrid, Search } from 'lucide-react';
+import { FileTypeIcon } from './fileExplorer/fileTypeIcon';
 import { GitBranchIcon } from './GitBranchIcon';
 import { TabData, TerminalInstanceData, WorkspaceInfo, WorktreeInfo } from '../hooks/useTerminals';
 import { WorkspaceList } from './WorkspaceList';
@@ -261,7 +262,7 @@ export function SidebarContentPanel({
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden">
                     {t.type === 'file' ? (
-                      <FileCode size={13} className={isActive ? 'text-[var(--r-ui-color-accent-primary)]' : 'text-[var(--r-ui-color-text-secondary)]'} />
+                      <FileTypeIcon name={t.filePath || t.name} size={13} />
                     ) : t.type === 'diff' ? (
                       <GitCompare size={13} className={isActive ? 'text-[var(--r-ui-color-accent-primary)]' : 'text-[var(--r-ui-color-text-secondary)]'} />
                     ) : t.type === 'grid' ? (

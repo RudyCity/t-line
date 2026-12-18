@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, X, FileCode, Terminal as TerminalIcon, GitCompare, ArrowUp, ArrowDown, Bot } from 'lucide-react';
+import { Search, X, Terminal as TerminalIcon, GitCompare, ArrowUp, ArrowDown, Bot } from 'lucide-react';
 import { GitBranchIcon } from './GitBranchIcon';
 import { TabData, TerminalInstanceData } from '../hooks/useTerminals';
 import { useBrowserPresence } from '../hooks/useBrowserPresence';
 import { tabProfileId } from './browser/browserTypes';
+import { FileTypeIcon } from './fileExplorer/fileTypeIcon';
 
 interface TabsDropdownProps {
   filteredTabs: TabData[];
@@ -222,7 +223,7 @@ export const TabsDropdown: React.FC<TabsDropdownProps> = ({
                 <div className="tabs-dropdown-item-content">
                   {/* Icon */}
                   {isFile ? (
-                    <FileCode size={13} style={{ color: isActive ? 'var(--color-primary)' : 'var(--text-muted)' }} />
+                    <FileTypeIcon name={t.filePath || t.name} size={13} />
                   ) : isDiff ? (
                     <GitCompare size={13} style={{ color: isActive ? 'var(--color-primary)' : 'var(--text-muted)' }} />
                   ) : (

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Plus, Terminal as TerminalIcon, FileCode, Settings, LogOut, X,
+  Plus, Terminal as TerminalIcon, Settings, LogOut, X,
   ZoomIn, ZoomOut, Globe, ExternalLink, Copy, Check, Info, RefreshCw,
   LayoutGrid, GitCompare, Zap, HelpCircle, Link as LinkIcon, Server, Bot
 } from 'lucide-react';
@@ -9,6 +9,7 @@ import { useBrowserPresence } from '../hooks/useBrowserPresence';
 import { tabProfileId } from './browser/browserTypes';
 import { Select } from './Form';
 import { MultiTunnelStatus } from '../hooks/useTunnel';
+import { FileTypeIcon } from './fileExplorer/fileTypeIcon';
 
 interface SavedPrompt {
   id: string;
@@ -217,7 +218,7 @@ export function RightSidebar({
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden">
                     {t.type === 'file' ? (
-                      <FileCode size={13} className={isActive ? 'text-[var(--color-primary)]' : 'text-[var(--text-muted)]'} />
+                      <FileTypeIcon name={t.filePath || t.name} size={13} />
                     ) : t.type === 'diff' ? (
                       <GitCompare size={13} className={isActive ? 'text-[var(--color-primary)]' : 'text-[var(--text-muted)]'} />
                     ) : t.type === 'grid' ? (

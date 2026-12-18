@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useRef, type Dispatch, type SetStateAction, type WheelEvent } from 'react';
-import { Bot, ChevronDown, Clapperboard, ExternalLink, FileCode, GitCompare, Globe, LayoutGrid, Loader2, MessageSquareText, Plus, Terminal as TerminalIcon, Zap } from 'lucide-react';
+import { Bot, ChevronDown, Clapperboard, ExternalLink, GitCompare, Globe, LayoutGrid, Loader2, MessageSquareText, Plus, Terminal as TerminalIcon, Zap } from 'lucide-react';
 import { GitBranchIcon } from './GitBranchIcon';
 import { NewTabMenu } from './NewTabMenu';
 import { TabsDropdown } from './TabsDropdown';
+import { FileTypeIcon } from './fileExplorer/fileTypeIcon';
 import { tabProfileId } from './browser/browserTypes';
 import { getShellMeta, isCustomShell } from '../utils/shellUtils';
 import { contextMenuAnchorFromElement, isContextMenuKey } from './ui/useContextMenu';
@@ -224,7 +225,7 @@ export function TabStrip({
                   {t.type === 'studio' ? (
                     <Clapperboard size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
                   ) : t.type === 'file' ? (
-                    <FileCode size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? 'var(--color-primary)' : 'var(--text-muted)' }} />
+                    <FileTypeIcon name={t.filePath || t.name} size={13} className="tab-icon shrink-0" />
                   ) : t.type === 'diff' ? (
                     <GitCompare size={13} className="tab-icon shrink-0" style={{ color: activeTabId === t.id ? '#4ade80' : 'var(--text-muted)' }} />
                   ) : t.type === 'grid' ? (

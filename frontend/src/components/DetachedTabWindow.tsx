@@ -1,8 +1,9 @@
 import { Suspense, lazy, type ComponentProps, type Dispatch, type SetStateAction } from 'react';
-import { Copy, FileCode, GitCompare, LayoutGrid, Globe, Minus, Square, Terminal as TerminalIcon, X, Zap } from 'lucide-react';
+import { Copy, GitCompare, LayoutGrid, Globe, Minus, Square, Terminal as TerminalIcon, X, Zap } from 'lucide-react';
 import { getAuthToken } from '../utils/tokenStorage';
 import { MONO_FONTS, THEMES } from '../hooks/useThemeAndFonts';
 import type { useTerminals, TabData, TerminalInstanceData, WorkspaceInfo } from '../hooks/useTerminals';
+import { FileTypeIcon } from './fileExplorer/fileTypeIcon';
 
 type TerminalsApi = ReturnType<typeof useTerminals>;
 
@@ -148,7 +149,7 @@ export function DetachedTabWindow({
       >
         <div className="flex items-center gap-2">
           {detachedTab.type === 'file' ? (
-            <FileCode size={14} style={{ color: 'var(--color-primary)' }} />
+            <FileTypeIcon name={detachedTab.filePath || detachedTab.name} size={14} />
           ) : detachedTab.type === 'diff' ? (
             <GitCompare size={14} className="text-indigo-400" />
           ) : detachedTab.type === 'grid' ? (

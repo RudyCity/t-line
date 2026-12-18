@@ -1,5 +1,6 @@
 import { type Dispatch, type SetStateAction } from 'react';
-import { Camera, Clapperboard, Copy, FileCode, GitCompare, HelpCircle, Keyboard, LayoutGrid, Loader2, LogOut, Minus, MoreVertical, Square, Terminal as TerminalIcon, X } from 'lucide-react';
+import { Camera, Clapperboard, Copy, GitCompare, HelpCircle, Keyboard, LayoutGrid, Loader2, LogOut, Minus, MoreVertical, Square, Terminal as TerminalIcon, X } from 'lucide-react';
+import { FileTypeIcon } from './fileExplorer/fileTypeIcon';
 import { NewTabMenu } from './NewTabMenu';
 import { STUDIO_DISPLAY_NAME } from '../services/studioBranding';
 import type { useTerminals, TabData, TerminalInstanceData, WorkspaceInfo } from '../hooks/useTerminals';
@@ -89,7 +90,7 @@ export function AppHeader({
                   {t.type === 'studio' ? (
                     <Clapperboard size={11} className="shrink-0" />
                   ) : t.type === 'file' ? (
-                    <FileCode size={11} className="shrink-0" />
+                    <FileTypeIcon name={t.filePath || t.name} size={11} className="shrink-0" />
                   ) : t.type === 'diff' ? (
                     <GitCompare size={11} className="shrink-0" />
                   ) : t.type === 'grid' ? (

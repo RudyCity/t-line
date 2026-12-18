@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, File, Folder, FolderOpen, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Folder, FolderOpen, Loader2 } from 'lucide-react';
 import { GitFileStatus } from '../GitChanges';
 import { getAuthToken } from '../../utils/tokenStorage';
 import { fetchExplore, type TreeNode } from './explorerApi';
-import { getFileIcon, getRelativePath, statusConfig } from './fileVisuals';
+import { getRelativePath, statusConfig } from './fileVisuals';
+import { FileTypeIcon } from './fileTypeIcon';
 import { isContextMenuKey } from '../ui/useContextMenu';
 
 export interface FileTreeNodeProps {
@@ -111,7 +112,6 @@ export function FileTreeNode({
     }
   };
 
-  const iconColor = !node.isDirectory ? getFileIcon(node.name).color : undefined;
   const indent = depth * 14;
 
   const relPath = getRelativePath(rootPath, node.path).toLowerCase();
@@ -169,7 +169,7 @@ export function FileTreeNode({
             ? <FolderOpen size={14} style={{ color: '#60a5fa', flexShrink: 0 }} />
             : <Folder size={14} style={{ color: '#60a5fa', flexShrink: 0 }} />
         ) : (
-          <File size={14} style={{ color: iconColor, flexShrink: 0 }} />
+          <FileTypeIcon name={node.name} size={14} />
         )}
         <span className="explorer-item-name">{node.name}</span>
 

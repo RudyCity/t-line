@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { FileCode, RotateCcw, Check, ZoomIn, ZoomOut, Maximize, Image as ImageIcon, FileText, File, Video, Music, Copy, Repeat, Gauge, AlertTriangle, ExternalLink } from 'lucide-react';
+import { RotateCcw, Check, ZoomIn, ZoomOut, Maximize, FileText, File, Music, Copy, Repeat, Gauge, AlertTriangle, ExternalLink } from 'lucide-react';
+import { FileTabPath } from './FileTabPath';
 import Editor, { loader } from '@monaco-editor/react';
 import DOMPurify from 'dompurify';
 import { PdfEditorPanel } from './PdfEditorPanel';
@@ -473,10 +474,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         {/* File Header */}
         <div className="flex items-center justify-between px-4 py-2 bg-[var(--bg-sidebar)]/80 border-b border-[var(--border-color)] shrink-0 min-h-[36px]">
           <div className="flex items-center gap-2 truncate min-w-0 mr-2">
-            <ImageIcon size={14} className="text-[var(--accent-primary)] shrink-0" />
-            <span className="text-xs font-mono text-[var(--text-muted)] truncate" title={filePath}>
-              {filePath}
-            </span>
+            <FileTabPath filePath={filePath} />
           </div>
           {renderHeaderActions(
             <div className="flex items-center gap-2 mr-2">
@@ -629,10 +627,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         {/* File Header */}
         <div className="flex items-center justify-between px-4 py-2 bg-[var(--bg-sidebar)]/80 border-b border-[var(--border-color)] shrink-0 min-h-[36px]">
           <div className="flex items-center gap-2 truncate min-w-0 mr-2">
-            <FileText size={14} className="text-[var(--accent-primary)] shrink-0" />
-            <span className="text-xs font-mono text-[var(--text-muted)] truncate" title={filePath}>
-              {filePath}
-            </span>
+            <FileTabPath filePath={filePath} />
           </div>
           {renderHeaderActions(
             <div className="flex items-center gap-2 mr-2">
@@ -679,10 +674,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         {/* File Header */}
         <div className="flex items-center justify-between px-4 py-2 bg-[var(--bg-sidebar)]/80 border-b border-[var(--border-color)] shrink-0 min-h-[36px]">
           <div className="flex items-center gap-2 truncate min-w-0 mr-2">
-            <Video size={14} className="text-[var(--accent-primary)] shrink-0" />
-            <span className="text-xs font-mono text-[var(--text-muted)] truncate" title={filePath}>
-              {filePath}
-            </span>
+            <FileTabPath filePath={filePath} />
           </div>
           {renderHeaderActions(
             <div className="flex items-center gap-2 mr-2">
@@ -781,10 +773,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         {/* File Header */}
         <div className="flex items-center justify-between px-4 py-2 bg-[var(--bg-sidebar)]/80 border-b border-[var(--border-color)] shrink-0 min-h-[36px]">
           <div className="flex items-center gap-2 truncate min-w-0 mr-2">
-            <Music size={14} className="text-[var(--accent-primary)] shrink-0" />
-            <span className="text-xs font-mono text-[var(--text-muted)] truncate" title={filePath}>
-              {filePath}
-            </span>
+            <FileTabPath filePath={filePath} />
           </div>
           {renderHeaderActions(
             <div className="flex items-center gap-2 mr-2">
@@ -881,10 +870,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         {/* File Header */}
         <div className="flex items-center justify-between px-4 py-2 bg-[var(--bg-sidebar)]/80 border-b border-[var(--border-color)] shrink-0 min-h-[36px]">
           <div className="flex items-center gap-2 truncate min-w-0 mr-2">
-            <File size={14} className="text-[var(--text-muted)] shrink-0" />
-            <span className="text-xs font-mono text-[var(--text-muted)] truncate" title={filePath}>
-              {filePath}
-            </span>
+            <FileTabPath filePath={filePath} />
           </div>
           {renderHeaderActions(
             <div className="text-[11px] text-[var(--text-dark)] font-medium mr-2">Binary File</div>
@@ -920,10 +906,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
       {/* File Header */}
       <div className="flex items-center justify-between px-4 py-2 bg-[var(--bg-sidebar)]/80 border-b border-[var(--border-color)] shrink-0 min-h-[36px]">
         <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
-          <FileCode size={14} className="text-[var(--accent-primary)] shrink-0" />
-          <span className="text-xs font-mono text-[var(--text-muted)] truncate" title={filePath}>
-            {filePath}
-          </span>
+          <FileTabPath filePath={filePath} />
           {saveError && (
             <span className="text-[10px] text-red-400 font-semibold truncate ml-2 shrink-0">({saveError})</span>
           )}
