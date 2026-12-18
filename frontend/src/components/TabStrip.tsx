@@ -293,6 +293,10 @@ export function TabStrip({
           cwd={panelWorkspace?.path || workspaces[0]?.path || ''}
           shellAvailability={shellAvailability || undefined}
           recentShells={recentShells}
+          onOpen={() => {
+            setShowQuickLaunchDropdown(false);
+            setShowTabsDropdown(false);
+          }}
           onOpenTerminal={(name, cwd, shellType, initialCommand) => openTerminal(name, cwd, shellType, initialCommand)}
           onOpenBrowser={() => openBrowserTab('', 'Preview', panelWorkspace?.id)}
           onOpenStudio={() => openStudioTab(panelWorkspace?.id)}

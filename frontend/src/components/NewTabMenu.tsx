@@ -17,6 +17,8 @@ export interface NewTabMenuProps {
   shellAvailability?: Record<string, boolean>;
   /** Recently used shell values, most recent first. */
   recentShells?: string[];
+  /** Close sibling header dropdowns (Quick Launch, tabs list) when this menu opens. */
+  onOpen?: () => void;
   onOpenTerminal: (name: string, cwd: string, shellType?: string, initialCommand?: string) => void;
   onOpenBrowser: () => void;
   onOpenStudio: () => void;
@@ -135,6 +137,7 @@ export const NewTabMenu: React.FC<NewTabMenuProps> = ({
   cwd = '',
   shellAvailability,
   recentShells,
+  onOpen,
   onOpenTerminal,
   onOpenBrowser,
   onOpenStudio,
@@ -207,7 +210,7 @@ export const NewTabMenu: React.FC<NewTabMenuProps> = ({
       <button
         type="button"
         className="action-btn shrink-0"
-        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); if (open) { setShowShells(false); setShowCustom(false); } }}
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => { if (!v) onOpen?.(); return !v; }); if (open) { setShowShells(false); setShowCustom(false); } }}
         title="New tab"
         aria-label="New tab"
         aria-haspopup="menu"
