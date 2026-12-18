@@ -1,3 +1,12 @@
+## [1.3.891] - 2026-12-18
+
+### Dragged Tabs Move Sideways Again
+
+- **The symptom**: dragging a terminal tab next to another one usually split the pane instead of moving the tab; only a roughly 8px-tall central band of the 28px header reordered, and releasing over the empty part of the strip moved nothing.
+- **The fix**: every drop on a tab header now inserts before/after that tab by horizontal position, and empty strip space maps to the nearest header, so a drag past the last tab lands at the end of the row. Terminal splitting stays available on the viewport gesture — drop the tab on a terminal pane, where the quadrants and overlay are readable. The four-zone header detection and its top/bottom/centre indicator CSS are removed.
+- **Stuck-drag guard**: a `mouseup` released outside the strip could leave the strip with its `dragging` class and a `user-select: none` override. A buttonless `mousemove` or a window blur now cancels that state before it breaks the next drag.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; `bun --bun x vitest run src/hooks/__tests__/useTabUiHandlers.test.tsx` 4/4 (reorder instead of split, left-edge insertion, append past the last tab, stuck-drag recovery); full frontend suite 150 files / 925 tests passed; `bun run build` exit 0 (55.36s); in the live dev build dragging the first tab to the right of the last one reordered the strip and left no `dragging` class, cursor or `user-select` behind.
+
 ## [1.3.890] - 2026-12-18
 
 ### New-Tab Button Back After the Last Tab
