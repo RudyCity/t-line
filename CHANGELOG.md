@@ -1,3 +1,14 @@
+## [1.3.885] - 2026-12-18
+
+### Idle WebView Memory: Forgotten Tabs Release Their Buffers
+
+- **The problem, measured before this change**: a minimized `tauri dev` window held 624-1344 MB of WebView2 working set across six processes (382 MB private bytes) while doing nothing. File, Studio, agent and browser tabs are mounted on first visit and then kept alive with `display: none` for the rest of the session, so every forgotten preview kept its Monaco model, decoded PDF or buffered media resident. Chromium also returns GPU allocations lazily: the `gpu-process` moved 434 -> 717 -> 122 MB within fifteen minutes without any user action.
+- **Retention now has an owner**: new `useFileTabRetention` (`frontend/src/hooks/useTabRetention.ts`) tracks when each deferred tab was last active and evicts only *clean file* tabs inactive for ten minutes, which releases their editor model, PDF decoder and media buffers. The tab remounts from disk on the next visit. The interval scan is pure and unit-tested (`selectEvictableFileTabs`, 7 cases); agent, Studio and browser tabs are never candidates because they own live sockets, Core-backed editing state and native webviews that a remount would destroy.
+- **Dirty editors are protected**: `FileViewerTab` reports unsaved edits through `onDirtyChange`; the app refuses to evict a dirty tab. The editor still auto-saves one second after typing stops, so eviction only ever drops a tab whose content is already on disk.
+- **Terminal memory gets two caps**: xterm scrollback drops from 5000 to 2000 lines per terminal, and a grid monitor is limited to twelve terminals so one tab cannot mount an unbounded number of renderers; persisted grids from older sessions render the first twelve and the dropdown shows `n/12` with disabled rows at the limit.
+- **Refactor**: file-extension classification moved to `frontend/src/utils/fileType.ts` so the viewer stays focused on rendering and the mapping is testable without Monaco; `FileViewerTab` ratchets down from 1108 to 1049 lines.
+- **Verification**: `bun --bun x tsc --noEmit` exit 0; full frontend vitest 144 files / 902 tests passed; `FileLengthGuard` (baseline lowered for the extracted helpers), `TextSelectionGuard` and `IdleMotionGuard` green; `bun run build` exit 0 (built in 33.46s). Not measured here: post-change live RSS/private bytes in the installed or dev app. The numbers above are the pre-change process evidence that motivated the work, not a before/after benchmark, so no percentage reduction is claimed.
+
 ## [1.3.884] - 2026-12-18
 
 ### Every Keystroke Keeps Its Own Delivery
