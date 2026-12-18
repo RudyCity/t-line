@@ -1,3 +1,10 @@
+## [1.3.892] - 2026-12-18
+
+### Explorer Search in the New Workspace Modal
+
+- **What changed**: the folder explorer inside "Track New Workspace" gained a search field — typing filters the directories of the browsed location case-insensitively, with a clear button and a "No folders match the search." state. The field yields to the inline create row while it is open and resets when the modal closes. Styling reuses the existing `ws-search-*` classes.
+- **Verification**: `bun --bun x vitest run src/components/__tests__/WorkspaceAddModal.test.tsx` 21/21 (6 new: filter, case-insensitive match, clear restores the list, no-match state, hidden during folder creation, reset on reopen); full frontend suite 150 files / 931 tests passed; `bun run build:frontend` exit 0.
+
 ## [1.3.891] - 2026-12-18
 
 ### Dragged Tabs Move Sideways Again
