@@ -1,3 +1,11 @@
+## [1.3.876] - 2026-12-18
+
+### Footer Dropdowns Above the Composer, Exclusive Header Menus
+
+- **Footer dropdowns no longer hide behind the message input.** The footer bar carried `z-20` while the SuperAgent composer directly above it stacks at `z-30`; because the footer's own `backdrop-filter` creates a stacking context, the dropup tooltips and preset/model menus inside it (their own `z-50`/`z-[100]` could not escape) were clipped or covered exactly where the input dock sits. The footer now stacks at `z-30` — still below the `z-34` history drawer, `z-40` brain explorer, and every modal (`z-1000+`), so nothing that should cover the footer regresses.
+- **The `+` menu and Quick Launch never open together.** The `+` button stops click propagation, so the document click handler that closes Quick Launch never fired and both header dropdowns could stay open at once. `NewTabMenu` gained an optional `onOpen` callback fired on open, and the desktop `TabStrip` wires it to close the Quick Launch and tabs-list dropdowns; `AppHeader`'s mobile instance passes none, so its behaviour is unchanged.
+- **Verification**: `bun --bun x tsc` → exit 0; `bun --bun x vite build` → exit 0; `bun --bun x vitest run src/components/__tests__/NewTabMenu.test.tsx src/components/__tests__/IdleMotionGuard.test.tsx src/components/__tests__/TextSelectionGuard.test.tsx` → 17 passed, 0 failed.
+
 ## [1.3.875] - 2026-12-18
 
 ### Dev Fallback Runs the Rust Gateway
