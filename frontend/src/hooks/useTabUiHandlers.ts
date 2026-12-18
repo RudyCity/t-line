@@ -49,7 +49,7 @@ export function useTabUiHandlers({
   const [tabContextMenu, setTabContextMenu] = useState<TabContextMenuData | null>(null);
   const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
   const [dragOverTabId, setDragOverTabId] = useState<string | null>(null);
-  const [dragOverSide, setDragOverSide] = useState<'left' | 'right' | 'top' | 'bottom' | 'center' | null>(null);
+  const [dragOverSide, setDragOverSide] = useState<'left' | 'right' | null>(null);
 
   // Mouse-based drag refs (HTML5 DnD API is broken in WebView2/Tauri on Windows—
   // dragstart fires but dragover/drop never fire because Windows intercepts the native
@@ -59,7 +59,7 @@ export function useTabUiHandlers({
   const isDraggingRef = useRef(false);
   const wasDragRef = useRef(false);          // suppress click after a completed drag
   const dragOverTabIdRef = useRef<string | null>(null);
-  const dragOverSideRef = useRef<'left' | 'right' | 'top' | 'bottom' | 'center' | null>(null);
+  const dragOverSideRef = useRef<'left' | 'right' | null>(null);
   const filteredTabsRef = useRef<TabData[]>(filteredTabs);
   filteredTabsRef.current = filteredTabs;   // always current without adding to dep arrays
 
@@ -308,54 +308,65 @@ export function useTabUiHandlers({
     const DRAG_THRESHOLD = 5; // px before drag is recognised
 
     /**
-     * Walk elements under cursor and return the first .tab that isn't the dragged one.
-     * Returns side based on both tab types:
-     *  - terminal dragged over terminal: left/right/top/bottom/center (for split/reorder)
-     *  - terminal dragged over grid: 'center' (add to grid)
-     *  - anything else: left/right (for reorder)
+     * Resolve the tab insertion point under the cursor.
+     *  - Over a tab header: insert before/after it by horizontal ratio.
+     *  - Over the empty part of the strip: attach to the nearest header, so a
+     *    drag past the last tab still lands at the end of the row.
+     * Terminal splitting is not decided here: a 28px tab header is too small to
+     * carry four split zones, which used to turn ordinary side-by-side reordering
+     * into accidental splits. Dragging a terminal tab onto a terminal pane in the
+     * viewport remains the split gesture (see Mode 4 below).
      */
     const findTabUnder = (x: number, y: number, excludeId: string) => {
       const allTabs = filteredTabsRef.current;
-      const draggedTab = allTabs.find(t => t.id === excludeId);
-      const isDraggedTerminal = draggedTab?.type === 'terminal';
+      const elements = document.elementsFromPoint(x, y);
 
-      for (const el of document.elementsFromPoint(x, y)) {
-        const htmlEl = el as HTMLElement;
-        const tabEl = htmlEl.closest('.tab') as HTMLElement | null;
-        if (tabEl) {
-          const tabId = tabEl.getAttribute('data-tab-id');
-          if (tabId && tabId !== excludeId) {
-            const targetTab = allTabs.find(t => t.id === tabId);
-            const rect = tabEl.getBoundingClientRect();
-            const ratioX = (x - rect.left) / rect.width;
-            const ratioY = (y - rect.top)  / rect.height;
-
-            let side: 'left' | 'right' | 'top' | 'bottom' | 'center';
-
-            if (isDraggedTerminal && targetTab?.type === 'terminal') {
-              // Rich 5-zone detection for terminal→terminal (split or reorder)
-              if      (ratioX < 0.25)  side = 'left';
-              else if (ratioX > 0.75)  side = 'right';
-              else if (ratioY < 0.35)  side = 'top';
-              else if (ratioY > 0.65)  side = 'bottom';
-              else                     side = 'center';
-            } else if (isDraggedTerminal && targetTab?.type === 'grid') {
-              // Terminal dragged onto a grid tab → add to that grid
-              side = 'center';
-            } else {
-              // Default: insertion left or right
-              side = ratioX <= 0.5 ? 'left' : 'right';
-            }
-
-            return { tabId, side, targetType: targetTab?.type };
-          }
-        }
+      for (const el of elements) {
+        const tabEl = (el as HTMLElement).closest?.('.tab') as HTMLElement | null;
+        if (!tabEl) continue;
+        const tabId = tabEl.getAttribute('data-tab-id');
+        if (!tabId || tabId === excludeId) continue;
+        if (!allTabs.some(t => t.id === tabId)) continue;
+        const rect = tabEl.getBoundingClientRect();
+        if (rect.width <= 0) continue;
+        return {
+          tabId,
+          side: (x - rect.left) / rect.width <= 0.5 ? 'left' as const : 'right' as const
+        };
       }
-      return null;
+
+      const stripEl = elements.find(
+        el => (el as HTMLElement).classList?.contains('chrome-tabs-container')
+      ) as HTMLElement | undefined;
+      if (!stripEl) return null;
+
+      let nearest: { tabId: string; side: 'left' | 'right' } | null = null;
+      let nearestDistance = Infinity;
+      for (const tabEl of Array.from(stripEl.querySelectorAll<HTMLElement>('.tab'))) {
+        const tabId = tabEl.getAttribute('data-tab-id');
+        if (!tabId || tabId === excludeId) continue;
+        if (!allTabs.some(t => t.id === tabId)) continue;
+        const rect = tabEl.getBoundingClientRect();
+        if (rect.width <= 0) continue;
+        const centerX = rect.left + rect.width / 2;
+        const distance = Math.abs(x - centerX);
+        if (distance >= nearestDistance) continue;
+        nearestDistance = distance;
+        nearest = { tabId, side: x < centerX ? 'left' : 'right' };
+      }
+      return nearest;
     };
 
     const onMouseMove = (e: MouseEvent) => {
       if (!mouseStartRef.current) return;
+      // A release outside the strip (window controls, another monitor) can drop
+      // the mouseup event entirely. Without this guard the strip would keep its
+      // dragging class and user-select override, and the next drag would start
+      // from a stale state.
+      if (isDraggingRef.current && e.buttons === 0) {
+        cleanup();
+        return;
+      }
       const dx = Math.abs(e.clientX - mouseStartRef.current.x);
       const dy = Math.abs(e.clientY - mouseStartRef.current.y);
 
@@ -544,38 +555,9 @@ export function useTabUiHandlers({
             const draggedTab = tabs[draggedIdx];
             const targetTab  = tabs[targetIdx];
             const isDraggedTerminal = draggedTab.type === 'terminal';
-            const isTargetTerminal  = targetTab.type  === 'terminal';
             const isTargetGrid      = targetTab.type  === 'grid';
 
-            if (isDraggedTerminal && isTargetTerminal &&
-                (side === 'left' || side === 'right' || side === 'top' || side === 'bottom')) {
-              // ── Mode 1: terminal → terminal edge → create split pane ──────────
-              console.log('[TabDrag-mouse] creating split pane');
-              setTabs(prevTabs => {
-                const dragFull   = prevTabs.find(t => t.id === draggedTab.id);
-                const targetFull = prevTabs.find(t => t.id === targetTab.id);
-                if (!dragFull?.layout || !targetFull?.layout) return prevTabs;
-
-                const mergedLayout: SplitLayoutNode = {
-                  type: 'split',
-                  direction: (side === 'left' || side === 'right') ? 'horizontal' : 'vertical',
-                  first:  (side === 'left'  || side === 'top')    ? dragFull.layout  : targetFull.layout,
-                  second: (side === 'left'  || side === 'top')    ? targetFull.layout : dragFull.layout,
-                  firstSize: 50,
-                  secondSize: 50
-                };
-
-                return prevTabs
-                  .filter(t => t.id !== draggedTab.id)
-                  .map(t => t.id !== targetTab.id ? t : {
-                    ...t,
-                    layout: mergedLayout,
-                    focusedTerminalId: dragFull.focusedTerminalId || t.focusedTerminalId
-                  });
-              });
-              setActiveTabId(targetId);
-
-            } else if (isDraggedTerminal && isTargetGrid) {
+            if (isDraggedTerminal && isTargetGrid) {
               // ── Mode 2: terminal → grid tab → add terminal IDs to grid ───────
               console.log('[TabDrag-mouse] adding terminal to grid tab');
               setTabs(prevTabs => {
@@ -601,7 +583,7 @@ export function useTabUiHandlers({
                 const without = prevTabs.filter(t => t.id !== draggedTab.id);
                 const tIdx    = without.findIndex(t => t.id === targetId);
                 if (tIdx === -1) return prevTabs;
-                without.splice(side === 'left' || side === 'top' ? tIdx : tIdx + 1, 0, full);
+                without.splice(side === 'left' ? tIdx : tIdx + 1, 0, full);
                 return without;
               });
             }
@@ -623,10 +605,12 @@ export function useTabUiHandlers({
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup',   onMouseUp);
     document.addEventListener('keydown',   onKeyDown);
+    window.addEventListener('blur', cleanup);
     return () => {
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup',   onMouseUp);
       document.removeEventListener('keydown',   onKeyDown);
+      window.removeEventListener('blur', cleanup);
     };
   }, [setTabs]); // setTabs is stable; filteredTabs read via ref
 
