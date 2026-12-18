@@ -51,6 +51,13 @@ pub async fn upgrade(
 
     let terminals = app.terminals.clone();
     let preview = app.preview.clone();
+    // The renderer offers `tline-bearer` as the first subprotocol. RFC 6455
+    // requires the server to echo one of the offered protocols, and browsers
+    // fail the handshake outright when a non-empty
+    // `Sec-WebSocket-Protocol` request gets no matching response header.
+    // `protocols` only selects a name the client actually offered, so a
+    // token-less client still gets a clean upgrade without the header.
+    let ws = ws.protocols(["tline-bearer"]);
     ws.on_upgrade(move |socket| drive_socket(socket, terminals, preview))
 }
 

@@ -56,6 +56,10 @@ pub async fn entry(State(app): State<Arc<AppState>>, req: Request) -> Response {
 
     let uri = parts.uri.clone();
     let state = app.clone();
+    // Echo the `tline-bearer` subprotocol the renderer offers; a browser
+    // rejects an upgrade whose non-empty `Sec-WebSocket-Protocol` request is
+    // answered without a matching protocol header.
+    let upgrade = upgrade.protocols(["tline-bearer"]);
     upgrade.on_upgrade(move |socket| drive(socket, state, uri))
 }
 
