@@ -42,6 +42,7 @@ mod policy;
 mod policy_routes;
 mod plugin_routes;
 mod preview_proxy;
+mod prompt_history;
 mod proxy;
 mod query;
 mod routes;

@@ -25,11 +25,8 @@ pub struct Validation {
     pub error: Option<String>,
     /// Text string or an array of typed parts, ready for `/api/chat`.
     pub message: Option<Value>,
-    /// Prompt history text with images replaced by labels.
-    ///
-    /// Mirrors the legacy bridge's `cleanHistoryText`; only the tests read it
-    /// until the CLI prompt-history writer is ported.
-    #[allow(dead_code)]
+    /// Prompt history text with images replaced by labels, posted to Core's
+    /// input history by `prompt_history.rs`.
     pub clean_history: Option<String>,
 }
 

@@ -715,6 +715,13 @@ async fn handle_action(
                 return;
             }
 
+            crate::prompt_history::record(
+                &app.upstream,
+                workspace,
+                validation.clean_history.as_deref().unwrap_or_default(),
+            )
+            .await;
+
             let mut body = json!({
                 "message": validation.message.unwrap_or_else(|| Value::String(String::new())),
                 "sessionId": session,
