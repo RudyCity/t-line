@@ -1,3 +1,11 @@
+## [1.3.895] - 2026-12-19
+
+### Colored File Names and a Contrast Floor
+
+- **What changed**: the explorer now paints the file name in its type color, not only the icon. Folders keep the neutral text color, and a selected row keeps the selection accent, because stacking the 12% accent tint under a type color pushed several hues to about 3.9:1.
+- **Contrast floor**: the light palette moved one step darker for `markup`, `style`, `shell`, `script`, `data`, `image` and `default`. Names sit on the sidebar plus the 7-8% hover overlay, and the darkest cases are the `warm-sepia`, `calm-light` and `light` hover surfaces; every token now clears WCAG AA 4.5:1 as body text on all 13 theme presets, not just on the two reference canvases.
+- **Verification**: `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 152 files / 938 tests passed, including the new `FileIconContrast.test.ts` (blends the hover overlay over each theme sidebar, fails below 4.5:1, and asserts dark and light declare the same token set); `bun --bun x vite build` exit 0; a headless render reported `rgb()` per extension for explorer names and the accent fallback on the selected row.
+
 ## [1.3.894] - 2026-12-18
 
 ### File Icons Colored by Extension
