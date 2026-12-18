@@ -68,3 +68,23 @@ src/core/
 /desktop-tauri/backend/dist/
 /desktop-tauri/backend/node_modules/
 
+# Raster image artifacts from local UI-verification runs (agent screenshots,
+# before/after captures). Durable proof belongs in docs/evidence/<date>-<work>/,
+# which stays trackable below. A new shipped image (app icon, packaged or
+# frontend/public asset) needs its own negation here, because a global ignore
+# fails silently: the file just never appears in `git status`.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+!preview.png
+!docs/preview.png
+!docs/evidence/**/*.png
+!docs/evidence/**/*.jpg
+!docs/evidence/**/*.gif
+!desktop-tauri/src-tauri/icons/**/*.png
+!frontend/public/**/*.png
+!frontend/public/**/*.jpg
+!frontend/src/assets/**/*.png
+!frontend/src/assets/**/*.jpg
