@@ -7,12 +7,23 @@ const { layoutMock, editorMock, monacoMock } = vi.hoisted(() => {
   const layout = vi.fn();
   return {
     layoutMock: layout,
-    editorMock: { layout, revealLineInCenter: vi.fn(), setPosition: vi.fn(), focus: vi.fn() },
-    monacoMock: { editor: { defineTheme: vi.fn(), setTheme: vi.fn() } },
+    editorMock: { layout, revealLineInCenter: vi.fn(), setPosition: vi.fn(), focus: vi.fn(), addAction: vi.fn() },
+    // KeyMod/KeyCode mirror Monaco's constants; the component registers the
+    // Prettier fallback shortcut through them.
+    monacoMock: {
+      editor: { defineTheme: vi.fn(), setTheme: vi.fn() },
+      KeyMod: { Shift: 1024, Alt: 512 },
+      KeyCode: { KeyF: 36 },
+    },
   };
 });
 
 vi.mock('../monacoSetup', () => ({ monaco: {} }));
+vi.mock('../documentFormat', () => ({
+  formatTextWithPrettier: vi.fn(),
+  isFormattable: () => false,
+  resolveFormatPlan: () => ({ kind: 'none' }),
+}));
 vi.mock('@monaco-editor/react', () => ({
   loader: { config: vi.fn(), init: vi.fn(() => Promise.resolve()) },
   // The wrapper only reports the mount; the component itself must measure the

@@ -9,6 +9,8 @@ import { getFileType, getLanguageFromPath } from '../utils/fileType';
 import { OfficeFilePreview } from './previews/OfficeFilePreview';
 import { ArchiveFilePreview } from './previews/ArchiveFilePreview';
 import { BinaryFilePreview } from './previews/BinaryFilePreview';
+import { FormatDocumentButton } from './FormatDocumentButton';
+import { registerFormatShortcut, useDocumentFormatter } from '../hooks/useDocumentFormatter';
 interface FileViewerTabProps {
   filePath: string;
   token: string;
@@ -360,6 +362,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
   };
 
   const editorRef = useRef<any>(null);
+  const formatter = useDocumentFormatter(filePath, editorRef, editedContent);
 
   const cleanPath = (p: string) => p.toLowerCase().replace(/\\/g, '/');
 
@@ -375,6 +378,8 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
     });
     monaco.editor.setTheme('t-line-theme');
     requestAnimationFrame(() => editor.layout()); // automaticLayout is off; a fresh tab keeps its 5x5 default until measured
+
+    registerFormatShortcut(editor, monaco, () => formatter.shortcutRef.current());
 
     // Handle deferred line focusing on mount
     const pending = (window as any).__PENDING_LINE_FOCUS__;
@@ -900,6 +905,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         
         {renderHeaderActions(
           <div className="flex items-center gap-2 mr-2 shrink-0 whitespace-nowrap">
+            <FormatDocumentButton filePath={filePath} monacoReady={monacoReady} formatter={formatter} />
             {isSvg && (
               <div className="flex items-center bg-[var(--bg-card)] rounded-md p-0.5 border border-[var(--border-color)] mr-1 shrink-0">
                 <button

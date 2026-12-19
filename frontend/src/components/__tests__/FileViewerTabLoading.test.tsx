@@ -5,6 +5,11 @@ import { FileViewerTab } from '../FileViewerTab';
 // Keep Monaco's bootstrap unresolved to test that file text is usable
 // independently of the expensive editor bundle.
 vi.mock('../monacoSetup', () => ({ monaco: {} }));
+vi.mock('../documentFormat', () => ({
+  formatTextWithPrettier: vi.fn(),
+  isFormattable: () => false,
+  resolveFormatPlan: () => ({ kind: 'none' }),
+}));
 vi.mock('@monaco-editor/react', () => ({
   default: () => null,
   loader: { config: vi.fn(), init: vi.fn(() => new Promise(() => {})) },

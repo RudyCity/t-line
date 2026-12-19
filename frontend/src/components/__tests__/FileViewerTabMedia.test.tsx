@@ -3,6 +3,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { FileViewerTab } from '../FileViewerTab';
 
 vi.mock('../monacoSetup', () => ({ monaco: {} }));
+vi.mock('../documentFormat', () => ({
+  formatTextWithPrettier: vi.fn(),
+  isFormattable: () => false,
+  resolveFormatPlan: () => ({ kind: 'none' }),
+}));
 vi.mock('@monaco-editor/react', () => ({
   default: () => null,
   loader: { config: vi.fn(), init: vi.fn(() => Promise.resolve()) },
