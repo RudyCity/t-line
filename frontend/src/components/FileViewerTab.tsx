@@ -249,10 +249,10 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
     };
   }, [fileType]);
 
-  // SVG always loads as text â€” content is needed for inline DOM rendering in Preview mode
+  // SVG always loads as text — content is needed for inline DOM rendering in Preview mode
   // and for Monaco editor in Code mode. Avoids re-fetch when switching between modes.
   const shouldLoadAsText = fileType === 'text' || isSvg;
-  // renderType controls which UI to show â€” SVG code mode shows Monaco, otherwise image/pdf/binary
+  // renderType controls which UI to show — SVG code mode shows Monaco, otherwise image/pdf/binary
   const renderType = (isSvg && viewMode === 'code') ? 'text' : fileType;
 
   useEffect(() => {
@@ -549,7 +549,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
             </button>
           </div>
 
-          {/* Grid background â€” square grid lines that adapt to the active theme */}
+          {/* Grid background — square grid lines that adapt to the active theme */}
           <div 
             className="rounded-xl overflow-hidden"
             style={{
@@ -573,7 +573,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
             }}
           >
             {isSvg ? (
-              // Render SVG inline â€” most reliable in Electron (no URL scheme / CSP issues).
+              // Render SVG inline — most reliable in Electron (no URL scheme / CSP issues).
               // Also live-synced: re-renders immediately after every auto-save.
               <div
                 style={{
@@ -593,7 +593,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
                   setIsDragging(true);
                   dragStart.current = { x: e.clientX - position.x, y: e.clientY - position.y };
                 }}
-                // Inject sanitized SVG XML directly into DOM â€” avoids blob:/data: URL handling by browser
+                // Inject sanitized SVG XML directly into DOM — avoids blob:/data: URL handling by browser
                 // Content is sanitized via DOMPurify (see sanitizedSvg memo above) to prevent XSS
                 dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
               />
@@ -1016,4 +1016,3 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
     </div>
   );
 }
-
