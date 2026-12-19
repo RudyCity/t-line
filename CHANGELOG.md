@@ -1,3 +1,13 @@
+## [1.3.897] - 2026-12-19
+
+### Office Previews and ZIP/RAR Browsing
+
+- **What changed**: Word, Excel and PowerPoint files no longer stop at "Binary File Not Supported". `GET /api/fs/office-preview` converts the document to PDF with the office suite already installed on the client and streams it into the existing PDF viewer. The converter ladder is Microsoft Office COM (`Word/Excel/PowerPoint.Application`), then WPS Office COM (`KWps/KET/Kwpp.Application`), then LibreOffice headless; a client with none of them gets an explicit message instead of a broken tab.
+- **How it runs**: PowerShell drives COM because the automation surface is identical for both suites and no COM bindings are linked into the backend. Paths arrive as separate argv values (never interpolated into a command line), `DisplayAlerts` is off, Word and Excel stay invisible, conversions are serialised, cached in the OS temp directory by path/size/mtime, and killed by process tree after a 45-second deadline.
+- **Archives**: `GET /api/fs/archive/list` and `/api/fs/archive/read` browse ZIP natively (`zip` crate) and RAR through the client's WinRAR (`UnRAR.exe`) or 7-Zip (`7z.exe`). Entries are read into memory, never extracted to disk, capped at 5000 entries and 5 MB per entry, and names with traversal segments, drive letters or option prefixes are rejected.
+- **UI**: new `OfficeFilePreview` (converting state, in-app frame, retry, per-code hint) and `ArchiveFilePreview` (entry list with sizes, text/image preview, truncation notice, "install WinRAR or 7-Zip" message). The binary state moved into `BinaryFilePreview` and lost its ambient `animate-pulse`.
+- **Verification**: `cargo test --manifest-path backend-rs/Cargo.toml` 169 passed, 0 failed; `cargo check` exit 0; `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 156 files / 956 tests passed, including the new `fileType` routing and preview-state tests; `bun --bun x vite build` exit 0. On this client a real conversion produced `%PDF-` output for `docx` (Word COM), `xlsx` (Excel COM) and `pptx` (LibreOffice), and `UnRAR.exe` listed and read a fixture archive.
+
 ## [1.3.896] - 2026-12-19
 
 ### Syntax Colors Return to the File Editor
