@@ -1,3 +1,13 @@
+## [1.3.900] - 2026-12-19
+
+### 7Z, TAR, TAR.GZ and GZIP in the Archive Viewer
+
+- **What changed**: the archive browser handled ZIP and RAR only, so every other container still stopped at "Binary File Not Supported". 7Z, TAR, TAR.GZ and plain GZIP now open in the same panel, and the listing response reports which format was detected.
+- **Native readers**: TAR and TAR.GZ are parsed with the `tar` and `flate2` crates and streamed entry by entry; a plain `.gz` exposes its single decompressed stream as one entry named from the gzip header or the file stem. Nothing is extracted to disk, and the 5000-entry / 5 MB caps plus the traversal and option-prefix rejection apply to every reader.
+- **7Z**: lists and reads through the client's `7z.exe` (`l -slt` / `x -so`); RAR and 7Z reads share one streaming helper, and a missing 7-Zip returns an explicit message instead of failing silently.
+- **Detection & UI**: format detection uses the whole file name so `.tar.gz` and `.tgz` resolve correctly; `fileType` routes `7z/tar/gz/tgz` to the archive browser while `bz2/xz/zst` stay binary, and the panel header shows the detected format next to the entry count.
+- **Verification**: `cargo test --manifest-path backend-rs/Cargo.toml` 172 passed, 0 failed, including new TAR, TAR.GZ and GZIP fixtures plus the expanded format-detection test; `cargo check` exit 0; `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 157 files / 958 tests passed; `bun --bun x vite build` exit 0; a real `.7z` fixture was listed and read through `7z.exe`.
+
 ## [1.3.899] - 2026-12-19
 
 ### TOML Manifests Get Their Own Colors
