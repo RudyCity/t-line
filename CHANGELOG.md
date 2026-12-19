@@ -1,3 +1,12 @@
+## [1.3.899] - 2026-12-19
+
+### TOML Manifests Get Their Own Colors
+
+- **The gap**: Monaco ships tokenizers for about 80 languages but not TOML, so `Cargo.toml`, `Cargo.lock` and `pyproject.toml` still opened as flat grey text next to the now-colored HTML, Python and YAML files.
+- **The grammar**: `monacoToml.ts` registers `toml` with a line-oriented Monarch tokenizer: comments, `[table]` and `[[array-of-tables]]` headers, bare and dotted keys, basic/literal strings including both multi-line forms, numbers, dates and booleans. It uses token names both default themes already color, and adds `#` comment plus bracket editing configuration.
+- **Mapping**: `.toml` and `Cargo.lock` resolve to the new language, the Bun text lockfile resolves to JSON, and extensionless `README`/`CHANGELOG`/`CONTRIBUTING` resolve to markdown.
+- **Verification**: `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 157 files / 958 tests passed, including the TOML tokenization case in `MonacoLanguages.test.ts`; `bun --bun x vite build` exit 0; a headless Edge render of a Cargo.toml pane reported 9 distinct computed token colors (comment, table, key, string, number, delimiter).
+
 ## [1.3.898] - 2026-12-19
 
 ### Format Document Reaches the File Editor
