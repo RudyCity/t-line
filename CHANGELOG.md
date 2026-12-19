@@ -1,3 +1,13 @@
+## [1.3.898] - 2026-12-19
+
+### Format Document Reaches the File Editor
+
+- **What changed**: text tabs in the file viewer gained a Format button and `Shift+Alt+F`. JSON, JavaScript/TypeScript, CSS and HTML go through Monaco's own language workers; Markdown, MDX and YAML go through Prettier. The result lands as one model edit, so Undo restores the pre-format buffer while the existing debounced auto-save writes the file.
+- **Why the shortcut never worked**: Monaco registers actions through editor contributions, and `monacoSetup.ts` imports `editor.api.js`, an API-only entry, so `editor.action.formatDocument` was never constructed even though the JSON/TS/CSS/HTML providers were loaded. `documentFormat.ts` imports the contribution at module scope, which is early enough because the editor reads that registry once, in its constructor.
+- **On-demand payload**: Prettier stays out of the eager bundle. `prettier/standalone` (86 kB), the markdown printer (267 kB) and the yaml printer (145 kB) are separate lazy chunks loaded on the first format of such a file. Embedded code fences are left verbatim (`embeddedLanguageFormatting: 'off'`), so the babel/typescript/postcss parsers never ship.
+- **Structure**: format state and the shortcut live in `useDocumentFormatter`, the toolbar control in `FormatDocumentButton`, so `FileViewerTab` grows by six lines (1018 -> 1024; length baseline updated with it).
+- **Verification**: `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 157 files / 957 tests passed, including `prettierFormat.test.ts` (plan routing, Markdown/YAML output, Prettier `SyntaxError` at 1:6 passed through) and `FileViewerTabFormat.test.tsx` (a click applies exactly one `executeEdits` with `# Title\n` and pushes undo stops); `bun --bun x vite build` exit 0 in 27.45s with the Prettier chunks split as described.
+
 ## [1.3.897] - 2026-12-19
 
 ### Office Previews and ZIP/RAR Browsing
