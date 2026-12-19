@@ -154,7 +154,7 @@ export function ArchiveFilePreview({ filePath, token, onReveal }: ArchiveFilePre
         <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           {state.status === 'ready' && (
             <span className="text-[11px] text-[var(--text-muted)]">
-              {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+              {state.listing.format.toUpperCase()} · {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
             </span>
           )}
           {state.status === 'error' && (
@@ -186,7 +186,7 @@ export function ArchiveFilePreview({ filePath, token, onReveal }: ArchiveFilePre
           <p className="text-xs text-[var(--text-muted)] max-w-md mb-2 leading-relaxed">{state.message}</p>
           {toolMissing && (
             <p className="text-xs text-[var(--text-muted)] max-w-md mb-2 leading-relaxed">
-              Install WinRAR or 7-Zip on this client, then retry. ZIP archives need no extra tool.
+              Install WinRAR or 7-Zip on this client, then retry. ZIP, TAR and GZIP archives need no extra tool.
             </p>
           )}
           <button

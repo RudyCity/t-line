@@ -8,13 +8,18 @@ describe('file type classification', () => {
     }
   });
 
-  it('routes ZIP and RAR to the archive browser', () => {
+  it('routes every archive format to the archive browser', () => {
     expect(getFileType('bundle.zip')).toBe('archive');
     expect(getFileType('bundle.RAR')).toBe('archive');
+    expect(getFileType('bundle.7z')).toBe('archive');
+    expect(getFileType('bundle.tar')).toBe('archive');
+    expect(getFileType('bundle.tar.gz')).toBe('archive');
+    expect(getFileType('bundle.tgz')).toBe('archive');
+    expect(getFileType('notes.txt.gz')).toBe('archive');
   });
 
   it('keeps formats without a reader classified as binary', () => {
-    for (const name of ['bundle.7z', 'bundle.tar', 'bundle.gz', 'app.exe']) {
+    for (const name of ['bundle.bz2', 'bundle.xz', 'bundle.zst', 'app.exe']) {
       expect(getFileType(name), name).toBe('binary');
     }
   });

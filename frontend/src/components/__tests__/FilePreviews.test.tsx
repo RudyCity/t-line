@@ -43,7 +43,7 @@ describe('archive file preview', () => {
     render(<ArchiveFilePreview filePath="D:/demo/bundle.zip" token="t" onReveal={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByText('hello.txt')).toBeInTheDocument());
-    expect(screen.getByText('2 entries')).toBeInTheDocument();
+    expect(screen.getByText('ZIP · 2 entries')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('hello.txt'));
     await waitFor(() => expect(screen.getByText('hello from zip')).toBeInTheDocument());

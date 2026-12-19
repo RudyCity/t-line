@@ -38,13 +38,36 @@ pub struct ArchiveEntry {
 enum ArchiveFormat {
     Zip,
     Rar,
+    SevenZip,
+    Tar,
+    TarGz,
+    Gzip,
 }
 
-fn format_for_extension(extension: &str) -> Option<ArchiveFormat> {
-    match extension {
+/// Detection uses the whole file name because `.tar.gz` has two suffixes.
+fn format_for_name(name: &str) -> Option<ArchiveFormat> {
+    let lower = name.to_lowercase();
+    if lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {
+        return Some(ArchiveFormat::TarGz);
+    }
+    match lower.rsplit_once('.').map(|(_, extension)| extension)? {
         "zip" => Some(ArchiveFormat::Zip),
         "rar" => Some(ArchiveFormat::Rar),
+        "7z" => Some(ArchiveFormat::SevenZip),
+        "tar" => Some(ArchiveFormat::Tar),
+        "gz" => Some(ArchiveFormat::Gzip),
         _ => None,
+    }
+}
+
+fn format_label(format: ArchiveFormat) -> &'static str {
+    match format {
+        ArchiveFormat::Zip => "zip",
+        ArchiveFormat::Rar => "rar",
+        ArchiveFormat::SevenZip => "7z",
+        ArchiveFormat::Tar => "tar",
+        ArchiveFormat::TarGz => "tar.gz",
+        ArchiveFormat::Gzip => "gz",
     }
 }
 
@@ -323,21 +346,7 @@ async fn list_rar(path: &Path) -> Result<(Vec<ArchiveEntry>, bool), Response> {
     ))
 }
 
-async fn read_rar_entry(path: &Path, name: &str) -> Result<Vec<u8>, Response> {
-    let (mut command, label) = if let Some(unrar) = unrar_binary() {
-        let mut command = Command::new(unrar);
-        command.args(["p", "-inul"]).arg(path).arg(name);
-        (command, "UnRAR")
-    } else if let Some(seven) = seven_zip_binary() {
-        let mut command = Command::new(seven);
-        command.args(["x", "-so", "-y"]).arg(path).arg(name);
-        (command, "7-Zip")
-    } else {
-        return Err(tool_unavailable(
-            "Reading RAR needs WinRAR or 7-Zip installed on this client.",
-        ));
-    };
-
+async fn read_streaming_entry(mut command: Command, label: &str) -> Result<Vec<u8>, Response> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command
         .spawn()
@@ -375,6 +384,163 @@ async fn read_rar_entry(path: &Path, name: &str) -> Result<Vec<u8>, Response> {
     Ok(buffer)
 }
 
+async fn read_rar_entry(path: &Path, name: &str) -> Result<Vec<u8>, Response> {
+    let (command, label) = if let Some(unrar) = unrar_binary() {
+        let mut command = Command::new(unrar);
+        command.args(["p", "-inul"]).arg(path).arg(name);
+        (command, "UnRAR")
+    } else if let Some(seven) = seven_zip_binary() {
+        let mut command = Command::new(seven);
+        command.args(["x", "-so", "-y"]).arg(path).arg(name);
+        (command, "7-Zip")
+    } else {
+        return Err(tool_unavailable(
+            "Reading RAR needs WinRAR or 7-Zip installed on this client.",
+        ));
+    };
+    read_streaming_entry(command, label).await
+}
+
+async fn list_seven_zip(path: &Path) -> Result<(Vec<ArchiveEntry>, bool), Response> {
+    let Some(seven) = seven_zip_binary() else {
+        return Err(tool_unavailable(
+            "Reading 7Z needs 7-Zip installed on this client. ZIP, TAR and GZIP work without it.",
+        ));
+    };
+    let mut command = Command::new(seven);
+    command.args(["l", "-slt"]).arg(path);
+    let output = run_tool(command, "7-Zip", LIST_TIMEOUT).await?;
+    if !output.status.success() {
+        return Err(bad_request("The 7Z archive could not be read. It may be encrypted or damaged."));
+    }
+    let entries = parse_7z_slt(&String::from_utf8_lossy(&output.stdout));
+    let truncated = entries.len() > MAX_ENTRIES;
+    Ok((entries.into_iter().take(MAX_ENTRIES).collect(), truncated))
+}
+
+async fn read_seven_zip_entry(path: &Path, name: &str) -> Result<Vec<u8>, Response> {
+    let Some(seven) = seven_zip_binary() else {
+        return Err(tool_unavailable("Reading 7Z needs 7-Zip installed on this client."));
+    };
+    let mut command = Command::new(seven);
+    command.args(["x", "-so", "-y"]).arg(path).arg(name);
+    read_streaming_entry(command, "7-Zip").await
+}
+
+fn tar_reader(path: &Path, gzip: bool) -> Result<Box<dyn Read>, String> {
+    let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
+    Ok(if gzip {
+        Box::new(flate2::read::GzDecoder::new(file))
+    } else {
+        Box::new(file)
+    })
+}
+
+fn tar_entries(path: &Path, gzip: bool) -> Result<(Vec<ArchiveEntry>, bool), String> {
+    let reader = tar_reader(path, gzip)?;
+    let mut archive = tar::Archive::new(reader);
+    let mut entries = Vec::new();
+    let mut truncated = false;
+    for item in archive.entries().map_err(|error| error.to_string())? {
+        if entries.len() >= MAX_ENTRIES {
+            truncated = true;
+            break;
+        }
+        let item = item.map_err(|error| error.to_string())?;
+        let name = item
+            .path()
+            .map_err(|error| error.to_string())?
+            .to_string_lossy()
+            .to_string();
+        entries.push(ArchiveEntry {
+            name,
+            size: item.header().size().ok(),
+            packed: None,
+            is_dir: item.header().entry_type().is_dir(),
+        });
+    }
+    Ok((entries, truncated))
+}
+
+fn read_tar_entry(path: &Path, gzip: bool, name: &str) -> Result<Vec<u8>, Response> {
+    let reader = tar_reader(path, gzip)
+        .map_err(|error| bad_request(&format!("The TAR archive could not be read: {error}")))?;
+    let mut archive = tar::Archive::new(reader);
+    let entries = archive
+        .entries()
+        .map_err(|error| bad_request(&format!("The TAR archive could not be read: {error}")))?;
+    for item in entries {
+        let mut item =
+            item.map_err(|error| bad_request(&format!("Entry could not be read: {error}")))?;
+        let entry_name = item
+            .path()
+            .map_err(|error| bad_request(&format!("Entry could not be read: {error}")))?
+            .to_string_lossy()
+            .to_string();
+        if entry_name != name {
+            continue;
+        }
+        let mut buffer = Vec::new();
+        item.by_ref()
+            .take(MAX_ENTRY_BYTES as u64 + 1)
+            .read_to_end(&mut buffer)
+            .map_err(|error| bad_request(&format!("Entry could not be read: {error}")))?;
+        if buffer.len() > MAX_ENTRY_BYTES {
+            return Err(entry_too_large("Entry is larger than the 5 MB preview limit."));
+        }
+        return Ok(buffer);
+    }
+    Err(not_found("Entry not found in the archive."))
+}
+
+fn gzip_entry_name(path: &Path) -> Result<String, String> {
+    let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
+    let decoder = flate2::read::GzDecoder::new(file);
+    let name = decoder
+        .header()
+        .and_then(|header| header.filename())
+        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| {
+            path.file_stem()
+                .map(|value| value.to_string_lossy().to_string())
+                .unwrap_or_else(|| "decompressed.bin".to_string())
+        });
+    Ok(name.trim_start_matches("./").to_string())
+}
+
+fn list_gzip(path: &Path) -> Result<(Vec<ArchiveEntry>, bool), String> {
+    let name = gzip_entry_name(path)?;
+    Ok((
+        vec![ArchiveEntry {
+            name,
+            size: None,
+            packed: None,
+            is_dir: false,
+        }],
+        false,
+    ))
+}
+
+fn read_gzip_entry(path: &Path, name: &str) -> Result<Vec<u8>, Response> {
+    let listed = gzip_entry_name(path)
+        .map_err(|error| bad_request(&format!("The GZIP file could not be read: {error}")))?;
+    if listed != name {
+        return Err(not_found("Entry not found in the archive."));
+    }
+    let reader = tar_reader(path, true)
+        .map_err(|error| bad_request(&format!("The GZIP file could not be read: {error}")))?;
+    let mut buffer = Vec::new();
+    reader
+        .take(MAX_ENTRY_BYTES as u64 + 1)
+        .read_to_end(&mut buffer)
+        .map_err(|error| bad_request(&format!("The GZIP stream could not be read: {error}")))?;
+    if buffer.len() > MAX_ENTRY_BYTES {
+        return Err(entry_too_large("Entry is larger than the 5 MB preview limit."));
+    }
+    Ok(buffer)
+}
+
 // ── Routes ───────────────────────────────────────────────────
 
 pub async fn list(Query(query): Query<HashMap<String, String>>) -> Response {
@@ -385,12 +551,14 @@ pub async fn list(Query(query): Query<HashMap<String, String>>) -> Response {
         Ok(path) => path,
         Err(response) => return response,
     };
-    let extension = path
-        .extension()
-        .map(|value| value.to_string_lossy().to_lowercase())
+    let file_name = path
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
         .unwrap_or_default();
-    let Some(format) = format_for_extension(&extension) else {
-        return unsupported(&format!(".{extension} is not a ZIP or RAR archive."));
+    let Some(format) = format_for_name(&file_name) else {
+        return unsupported(&format!(
+            "{file_name} is not a supported archive (ZIP, RAR, 7Z, TAR, TAR.GZ, GZ)."
+        ));
     };
 
     let (entries, truncated) = match format {
@@ -406,10 +574,36 @@ pub async fn list(Query(query): Query<HashMap<String, String>>) -> Response {
             Ok(result) => result,
             Err(response) => return response,
         },
+        ArchiveFormat::SevenZip => match list_seven_zip(&path).await {
+            Ok(result) => result,
+            Err(response) => return response,
+        },
+        ArchiveFormat::Tar | ArchiveFormat::TarGz => {
+            let gzip = matches!(format, ArchiveFormat::TarGz);
+            let label = if gzip { "TAR.GZ" } else { "TAR" };
+            let path = path.clone();
+            match tokio::task::spawn_blocking(move || tar_entries(&path, gzip)).await {
+                Ok(Ok(result)) => result,
+                Ok(Err(error)) => {
+                    return bad_request(&format!("The {label} archive could not be read: {error}"))
+                }
+                Err(error) => return bad_request(&format!("The archive reader failed: {error}")),
+            }
+        }
+        ArchiveFormat::Gzip => {
+            let path = path.clone();
+            match tokio::task::spawn_blocking(move || list_gzip(&path)).await {
+                Ok(Ok(result)) => result,
+                Ok(Err(error)) => {
+                    return bad_request(&format!("The GZIP file could not be read: {error}"))
+                }
+                Err(error) => return bad_request(&format!("The archive reader failed: {error}")),
+            }
+        }
     };
 
     Json(json!({
-        "format": if matches!(format, ArchiveFormat::Zip) { "zip" } else { "rar" },
+        "format": format_label(format),
         "truncated": truncated,
         "entries": entries,
     }))
@@ -431,12 +625,14 @@ pub async fn read_entry(Query(query): Query<HashMap<String, String>>) -> Respons
         Ok(path) => path,
         Err(response) => return response,
     };
-    let extension = path
-        .extension()
-        .map(|value| value.to_string_lossy().to_lowercase())
+    let file_name = path
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
         .unwrap_or_default();
-    let Some(format) = format_for_extension(&extension) else {
-        return unsupported(&format!(".{extension} is not a ZIP or RAR archive."));
+    let Some(format) = format_for_name(&file_name) else {
+        return unsupported(&format!(
+            "{file_name} is not a supported archive (ZIP, RAR, 7Z, TAR, TAR.GZ, GZ)."
+        ));
     };
 
     let bytes = match format {
@@ -453,6 +649,29 @@ pub async fn read_entry(Query(query): Query<HashMap<String, String>>) -> Respons
             Ok(bytes) => bytes,
             Err(response) => return response,
         },
+        ArchiveFormat::SevenZip => match read_seven_zip_entry(&path, &name).await {
+            Ok(bytes) => bytes,
+            Err(response) => return response,
+        },
+        ArchiveFormat::Tar | ArchiveFormat::TarGz => {
+            let gzip = matches!(format, ArchiveFormat::TarGz);
+            let path = path.clone();
+            let name = name.clone();
+            match tokio::task::spawn_blocking(move || read_tar_entry(&path, gzip, &name)).await {
+                Ok(Ok(bytes)) => bytes,
+                Ok(Err(response)) => return response,
+                Err(error) => return bad_request(&format!("The archive reader failed: {error}")),
+            }
+        }
+        ArchiveFormat::Gzip => {
+            let path = path.clone();
+            let name = name.clone();
+            match tokio::task::spawn_blocking(move || read_gzip_entry(&path, &name)).await {
+                Ok(Ok(bytes)) => bytes,
+                Ok(Err(response)) => return response,
+                Err(error) => return bad_request(&format!("The archive reader failed: {error}")),
+            }
+        }
     };
 
     let entry_extension = name
@@ -476,10 +695,99 @@ mod tests {
     use std::io::Write;
 
     #[test]
-    fn recognises_only_zip_and_rar() {
-        assert!(matches!(format_for_extension("zip"), Some(ArchiveFormat::Zip)));
-        assert!(matches!(format_for_extension("rar"), Some(ArchiveFormat::Rar)));
-        assert!(format_for_extension("7z").is_none());
+    fn detects_every_supported_archive_format() {
+        assert!(matches!(format_for_name("bundle.zip"), Some(ArchiveFormat::Zip)));
+        assert!(matches!(format_for_name("bundle.rar"), Some(ArchiveFormat::Rar)));
+        assert!(matches!(format_for_name("bundle.7z"), Some(ArchiveFormat::SevenZip)));
+        assert!(matches!(format_for_name("bundle.tar"), Some(ArchiveFormat::Tar)));
+        assert!(matches!(format_for_name("bundle.tar.gz"), Some(ArchiveFormat::TarGz)));
+        assert!(matches!(format_for_name("bundle.tgz"), Some(ArchiveFormat::TarGz)));
+        assert!(matches!(format_for_name("notes.txt.gz"), Some(ArchiveFormat::Gzip)));
+        assert!(format_for_name("bundle.bz2").is_none());
+        assert!(format_for_name("bundle").is_none());
+    }
+
+    fn write_tar<W: Write>(writer: W) -> W {
+        let payload = b"hello tar";
+        let mut builder = tar::Builder::new(writer);
+        let mut header = tar::Header::new_gnu();
+        header.set_size(payload.len() as u64);
+        header.set_mode(0o644);
+        header.set_mtime(0);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, "docs/hello.txt", &payload[..])
+            .expect("append tar entry");
+        builder.into_inner().expect("finish tar")
+    }
+
+    #[test]
+    fn lists_and_reads_plain_tar() {
+        let dir = std::env::temp_dir().join("tline-tar-test");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let archive_path = dir.join("sample.tar");
+        let file = std::fs::File::create(&archive_path).expect("create tar");
+        write_tar(file);
+
+        let (entries, truncated) = tar_entries(&archive_path, false).expect("list tar");
+        assert!(!truncated);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "docs/hello.txt");
+        assert_eq!(entries[0].size, Some(9));
+
+        let bytes = match read_tar_entry(&archive_path, false, "docs/hello.txt") {
+            Ok(bytes) => bytes,
+            Err(_) => panic!("tar entry should be readable"),
+        };
+        assert_eq!(bytes, b"hello tar");
+        let _ = std::fs::remove_file(&archive_path);
+    }
+
+    #[test]
+    fn lists_and_reads_tar_gz() {
+        let dir = std::env::temp_dir().join("tline-targz-test");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let archive_path = dir.join("sample.tar.gz");
+        let file = std::fs::File::create(&archive_path).expect("create tar.gz");
+        let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+        let encoder = write_tar(encoder);
+        encoder.finish().expect("finish gzip");
+
+        let (entries, _) = tar_entries(&archive_path, true).expect("list tar.gz");
+        assert_eq!(entries[0].name, "docs/hello.txt");
+
+        let bytes = match read_tar_entry(&archive_path, true, "docs/hello.txt") {
+            Ok(bytes) => bytes,
+            Err(_) => panic!("tar.gz entry should be readable"),
+        };
+        assert_eq!(bytes, b"hello tar");
+        let _ = std::fs::remove_file(&archive_path);
+    }
+
+    #[test]
+    fn exposes_and_reads_a_single_gzip_stream() {
+        let dir = std::env::temp_dir().join("tline-gzip-test");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let archive_path = dir.join("notes.gz");
+        {
+            let file = std::fs::File::create(&archive_path).expect("create gz");
+            let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+            encoder.write_all(b"gzip payload").expect("write gzip");
+            encoder.finish().expect("finish gzip");
+        }
+
+        let (entries, _) = list_gzip(&archive_path).expect("list gz");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "notes");
+        assert!(!entries[0].is_dir);
+
+        let bytes = match read_gzip_entry(&archive_path, "notes") {
+            Ok(bytes) => bytes,
+            Err(_) => panic!("gzip stream should be readable"),
+        };
+        assert_eq!(bytes, b"gzip payload");
+        assert!(read_gzip_entry(&archive_path, "other.bin").is_err());
+        let _ = std::fs::remove_file(&archive_path);
     }
 
     #[test]
