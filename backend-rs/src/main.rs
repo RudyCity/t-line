@@ -6,6 +6,7 @@
 //! route parity is reached; see docs/plans/2026-12-17-backend-rust-rewrite.md.
 
 mod auth;
+mod archive;
 mod browser_handoff;
 mod assistant;
 mod acp_client;
@@ -37,6 +38,7 @@ mod history_routes;
 mod identity;
 mod logging;
 mod multimodal;
+mod office_preview;
 mod orchestration;
 mod policy;
 mod policy_routes;
@@ -221,6 +223,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/fs/create", post(fs::create))
         .route("/api/fs/rename", post(fs::rename))
         .route("/api/fs/open-explorer", post(fs::open_explorer))
+        .route("/api/fs/office-preview", get(office_preview::preview))
+        .route("/api/fs/archive/list", get(archive::list))
+        .route("/api/fs/archive/read", get(archive::read_entry))
         .route(
             "/api/superagent/assistant/approvals",
             get(assistant::approvals),

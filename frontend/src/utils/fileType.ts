@@ -3,13 +3,21 @@
  * FileViewerTab so the viewer component stays focused on rendering and the
  * mapping can be unit-tested without mounting Monaco.
  */
-export type FileType = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'binary';
+export type FileType = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'office' | 'archive' | 'binary';
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'bmp', 'avif'];
 const VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogv', 'mov', 'mkv', 'm4v'];
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac'];
+/** Converted to PDF by the backend with the office suite installed on the client. */
+const OFFICE_EXTENSIONS = [
+  'doc', 'docx', 'docm', 'dotx', 'rtf', 'odt',
+  'xls', 'xlsx', 'xlsm', 'ods',
+  'ppt', 'pptx', 'pptm', 'pps', 'ppsx', 'odp',
+];
+/** ZIP reads natively; RAR needs WinRAR or 7-Zip on the client. */
+const ARCHIVE_EXTENSIONS = ['zip', 'rar'];
 const BINARY_EXTENSIONS = [
-  'exe', 'dll', 'so', 'dylib', 'bin', 'zip', 'tar', 'gz', 'rar', '7z',
+  'exe', 'dll', 'so', 'dylib', 'bin', 'tar', 'gz', '7z',
   'woff', 'woff2', 'ttf', 'eot', 'dmg', 'pkg', 'iso', 'class', 'jar', 'db', 'sqlite',
 ];
 
@@ -19,6 +27,8 @@ export function getFileType(filePath: string): FileType {
   if (VIDEO_EXTENSIONS.includes(ext)) return 'video';
   if (AUDIO_EXTENSIONS.includes(ext)) return 'audio';
   if (ext === 'pdf') return 'pdf';
+  if (OFFICE_EXTENSIONS.includes(ext)) return 'office';
+  if (ARCHIVE_EXTENSIONS.includes(ext)) return 'archive';
   if (BINARY_EXTENSIONS.includes(ext)) return 'binary';
   return 'text';
 }

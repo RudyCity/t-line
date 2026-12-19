@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { RotateCcw, Check, ZoomIn, ZoomOut, Maximize, FileText, File, Music, Copy, Repeat, Gauge, AlertTriangle, ExternalLink } from 'lucide-react';
+import { RotateCcw, Check, ZoomIn, ZoomOut, Maximize, FileText, Music, Copy, Repeat, Gauge, AlertTriangle, ExternalLink } from 'lucide-react';
 import { FileTabPath } from './FileTabPath';
 import Editor, { loader } from '@monaco-editor/react';
 import DOMPurify from 'dompurify';
 import { PdfEditorPanel } from './PdfEditorPanel';
 import { getAuthToken } from '../utils/tokenStorage';
 import { getFileType, getLanguageFromPath } from '../utils/fileType';
+import { OfficeFilePreview } from './previews/OfficeFilePreview';
+import { ArchiveFilePreview } from './previews/ArchiveFilePreview';
+import { BinaryFilePreview } from './previews/BinaryFilePreview';
 interface FileViewerTabProps {
   filePath: string;
   token: string;
@@ -246,10 +249,10 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
     };
   }, [fileType]);
 
-  // SVG always loads as text — content is needed for inline DOM rendering in Preview mode
+  // SVG always loads as text â€” content is needed for inline DOM rendering in Preview mode
   // and for Monaco editor in Code mode. Avoids re-fetch when switching between modes.
   const shouldLoadAsText = fileType === 'text' || isSvg;
-  // renderType controls which UI to show — SVG code mode shows Monaco, otherwise image/pdf/binary
+  // renderType controls which UI to show â€” SVG code mode shows Monaco, otherwise image/pdf/binary
   const renderType = (isSvg && viewMode === 'code') ? 'text' : fileType;
 
   useEffect(() => {
@@ -546,7 +549,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
             </button>
           </div>
 
-          {/* Grid background — square grid lines that adapt to the active theme */}
+          {/* Grid background â€” square grid lines that adapt to the active theme */}
           <div 
             className="rounded-xl overflow-hidden"
             style={{
@@ -570,7 +573,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
             }}
           >
             {isSvg ? (
-              // Render SVG inline — most reliable in Electron (no URL scheme / CSP issues).
+              // Render SVG inline â€” most reliable in Electron (no URL scheme / CSP issues).
               // Also live-synced: re-renders immediately after every auto-save.
               <div
                 style={{
@@ -590,7 +593,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
                   setIsDragging(true);
                   dragStart.current = { x: e.clientX - position.x, y: e.clientY - position.y };
                 }}
-                // Inject sanitized SVG XML directly into DOM — avoids blob:/data: URL handling by browser
+                // Inject sanitized SVG XML directly into DOM â€” avoids blob:/data: URL handling by browser
                 // Content is sanitized via DOMPurify (see sanitizedSvg memo above) to prevent XSS
                 dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
               />
@@ -864,40 +867,23 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
     );
   }
 
+  if (renderType === 'office') {
+    return <OfficeFilePreview filePath={filePath} token={effectiveToken} onReveal={handleRevealInExplorer} />;
+  }
+
+  if (renderType === 'archive') {
+    return <ArchiveFilePreview filePath={filePath} token={effectiveToken} onReveal={handleRevealInExplorer} />;
+  }
+
   if (renderType === 'binary') {
     return (
-      <div className="flex flex-col flex-1 w-full h-full bg-[var(--bg-main)] overflow-hidden">
-        {/* File Header */}
-        <div className="flex items-center justify-between px-4 py-2 bg-[var(--bg-sidebar)]/80 border-b border-[var(--border-color)] shrink-0 min-h-[36px]">
-          <div className="flex items-center gap-2 truncate min-w-0 mr-2">
-            <FileTabPath filePath={filePath} />
-          </div>
-          {renderHeaderActions(
-            <div className="text-[11px] text-[var(--text-dark)] font-medium mr-2">Binary File</div>
-          )}
-        </div>
-
-        {/* Binary Warning Content */}
-        <div className="flex-1 flex flex-col items-center justify-center p-8 bg-[var(--bg-main)] text-center">
-          <div className="p-4 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] mb-4 animate-pulse">
-            <File size={32} />
-          </div>
-          <h3 className="text-sm font-semibold text-[var(--text-main)] mb-1">
-            Binary File Not Supported
-          </h3>
-          <p className="text-xs text-[var(--text-muted)] max-w-sm mb-6 leading-relaxed">
-            This file cannot be displayed in the editor because it is a binary file or has an unsupported format.
-          </p>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleRevealInExplorer}
-              className="px-4 py-2 bg-[var(--accent-primary)] hover:opacity-90 text-white text-xs font-medium rounded-md transition-opacity duration-150 cursor-pointer"
-            >
-              Reveal in Explorer
-            </button>
-          </div>
-        </div>
-      </div>
+      <BinaryFilePreview
+        filePath={filePath}
+        onReveal={handleRevealInExplorer}
+        actions={renderHeaderActions(
+          <div className="text-[11px] text-[var(--text-dark)] font-medium mr-2">Binary File</div>
+        )}
+      />
     );
   }
 
@@ -1030,3 +1016,4 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
     </div>
   );
 }
+

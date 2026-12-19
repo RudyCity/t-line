@@ -29,6 +29,9 @@ sysinfo = "0.30"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Native ZIP reading for the archive viewer. Only the deflate codec is enabled:
+# the viewer never writes archives and store/deflate cover normal ZIP files.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 # The embedded policy engine. Deliberately no `cli`, `doc`, `emit` or
 # `languageserver` features: this binary hosts scripts, it does not ship a
