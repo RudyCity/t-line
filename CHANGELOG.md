@@ -1,3 +1,12 @@
+## [1.3.901] - 2026-12-19
+
+### Extensionless Scripts Follow Their Shebang
+
+- **The gap**: a `release`, `run` or `bin/start` script carries its interpreter in the first line, not in a suffix, so the viewer rendered it as flat plaintext even though Monaco had the matching tokenizer loaded.
+- **Detection**: `getLanguageFromPath(path, content?)` reads the shebang only after the name lookup fails and recognizes python, node/deno/bun, bash/zsh/dash/ksh/ash, pwsh, ruby, perl, php, lua, Rscript and olang. An explicit extension always wins over a misleading shebang, and the viewer passes the loaded content through so the language resolves as soon as the file arrives.
+- **Names too**: `Dockerfile.dev`, `Dockerfile.prod`, `Makefile.am`, `.env.local`, `.prettierrc` and shell dotfiles (`.bashrc`, `.zshrc`, `.profile`, `.envrc`) now resolve without depending on a suffix.
+- **Verification**: `bun --bun x tsc -p tsconfig.json --noEmit` exit 0; `bun --bun x vitest run` 158 files / 962 tests passed, including the new `languageFromPath.test.ts`; `bun --bun x vite build` exit 0; a headless Edge render detected `python` and `shell` from shebangs and measured 7 distinct computed token colors per pane, while an unlabeled file stayed single-colored.
+
 ## [1.3.900] - 2026-12-19
 
 ### 7Z, TAR, TAR.GZ and GZIP in the Archive Viewer
