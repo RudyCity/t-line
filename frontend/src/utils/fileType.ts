@@ -33,14 +33,28 @@ export function getFileType(filePath: string): FileType {
   return 'text';
 }
 
-export function getLanguageFromPath(filePath: string): string {
+export function getLanguageFromPath(filePath: string, content?: string): string {
   const base = (filePath.split(/[/\\]/).pop() ?? '').toLowerCase();
   const byName = FILENAME_LANGUAGES[base];
   if (byName) return byName;
 
+  for (const [pattern, language] of FILENAME_LANGUAGE_PATTERNS) {
+    if (pattern.test(base)) return language;
+  }
+
   const dot = base.lastIndexOf('.');
   const ext = dot === -1 ? '' : base.slice(dot + 1);
-  return EXTENSION_LANGUAGES[ext] ?? 'plaintext';
+  return EXTENSION_LANGUAGES[ext] ?? languageFromShebang(content) ?? 'plaintext';
+}
+
+function languageFromShebang(content?: string): string | null {
+  const firstLine = content?.split(/\r?\n/, 2)[0] ?? '';
+  if (!firstLine.startsWith('#!')) return null;
+
+  for (const [pattern, language] of SHEBANG_LANGUAGES) {
+    if (pattern.test(firstLine)) return language;
+  }
+  return null;
 }
 
 /**
@@ -160,5 +174,35 @@ const FILENAME_LANGUAGES: Record<string, string> = {
   'bun.lock': 'json',
   readme: 'markdown',
   changelog: 'markdown',
-  contributing: 'markdown'
+  contributing: 'markdown',
+  '.bashrc': 'shell',
+  '.bash_profile': 'shell',
+  '.bash_aliases': 'shell',
+  '.zshrc': 'shell',
+  '.zprofile': 'shell',
+  '.profile': 'shell',
+  '.kshrc': 'shell',
+  '.envrc': 'shell'
 };
+
+/** Name shapes that extension lookup cannot see (`Dockerfile.dev`, `.env.local`). */
+const FILENAME_LANGUAGE_PATTERNS: Array<[RegExp, string]> = [
+  [/^dockerfile(?:[.-].+)?$/, 'dockerfile'],
+  [/^makefile(?:[.-].+)?$/, 'shell'],
+  [/^\.env(?:\..+)?$/, 'ini'],
+  [/^\.[\w-]*rc$/, 'json']
+];
+
+/** Interpreter from the shebang of an extensionless script. */
+const SHEBANG_LANGUAGES: Array<[RegExp, string]> = [
+  [/^#!.*\bpython[0-9.]*\b/i, 'python'],
+  [/^#!.*\b(?:node|deno|bun)\b/i, 'javascript'],
+  [/^#!.*\b(?:bash|zsh|dash|ksh|ash)\b/i, 'shell'],
+  [/^#!.*\bpwsh\b/i, 'powershell'],
+  [/^#!.*\bruby\b/i, 'ruby'],
+  [/^#!.*\bperl\b/i, 'perl'],
+  [/^#!.*\bphp\b/i, 'php'],
+  [/^#!.*\blua\b/i, 'lua'],
+  [/^#!.*\brscript\b/i, 'r'],
+  [/^#!.*\bolang\b/i, 'go']
+];

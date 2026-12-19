@@ -983,7 +983,7 @@ export function FileViewerTab({ filePath, token, onSave, theme, themeBackground,
         <Editor
           height="100%"
           width="100%"
-          language={getLanguageFromPath(filePath)}
+          language={getLanguageFromPath(filePath, content ?? undefined)}
           theme="t-line-theme"
           value={editedContent}
           onChange={(value) => setEditedContent(value || '')}
