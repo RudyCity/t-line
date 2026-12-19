@@ -5,6 +5,20 @@ import { getLanguageFromPath } from '../../utils/fileType';
 // imports, and jsdom does not implement it.
 (document as unknown as { queryCommandSupported: () => boolean }).queryCommandSupported = () => false;
 
+// Tokenization asks for forced-colors support; jsdom has no matchMedia.
+if (!window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false
+  })) as unknown as typeof window.matchMedia;
+}
+
 // The Monaco bundle is the slowest import in the suite; load it once with a
 // budget that survives a parallel full-suite run.
 let monaco: typeof import('../monacoSetup').monaco;
@@ -29,7 +43,10 @@ describe('Monaco language coverage for the file viewer', () => {
       'schema.sql',
       'config.xml',
       'notes.md',
-      'settings.ini'
+      'settings.ini',
+      'Cargo.toml',
+      'Cargo.lock',
+      'README'
     ]) {
       const languageId = getLanguageFromPath(file);
       expect(registered.has(languageId), `${file} resolves to unregistered "${languageId}"`).toBe(true);
@@ -49,6 +66,15 @@ describe('Monaco language coverage for the file viewer', () => {
     expect(getLanguageFromPath('src\\App.tsx')).toBe('typescript');
     expect(getLanguageFromPath('main.cpp')).toBe('c');
     expect(getLanguageFromPath('Dockerfile')).toBe('dockerfile');
+    expect(getLanguageFromPath('README')).toBe('markdown');
+    expect(getLanguageFromPath('Cargo.lock')).toBe('toml');
     expect(getLanguageFromPath('binary.dll')).toBe('plaintext');
+  });
+
+  it('tokenizes TOML manifests instead of falling back to one flat color', () => {
+    const [line] = monaco.editor.tokenize('title = "tline" # note', 'toml');
+    const tokenTypes = new Set(line.map((token) => token.type));
+
+    expect(tokenTypes.size).toBeGreaterThan(1);
   });
 });

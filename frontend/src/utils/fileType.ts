@@ -14,10 +14,10 @@ const OFFICE_EXTENSIONS = [
   'xls', 'xlsx', 'xlsm', 'ods',
   'ppt', 'pptx', 'pptm', 'pps', 'ppsx', 'odp',
 ];
-/** ZIP reads natively; RAR needs WinRAR or 7-Zip on the client. */
-const ARCHIVE_EXTENSIONS = ['zip', 'rar'];
+/** ZIP, TAR and GZIP read natively; RAR and 7Z need WinRAR or 7-Zip on the client. */
+const ARCHIVE_EXTENSIONS = ['zip', 'rar', '7z', 'tar', 'gz', 'tgz'];
 const BINARY_EXTENSIONS = [
-  'exe', 'dll', 'so', 'dylib', 'bin', 'tar', 'gz', '7z',
+  'exe', 'dll', 'so', 'dylib', 'bin', 'bz2', 'xz', 'zst',
   'woff', 'woff2', 'ttf', 'eot', 'dmg', 'pkg', 'iso', 'class', 'jar', 'db', 'sqlite',
 ];
 
@@ -136,11 +136,13 @@ const EXTENSION_LANGUAGES: Record<string, string> = {
   conf: 'ini',
   properties: 'ini',
   env: 'ini',
+  toml: 'toml',
   editorconfig: 'ini',
   gitignore: 'ini',
   gitattributes: 'ini',
   npmrc: 'ini',
   nvmrc: 'ini',
+  gitconfig: 'ini',
   // Markup
   xml: 'xml',
   svg: 'xml',
@@ -153,5 +155,10 @@ const FILENAME_LANGUAGES: Record<string, string> = {
   dockerfile: 'dockerfile',
   containerfile: 'dockerfile',
   makefile: 'shell',
-  justfile: 'shell'
+  justfile: 'shell',
+  'cargo.lock': 'toml',
+  'bun.lock': 'json',
+  readme: 'markdown',
+  changelog: 'markdown',
+  contributing: 'markdown'
 };
